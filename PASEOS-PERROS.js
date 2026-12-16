@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "42"
+const VERSION_APP = "43"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -60,6 +60,13 @@ const AJUSTES = {
   puntosRutaAntigua: 40,        // detalle del mapa en paseos más antiguos (para que el historial no pese)
   semanasRapidas: 1,            // al abrir solo se baja desde la última actualización (esta semana, y la anterior si hace falta); el resto ya está guardado
   saludCadaMin: 15,             // sueño y descanso: no se pide a Tractive más de una vez cada 15 min
+  // En bici (Mondraker) con ellos por el monte: corren detrás un buen rato a 14–28 km/h y la ruta es más larga
+  velBiciMax: 28,               // ir seguido deprisa sin pasar nunca de 28 km/h es correr detrás de la bici, no el coche...
+  minutosBici: 3,               // ...si dura 3 min o más (lo más corto ya lo trata el análisis normal)...
+  rectitudBici: 0.9,            // ...y no va en línea recta como por una carretera (en tramos de más de 1 km)
+  velMediaMaxBici: 25,          // de media, como mucho 25 km/h
+  maxKmBici: 40,                // en bici cuentan las salidas de hasta 40 km (andando siguen siendo 10)
+  horasModoBici: 8,             // el «Modo bici» se apaga solo a las 8 h por si se te olvida
 }
 
 const COLORES = { choco: "#E5484D", moa: "#3B82F6" } // Choco rojo, Moa azul
@@ -1086,19 +1093,42 @@ const CLAVES_ANALISIS = ["maxKmPorPaseo", "velPerroMax", "velSostenida", "minuto
   "velPaso", "velMediaMaxPaseo", "minMetrosTramo", "minMetrosVivo", "maxIncertidumbreM", "saltoMinM", "pausaNuevoPaseoMin", "puntosRutaReciente",
   "vueltaInicioKm", "rectitudAtasco", "paradoAtasco", "velMediaAtasco", "rectitudEntrada", "anguloEntrada", "paradoEntrada", "minKmEntrada",
   "paradaMin", "kmRectoCoche", "rectitudCoche", "velMediaRecto", "solapeM", "solapeCoche", "solapeHoras",
-  "velCocheSeguro", "rachasCoche", "kmRachasCoche", "saltoLargoKm", "velSaltoLargo", "velRachaRecta", "kmRachaRecta"]
+  "velCocheSeguro", "rachasCoche", "kmRachasCoche", "saltoLargoKm", "velSaltoLargo", "velRachaRecta", "kmRachaRecta",
+  "velBiciMax", "minutosBici", "rectitudBici", "velMediaMaxBici", "maxKmBici"]
 let VERSION_ANALISIS = ""
 function calcVersion() {
-  VERSION_ANALISIS = "15|" + CLAVES_ANALISIS.map(k => AJUSTES[k]).join("|") + "|" + LUGARES.filter(l => l.tipo !== "casa").map(l => [l.lat, l.lon, l.r, (l.poly ? l.poly.length : 0), l.tipo || "si"].join(",")).join(";")
+  VERSION_ANALISIS = "16|" + CLAVES_ANALISIS.map(k => AJUSTES[k]).join("|") + "|" + LUGARES.filter(l => l.tipo !== "casa").map(l => [l.lat, l.lon, l.r, (l.poly ? l.poly.length : 0), l.tipo || "si"].join(",")).join(";")
 }
 calcVersion()
+
+// ------------------------- MODO BICI -------------------------
+// Ratos en los que saliste en bici con ellos (lo enciendes en Collares › Ajustes). Se guardan en ms: [inicio, fin]
+// Si se te olvida apagarlo, termina solo a las horasModoBici horas.
+function rangosBici() {
+  const u = leerUsr(), ahora = Date.now(), maxMs = AJUSTES.horasModoBici * 3600000
+  return (Array.isArray(u.bici) ? u.bici : []).filter(r => Array.isArray(r) && r[0] > 0)
+    .map(r => [r[0], Math.min(r[1] || ahora, r[0] + maxMs)]).filter(r => r[1] > r[0])
+}
+function biciActiva(u) {
+  const l = Array.isArray(u.bici) ? u.bici : [], r = l[l.length - 1]
+  return !!(r && !r[1] && Date.now() - r[0] < AJUSTES.horasModoBici * 3600000)
+}
+let RANGOS_BICI = []
+function enBici(t) { const ms = t * 1000; for (const r of RANGOS_BICI) if (ms >= r[0] && ms <= r[1]) return true; return false }
+// Los rangos de bici que tocan esta semana entran en la versión: si cambian, esa semana se recalcula sola
+function versionSemana(inicio, fin) {
+  const a = inicio.getTime(), b = fin.getTime()
+  const r = rangosBici().filter(x => x[1] >= a && x[0] <= b).map(x => Math.round(x[0] / 60000) + "-" + Math.round(x[1] / 60000))
+  return VERSION_ANALISIS + (r.length ? "|bici:" + r.join(",") : "")
+}
 
 async function semanaAnalizada(tok, perro, inicio) {
   const fin = new Date(inicio); fin.setDate(inicio.getDate() + 7)
   const cerrada = fin.getTime() < Date.now() - 2 * 86400000
   const f = fm.joinPath(DIR, perro.id + "_a_" + isoDia(inicio) + ".json")
+  const vSem = versionSemana(inicio, fin)
   if (cerrada && fm.fileExists(f)) {
-    try { const c = JSON.parse(fm.readString(f)); if (c.v === VERSION_ANALISIS) return c } catch (e) {}
+    try { const c = JSON.parse(fm.readString(f)); if (c.v === vSem) return c } catch (e) {}
   }
   const pts = await puntosSemana(tok, perro, inicio)
   // Se analiza la semana de una vez: un paseo que pasa de medianoche no se parte en dos
@@ -1107,7 +1137,7 @@ async function semanaAnalizada(tok, perro, inicio) {
   for (const p of pts) if (t0 == null || p.time < t0) t0 = p.time
   const paseos = analizar(pts, AJUSTES.puntosRutaReciente)
     .map(t => ({ perro: perro.id, dia: isoDia(new Date(t.inicio * 1000)), ...t }))
-  const r = { v: VERSION_ANALISIS, n: pts.length, t0, paseos }
+  const r = { v: vSem, n: pts.length, t0, paseos }
   if (cerrada) { try { fm.writeString(f, JSON.stringify(r)) } catch (e) {} }
   return r
 }
@@ -1422,6 +1452,7 @@ function anclarParadas(raw, pts) {
 // Devuelve los tramos del día: paseos válidos, tramos en coche y paseos de más de 10 km
 function analizar(puntos, maxRuta) {
   const A = AJUSTES
+  try { RANGOS_BICI = rangosBici() } catch (e) { RANGOS_BICI = [] }
   const pts = puntos
     .filter(puntoValido)
     .filter(p => p.pos_uncertainty == null || p.pos_uncertainty <= A.maxIncertidumbreM)
@@ -1517,7 +1548,7 @@ function marcarSolapeCoche(tramos) {
   })
   if (!coches.length) return
   for (const x of tramos) {
-    if (x.estado === "coche" || x.enLugar || x.ruta.length < 2) continue
+    if (x.estado === "coche" || x.enLugar || x.bici === 2 || x.ruta.length < 2) continue
     const r = x.ruta
     if (distanciaKm(r[0], r[r.length - 1]) <= Math.max(A.vueltaInicioKm, 0.25 * x.km)) continue // vuelve: paseo de verdad
     const cerca = coches.filter(c => c.t.fin >= x.inicio - A.solapeHoras * 3600 && c.t.inicio <= x.fin + A.solapeHoras * 3600)
@@ -1562,18 +1593,25 @@ function procesarCadena(k, tramos, maxRuta) {
       let dur = 0, dist = 0
       for (let x = i; x <= j; x++) { dur += saltos[x].dt; dist += saltos[x].d }
       const coche = dur > A.minutosSostenida * 60 || dist >= A.kmMinCoche
+      // ¿Corriendo detrás de la bici? Rato largo y deprisa pero sin pasar nunca de velBiciMax, y sin ir recto como por carretera
+      let vTope = 0; for (let x = i; x <= j; x++) if (saltos[x].dt >= 10) vTope = Math.max(vTope, saltos[x].v)
+      const rect = dist > 0 ? distanciaKm(k[i].latlong, k[j + 1].latlong) / dist : 1
+      const bici = coche && dur >= A.minutosBici * 60 && vTope > 0 && vTope <= A.velBiciMax &&
+        dist / (dur / 3600) <= A.velMediaMaxBici && (dist < 1 || rect <= A.rectitudBici)
       for (let x = i; x <= j; x++) {
-        if (coche) saltos[x].coche = true
+        if (bici) { saltos[x].bici = true; if (saltos[x].v > A.velBiciMax) saltos[x].falso = true }
+        else if (coche) saltos[x].coche = true
         else if (saltos[x].v > A.velPerroMax) saltos[x].falso = true // más rápido de lo que corre un perro: no suma
       }
     }
 
     // 4b) Coche con pocas posiciones: un salto largo entre dos puntos, o varios seguidos rápidos y en línea recta
-    for (const s of saltos) if (!s.coche && s.d >= A.saltoLargoKm && s.v >= A.velSaltoLargo && s.v < 200) { s.coche = true; s.pocos = true }
+    for (const s of saltos) if (!s.coche && !s.bici && s.d >= A.saltoLargoKm && s.v >= A.velSaltoLargo && s.v < 200) { s.coche = true; s.pocos = true }
     for (let i = 0; i < saltos.length; i++) {
       if (saltos[i].v < A.velRachaRecta) continue
       let j = i, kmR = 0
       while (j < saltos.length && saltos[j].v >= A.velRachaRecta) { kmR += saltos[j].d; j++ }
+      if (saltos.slice(i, j).some(s => s.bici)) { i = j; continue }
       if (kmR >= A.kmRachaRecta && distanciaKm(k[i].latlong, k[j].latlong) / kmR >= 0.8) for (let x = i; x < j; x++) { saltos[x].coche = true; saltos[x].pocos = true }
       i = j
     }
@@ -1603,6 +1641,19 @@ function procesarCadena(k, tramos, maxRuta) {
       }
       piezas = trocear(k, saltos)
     }
+
+    // 5ab) Bici: con el «Modo bici» encendido, todo lo que vaya a velocidad de perro (hasta 30 km/h) es paseo.
+    //      Y lo que se reconoció solo como bici no lo puede volver a convertir en coche lo de los atascos.
+    const manualBici = RANGOS_BICI.length ? k.map(p => enBici(p.time)) : null
+    let tocaBici = false
+    saltos.forEach((s, i) => {
+      if (s.zonaNo) return
+      if (manualBici && manualBici[i] && manualBici[i + 1]) {
+        s.biciM = true
+        if (s.coche && s.v <= A.velCocheSeguro) { s.coche = false; s.atasco = false; s.pocos = false; s.bici = true; tocaBici = true }
+      } else if (s.bici && s.coche) { s.coche = false; s.atasco = false; tocaBici = true }
+    })
+    if (tocaBici) piezas = trocear(k, saltos)
 
     // 5b) El rato de subir o bajar del coche: lo rápido no cuenta como paseo
     for (let n = 0; n < piezas.length; n++) {
@@ -1653,6 +1704,12 @@ function procesarCadena(k, tramos, maxRuta) {
       }
       const recto = distanciaKm(p.puntos[0].latlong, p.puntos[p.puntos.length - 1].latlong)
       const enLugar = LUGARES.length ? p.puntos.filter(q => lugarDe(q.latlong)).length / p.puntos.length >= 0.5 : false
+      // En bici: con el modo bici encendido la mayor parte del rato (2), o reconocido solo por un buen trozo corriendo detrás (1)
+      const kmBiciAuto = validos.filter(s => s.bici).reduce((a, s) => a + s.d, 0)
+      const enRangoBici = p.tipo !== "coche" && p.saltos.filter(s => s.biciM).length / p.saltos.length >= 0.5
+      const vmB = horasMov > 0 ? km / horasMov : 0
+      // Con el modo bici, un rato tranquilo andando sigue siendo un paseo normal (sin la etiqueta de bici)
+      const biciTipo = p.tipo === "coche" ? 0 : (enRangoBici && (kmBiciAuto > 0 || vmB > A.velMediaMaxPaseo || km > A.maxKmPorPaseo) ? 2 : (km > 0 && kmBiciAuto / km >= 0.3 ? 1 : 0))
       // Tirones a velocidad de coche dentro del «paseo» (conduciendo por el pueblo: arranca, frena en la rotonda, vuelve a arrancar…)
       let rachas = 0, kmRachas = 0, kmRacha = 0, maxRacha = 0
       for (const s of p.saltos.concat([{ v: 0, d: 0 }])) {
@@ -1670,8 +1727,10 @@ function procesarCadena(k, tramos, maxRuta) {
         else if (p.saltos.some(s => s.atasco)) motivo = "Atasco o semáforos junto al coche"
         else { motivo = "Más de " + A.velSostenida + " km/h seguidos"; fuerte = 1 }
       }
+      else if (biciTipo === 2) estado = km > A.maxKmBici ? "largo" : "ok"
       else if (enLugar) estado = km > A.maxKmPorPaseo ? "largo" : "ok"
       else if (tirones) { estado = "coche"; motivo = "Tirones a más de " + A.velCocheSeguro + " km/h"; fuerte = 1 }
+      else if (biciTipo === 1) estado = km > A.maxKmBici ? "largo" : "ok"
       else if (vm > A.velMediaMaxPaseo) { estado = "coche"; motivo = "Media de " + vm.toFixed(1).replace(".", ",") + " km/h" }
       else if (km >= A.kmRectoCoche && recto / km >= A.rectitudCoche && vm >= A.velMediaRecto) { estado = "coche"; motivo = "Recto de un sitio a otro a " + vm.toFixed(1).replace(".", ",") + " km/h" }
       else if (km > A.maxKmPorPaseo) estado = "largo"
@@ -1684,6 +1743,7 @@ function procesarCadena(k, tramos, maxRuta) {
         estado,
         atasco: estado === "coche" && (p.saltos.some(s => s.atasco) || (p.tipo !== "coche" && tirones)) ? 1 : 0,
         enLugar: enLugar ? 1 : 0,
+        bici: biciTipo,
         zonaNo: p.saltos.some(s => s.zonaNo) ? 1 : 0,
         motivo, fuerte, n: p.puntos.length,
         carr: Math.round(carr), nCarr, carrMax: Math.round(carrMax), carrKm: +carrKm.toFixed(3),
@@ -1890,12 +1950,12 @@ function cerebro(paseos) {
     // Antes solo restaba puntos y, si el análisis por velocidad lo veía como coche (p. ej. corriendo detrás de la furgoneta
     // en La Roda), ni lo miraba: por eso preguntaba lo mismo todos los días.
     if (x.aprendido) { delete x.aprendido; if (x.estadoA === "ok" || x.estadoA === "coche") { x.estado = x.estadoA; x.estado0 = x.estadoA } }
-    if (x.dia >= desde && !x.carretera && !x.enLugar && x.ruta && x.ruta.length >= 2 && x.km >= 0.3 && (x.estadoA === "ok" || x.estadoA === "coche") && corregido(x) == null) {
+    if (x.dia >= desde && !x.carretera && !x.enLugar && x.bici !== 2 && x.ruta && x.ruta.length >= 2 && x.km >= 0.3 && (x.estadoA === "ok" || x.estadoA === "coche") && corregido(x) == null) {
       const spA = parteSobre(x.ruta, memPaseo, C.metrosRuta), scA = parteSobre(x.ruta, memCocheTuyo, C.metrosRuta)
       if (spA >= 0.7 && spA >= scA && (x.velMedia || 0) <= AJUSTES.velPerroMax && x.km <= AJUSTES.maxKmPorPaseo) { x.estado = "ok"; x.estado0 = "ok"; x.aprendido = "paseo"; x.cerebro = null; x.motivo = "Aprendido: va por un paseo que confirmaste"; continue }
       if (scA >= 0.7 && scA > spA) { x.estado = "coche"; x.estado0 = "coche"; x.aprendido = "coche"; x.cerebro = null; x.motivo = "Aprendido: va por una ruta que marcaste en coche"; continue }
     }
-    if (x.dia < desde || x.estadoA !== "ok" || x.carretera || x.enLugar || !x.ruta || x.ruta.length < 2) continue
+    if (x.dia < desde || x.estadoA !== "ok" || x.carretera || x.enLugar || x.bici || !x.ruta || x.ruta.length < 2) continue
     const pistas = []
     let puntos = 0
     const pon = (p, txt) => { puntos += p; pistas.push([p, txt]) }
@@ -3043,7 +3103,7 @@ details summary::-webkit-details-marker{display:none}
 details summary .flecha{transition:transform .2s;color:var(--sub)}
 details[open] summary .flecha{transform:rotate(90deg)}
 .tag{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;margin-left:6px;vertical-align:1px}
-.tag.coche{background:#FFF1EF;color:#8C5649}.tag.largo{background:#3A3420;color:#85723B}
+.tag.coche{background:#FFF1EF;color:#8C5649}.tag.largo{background:#3A3420;color:#85723B}.tag.bici{background:#1E3326;color:#6FCF8E}
 .pie{color:var(--dim);font-size:11px;text-align:center;margin-top:16px;line-height:1.6}
 .leaflet-container{font:inherit;background:#E4E9EC}
 .lugTip{background:#FFFFFF;color:#0B6E6D;border:1px solid #CFE5E3;font-weight:700;font-size:11px;box-shadow:none}
@@ -4573,7 +4633,7 @@ function pintarKmDe(r) {
     var aviso = '';
     if (ok && med > 7) aviso = '⚠️ Va bastante rápido para un paseo (media ' + fmt(med) + ' km/h). ¿Fue en coche?';
     else if (ok && G.l.some(function (x) { return x.km > 6; })) aviso = '⚠️ Trayecto largo. Míralo en el mapa por si se coló un viaje.';
-    var porque = !ok ? (x0.motivo ? String(x0.motivo).replace(/^Cerebro: /, '') : (x0.estado === 'largo' ? 'Más de ' + D.ajustes.maxKmPorPaseo + ' km' : 'Velocidad de coche')) : '';
+    var porque = !ok ? (x0.motivo ? String(x0.motivo).replace(/^Cerebro: /, '') : (x0.estado === 'largo' ? 'Más de ' + (x0.bici ? (D.ajustes.maxKmBici || 40) : D.ajustes.maxKmPorPaseo) + ' km' : 'Velocidad de coche')) : '';
     h += '<div class="kdF" data-g="' + gi + '"><div class="kdT">' + hora(G.ini) + '–' + hora(G.fin) + ' <span class="dim" style="font-weight:500">' + dur(G.fin - G.ini) + '</span>' +
       '<span class="kdE ' + (ok ? 'si' : 'no') + '">' + (ok ? '✓ Suma' : (x0.estado === 'coche' ? '🚗 No suma' : 'No suma')) + (x0.manual ? ' · tú' : (x0.aprendido ? ' · aprendido' : '')) + '</span></div>' +
       '<div class="kdP">' + G.l.map(function (x) { var p = PERROS[x.perro]; return '<span><i style="background:' + p.color + '"></i>' + esc(nomC(p)) + ' <b>' + fmt(x.km, 2) + ' km</b></span>'; }).join('') + '</div>' +
@@ -8000,7 +8060,7 @@ function seleccionar(x) {
 function fichaTrayecto(x) {
   if (!mapa || !x.ruta || !x.ruta.length) return;
   var p = PERROS[x.perro];
-  var est = x.estado === 'ok' ? 'Paseo' : (x.estado === 'borrado' ? 'Borrado' : (x.estado === 'coche' ? 'En coche' : 'Más de ' + D.ajustes.maxKmPorPaseo + ' km'));
+  var est = x.estado === 'ok' ? (x.bici ? 'Paseo en bici 🚲' : 'Paseo') : (x.estado === 'borrado' ? 'Borrado' : (x.estado === 'coche' ? 'En coche' : 'Más de ' + (x.bici ? (D.ajustes.maxKmBici || 40) : D.ajustes.maxKmPorPaseo) + ' km'));
   var html = '<div class="popP"><b><span class="dot" style="background:' + p.color + '"></span>' + esc(nomC(p)) + '<span class="popE">' + est + (x.manual ? ' · corregido' : '') + '</span></b>' +
     '<div>' + esc(fechaCorta(x.dia)) + ' · ' + hora(x.inicio) + '–' + hora(x.fin) + '</div>' +
     '<div>' + fmt(x.km, 2) + ' km · media ' + fmt(x.velMedia) + ' · máx ' + fmt(x.velMax, 0) + ' km/h</div>' +
@@ -8165,7 +8225,8 @@ function filaPaseo(x, cont) {
   var tag = '';
   if (x.manual) tag = '<span class="tag manual">' + (x.estado === 'borrado' ? 'Borrado' : (x.estado === 'ok' ? 'Paseo · corregido' : 'Coche · corregido')) + '</span>';
   else if (x.estado === 'coche') tag = '<span class="tag coche">' + (x.carretera ? 'Autovía / nacional' : (x.zonaNo ? 'Zona sin paseos' : (x.cerebro != null ? 'Coche · deducido' : (x.atasco ? 'Coche · atasco' : 'En coche')))) + '</span>';
-  else if (x.estado === 'largo') tag = '<span class="tag largo">Más de ' + D.ajustes.maxKmPorPaseo + ' km</span>';
+  else if (x.estado === 'largo') tag = '<span class="tag largo">Más de ' + (x.bici ? (D.ajustes.maxKmBici || 40) + ' km en bici' : D.ajustes.maxKmPorPaseo + ' km') + '</span>';
+  if (x.bici && x.estado === 'ok') tag += '<span class="tag bici">🚲 En bici</span>';
   if (x.editado) tag += '<span class="tag manual">Retocado</span>';
   var icono = x.estado === 'coche' ? ico('car') : (x.velMax >= 18 ? ico('run') : ico('paw'));
   var t = x.estado === 'ok' ? dur(tiempoDe(x)) + ' en marcha' : dur(x.fin - x.inicio);
@@ -9190,6 +9251,13 @@ function pintarAjustes() {
     '<div class="ajSug">' + D.perros.map(function (p) { var sg = objSugerido(p.id); return '<div><span><b style="color:' + p.color + '">' + esc(nomC(p)) + ':</b> le convienen unos ' + fmt(sg.km, 1) + ' km (≈' + sg.min + ' min) · ' + esc(sg.txt) + '</span><button data-usg="' + p.id + '">Usar</button></div>'; }).join('') + '<em>Orientativo, según raza y edad de su Cartilla. Cada perro es un mundo.</em></div>' +
     sw('objAuto', 'Objetivo automático', 'Se ajusta solo según su raza y su edad (útil mientras Moa crece)') +
     '<div class="ajSec">🐾 Paseos y objetivo</div>' +
+    (function () {
+      var bl = Array.isArray(u.bici) ? u.bici : [], br = bl[bl.length - 1], hMax = (D.ajustes && D.ajustes.horasModoBici) || 8;
+      var on = !!(br && !br[1] && Date.now() - br[0] < hMax * 3600000);
+      var sub = on ? 'Encendido desde las ' + hora(br[0] / 1000) + ' · apágalo al volver (se apaga solo a las ' + hMax + ' h)'
+        : 'Enciéndelo al salir en la Mondraker con ellos: lo que corran detrás de la bici (hasta ' + ((D.ajustes && D.ajustes.velBiciMax) || 28) + ' km/h y ' + ((D.ajustes && D.ajustes.maxKmBici) || 40) + ' km) cuenta como paseo. Si se te olvida, la app intenta reconocer la bici sola';
+      return '<button class="ajSw' + (on ? ' on' : '') + '" id="ajBici"><span><b>🚲 Modo bici</b><em>' + sub + '</em></span><i></i></button>';
+    })() +
     sw('objetivo', 'Aviso si falta paseo', 'A las ' + a.horaObjetivo + ':30, si no han llegado a su objetivo') +
     '<div class="ajHoras">' + [17, 18, 19, 20, 21].map(function (hh) { return '<button data-hora="' + hh + '"' + (a.horaObjetivo === hh ? ' class="on"' : '') + '>' + hh + ':30</button>'; }).join('') + '</div>' +
     '<div class="ajSec">🔋 Collares</div>' +
@@ -9231,6 +9299,15 @@ function pintarAjustes() {
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-hora]'), function (b) { b.onclick = function () { a.horaObjetivo = +b.getAttribute('data-hora'); pintarAjustes(); }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-bat]'), function (b) { b.onclick = function () { a.bateria = +b.getAttribute('data-bat'); pintarAjustes(); }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-calor]'), function (b) { b.onclick = function () { a.umbralCalor = +b.getAttribute('data-calor'); pintarAjustes(); }; });
+  $('ajBici').onclick = function () {
+    var bl = Array.isArray(u.bici) ? u.bici.slice() : [], br = bl[bl.length - 1], hMax = (D.ajustes && D.ajustes.horasModoBici) || 8;
+    var on = !(br && !br[1] && Date.now() - br[0] < hMax * 3600000);
+    if (on) bl.push([Date.now(), null]); else bl = bl.map(function (r) { return r[1] ? r : [r[0], Math.min(Date.now(), r[0] + hMax * 3600000)]; });
+    D.usr = D.usr || {}; D.usr.bici = bl; u = D.usr;
+    COLA.push({ tipo: 'bici', on: on });
+    toast(on ? '🚲 Modo bici encendido' : '🚲 Modo bici apagado');
+    pintarAjustes();
+  };
   $('cpHacer').onclick = function () { COLA.push({ tipo: 'copia' }); $('copiaTxt').textContent = 'Haciendo la copia…'; };
   $('cpProbar').onclick = function () { COLA.push({ tipo: 'probarCopia' }); $('copiaTxt').textContent = 'Comprobando la copia…'; };
   $('cpRest').onclick = function () {
@@ -10447,6 +10524,18 @@ async function principal() {
       else if (m.tipo === "restaurar") {
         try { const n = await restaurarCopia(); await js("copiaRes(" + JSON.stringify("✅ Copia restaurada (" + n + " archivos). Cierra la app con la ✕ y ábrela otra vez") + ")") }
         catch (e) { await js("copiaRes(" + JSON.stringify("No se pudo restaurar: " + e.message) + ")") }
+      }
+      else if (m.tipo === "bici") {
+        const u = leerUsr(), ahora = Date.now()
+        u.bici = Array.isArray(u.bici) ? u.bici : []
+        if (m.on) { if (!biciActiva(u)) u.bici.push([ahora, null]) }
+        else u.bici.forEach(r => { if (!r[1]) r[1] = Math.min(ahora, r[0] + AJUSTES.horasModoBici * 3600000) })
+        u.bici = u.bici.slice(-300)
+        guardarUsr(u)
+        traza("Modo bici " + (m.on ? "encendido" : "apagado"))
+        await js("ponerUsr(" + JSON.stringify(leerUsr()) + ")")
+        await js("toast(" + JSON.stringify(m.on ? "🚲 Modo bici encendido: lo que corran detrás de la bici cuenta como paseo" : "🚲 Modo bici apagado: recalculando los paseos de hoy…") + ")")
+        if (!m.on && !sincronizando) sincronizar(true).catch(e => anotarError("Modo bici", e))
       }
       else if (m.tipo === "usr") {
         const u = leerUsr(); u._t = u._t || {}
