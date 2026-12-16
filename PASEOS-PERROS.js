@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "43"
+const VERSION_APP = "44"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -8951,6 +8951,7 @@ function pdfInforme() {
 }
 
 function todo() {
+  try { pintarBiciFab(); } catch (e) {}
   S.verTodos = false;
   var r = rango(S.tipo, S.off);
   var ok = paseosEn(r, true);
@@ -9235,6 +9236,27 @@ function traducir(t) {
 function humanizar(k) { var t = k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase(); return traducir(t.charAt(0).toUpperCase() + t.slice(1)); }
 function cuandoDia(o) { o = +o; return isNaN(o) ? '' : (o === 0 ? 'hoy' : (o === 1 ? 'ayer' : 'hace ' + o + ' días')); }
 function haceIso(t) { var d = new Date(t); if (isNaN(d)) return t; var m = Math.round((Date.now() - d) / 60000); var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); return m < 1 ? 'ahora mismo' : (m < 60 ? 'hace ' + m + ' min (' + hm + ')' : (m < 1440 ? 'hoy a las ' + hm : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' a las ' + hm)); }
+// ---------- Modo bici (botón flotante 🚲 en todas las pestañas) ----------
+function biciHMax() { return (D.ajustes && D.ajustes.horasModoBici) || 8; }
+function biciRango() { var bl = (D.usr && Array.isArray(D.usr.bici)) ? D.usr.bici : [], br = bl[bl.length - 1]; return (br && !br[1] && Date.now() - br[0] < biciHMax() * 3600000) ? br : null; }
+function cambiarBici() {
+  var on = !biciRango(), bl = (D.usr && Array.isArray(D.usr.bici)) ? D.usr.bici.slice() : [], h = biciHMax();
+  if (on) bl.push([Date.now(), null]); else bl = bl.map(function (r) { return r[1] ? r : [r[0], Math.min(Date.now(), r[0] + h * 3600000)]; });
+  D.usr = D.usr || {}; D.usr.bici = bl;
+  COLA.push({ tipo: 'bici', on: on });
+  toast(on ? '🚲 Modo bici encendido: lo que corran detrás de la bici cuenta como paseo. Tócalo otra vez al volver' : '🚲 Modo bici apagado');
+  pintarBiciFab();
+  if (TAB === 'collares') pintarAjustes();
+}
+function pintarBiciFab() {
+  var b = document.getElementById('biciFab'); if (!b) return;
+  var r = biciRango();
+  b.classList.toggle('on', !!r);
+  var tx = document.getElementById('biciFabTx'); if (tx) tx.textContent = r ? 'En bici desde las ' + hora(r[0] / 1000) : 'En bici';
+  b.onclick = cambiarBici;
+}
+setInterval(function () { try { pintarBiciFab(); } catch (e) {} }, 60000);
+
 // ---------- Objetivos y avisos ----------
 var AJ = null;
 function pintarAjustes() {
@@ -9299,15 +9321,7 @@ function pintarAjustes() {
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-hora]'), function (b) { b.onclick = function () { a.horaObjetivo = +b.getAttribute('data-hora'); pintarAjustes(); }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-bat]'), function (b) { b.onclick = function () { a.bateria = +b.getAttribute('data-bat'); pintarAjustes(); }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-calor]'), function (b) { b.onclick = function () { a.umbralCalor = +b.getAttribute('data-calor'); pintarAjustes(); }; });
-  $('ajBici').onclick = function () {
-    var bl = Array.isArray(u.bici) ? u.bici.slice() : [], br = bl[bl.length - 1], hMax = (D.ajustes && D.ajustes.horasModoBici) || 8;
-    var on = !(br && !br[1] && Date.now() - br[0] < hMax * 3600000);
-    if (on) bl.push([Date.now(), null]); else bl = bl.map(function (r) { return r[1] ? r : [r[0], Math.min(Date.now(), r[0] + hMax * 3600000)]; });
-    D.usr = D.usr || {}; D.usr.bici = bl; u = D.usr;
-    COLA.push({ tipo: 'bici', on: on });
-    toast(on ? '🚲 Modo bici encendido' : '🚲 Modo bici apagado');
-    pintarAjustes();
-  };
+  $('ajBici').onclick = cambiarBici;
   $('cpHacer').onclick = function () { COLA.push({ tipo: 'copia' }); $('copiaTxt').textContent = 'Haciendo la copia…'; };
   $('cpProbar').onclick = function () { COLA.push({ tipo: 'probarCopia' }); $('copiaTxt').textContent = 'Comprobando la copia…'; };
   $('cpRest').onclick = function () {
@@ -10112,6 +10126,17 @@ ${cabeceraLibs(libs)}
 <button data-tab="salud"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M7.5 12h2.5l1.2-2.5 1.6 5 1.2-2.5h2.5"/></svg>Salud</button>
 <button data-tab="collares"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0M8.5 12.5a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="16" r="2"/><path d="M2 9a14 14 0 0 1 20 0"/></svg>Más</button>
 </nav>
+<style>
+.biciFab{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom) + 78px);z-index:1450;height:52px;min-width:52px;padding:0 14px;border-radius:26px;border:1px solid rgba(255,255,255,.14);background:rgba(28,32,38,.88);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;font:700 13px -apple-system,system-ui,sans-serif;display:flex;align-items:center;gap:7px;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:background .25s,transform .15s}
+.biciFab b{font-size:24px;line-height:1}
+.biciFab span{display:none;white-space:nowrap}
+.biciFab:active{transform:scale(.94)}
+.biciFab.on{background:#2FA35A;border-color:#5FD68A;animation:biciLat 2.2s ease-in-out infinite}
+.biciFab.on span{display:inline}
+@keyframes biciLat{50%{box-shadow:0 0 0 7px rgba(47,163,90,.25),0 8px 24px rgba(0,0,0,.35)}}
+body.mapaGrande .biciFab{display:none}
+</style>
+<button class="biciFab" id="biciFab" aria-label="Modo bici"><b>🚲</b><span id="biciFabTx">En bici</span></button>
 <div class="toast" id="toast"></div>
 <input type="file" accept="image/*" id="fotoIn" style="display:none">
 <div class="fotoOv" id="fotoOv"><img id="fotoImg" alt=""><div class="fotoBtns"><button id="fotoDel">🗑 Borrar</button><button id="fotoCerrar">Cerrar</button></div></div>
