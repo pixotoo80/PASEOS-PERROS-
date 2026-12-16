@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "44"
+const VERSION_APP = "45"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -10192,6 +10192,27 @@ function mensajeLimite(e) {
   return "Tractive ha pedido esperar un rato por exceso de peticiones. Vuelvo a probar a partir de las " + horaCorta(e.hasta) + "."
 }
 
+// ------------------------- ACTUALIZACIÓN SOLA DESDE GITHUB -------------------------
+// Mira un archivo pequeñito (version.txt) en github.com/pixotoo80/PASEOS-PERROS- y, si hay versión nueva,
+// se baja el script entero y se sustituye a sí mismo. Con la app abierta se vuelve a abrir ya actualizada.
+const GH_RAW = "https://raw.githubusercontent.com/pixotoo80/PASEOS-PERROS-/main/"
+async function autoActualizar() {
+  try {
+    const rv = new Request(GH_RAW + "version.txt?t=" + Date.now()); rv.timeoutInterval = 6
+    const nueva = parseInt(String(await rv.loadString()).trim(), 10)
+    if (!(nueva > +VERSION_APP)) return null
+    const rs = new Request(GH_RAW + "PASEOS-PERROS.js?t=" + Date.now()); rs.timeoutInterval = 40
+    const txt = await rs.loadString()
+    const m = txt.match(/const VERSION_APP = "(\d+)"/)
+    // Solo si el archivo bajado está entero y es de verdad este script
+    if (!m || +m[1] <= +VERSION_APP || txt.length < 200000 || txt.indexOf("TRACTIVE KM") < 0 || !/Script\.complete\(\)\s*$/.test(txt.trim() + "\n")) return null
+    const f = module.filename
+    const fmx = f.indexOf("Mobile Documents") >= 0 ? FileManager.iCloud() : FileManager.local()
+    fmx.writeString(f, txt)
+    return m[1]
+  } catch (e) { return null }
+}
+
 async function principal() {
   let param = args.shortcutParameter != null ? String(args.shortcutParameter).trim().toLowerCase() : (args.widgetParameter || "")
   // scriptable:///run/PASEOS%20PERROS?paseo=1 (o el parámetro «paseo»): abre la app y empieza el directo solo
@@ -11031,6 +11052,8 @@ async function principal() {
   // La actualización empieza un momento después, para que el panel se pueda tocar enseguida
   if (hayPanel) esperar(1500).then(() => { if (abierto) sincronizar(false) })
   else sincronizar(false)
+  // Por detrás, sin hacer esperar: si en GitHub hay versión nueva se baja y se usa la próxima vez que abras la app
+  esperar(4000).then(() => autoActualizar()).then(v => { traza("Actualización: " + (v ? "bajada la versión " + v : "ya está al día")); if (v && abierto && hayPanel) js("toast(" + JSON.stringify("⬇️ Versión " + v + " descargada: se usará la próxima vez que abras la app") + ")") }).catch(() => {})
   let reanudado = false
   let ultLatido = 0, ultPulso = Date.now(), fallosPulso = 0, recargando = false
   // Cuando la app se queda por detrás (vas a otra app o bloqueas el móvil), iOS a veces descarga la pantalla
