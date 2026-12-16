@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "48"
+const VERSION_APP = "49"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -156,7 +156,14 @@ let PANEL_CERRADO = false
 // ocupaba el carril del directo y además gastaba el iPhone calculando: por eso tardaba en empezar a contar)
 let EN_SYNC = false
 function pausaSiDirecto() { if (VIVO_ON && EN_SYNC) { const e = new Error("En pausa durante el paseo en directo"); e.pausaDirecto = true; throw e } }
-const respirar = async () => { if (PANEL_CERRADO) throw new Error("cancelado"); pausaSiDirecto(); await esperar(1) }
+// VIGIA: mira cada segundo y medio si en la pantalla has pulsado «empezar paseo». Antes, si la app estaba
+// actualizando (calculando), el aviso de empezar no se leía hasta que terminaba: por eso tardaba en arrancar.
+let VIGIA = null, ultVigia = 0
+const respirar = async () => {
+  if (PANEL_CERRADO) throw new Error("cancelado")
+  if (VIGIA && !VIVO_ON && Date.now() - ultVigia > 1500) { ultVigia = Date.now(); try { await VIGIA() } catch (e) {} }
+  pausaSiDirecto(); await esperar(1)
+}
 const HIST_PET = [], HIST_PRIO = []
 let VIVO_ON = false
 async function turno(prio) {
@@ -244,6 +251,8 @@ const F_ULTIMO = fm.joinPath(DIR, "ultimo.json")
 const F_SYNC = fm.joinPath(DIR, "sync.json")
 const F_CORR = fm.joinPath(DIR, "correcciones.json")
 const F_EDIC = fm.joinPath(DIR, "ediciones.json")
+const F_PREV = fm.joinPath(DIR, "script_anterior.js")    // la versión anterior del script, por si la nueva fallara
+const F_ACT = fm.joinPath(DIR, "actualizacion.json")     // de qué versión a cuál se actualizó sola
 const F_USR = fm.joinPath(DIR, "usuario.json")       // tus ajustes: objetivos, avisos, cartilla, tus km…
 const F_TIEMPO = fm.joinPath(DIR, "tiempo.json")     // previsión del tiempo donde están los perros
 const F_BAT = fm.joinPath(DIR, "bateria.json")       // historial de batería de cada collar (para saber cuánto le queda)
@@ -3490,6 +3499,11 @@ html,body{background:var(--bg);color:var(--txt)}
 .evP,.evV,.rSug{background:#F4F6F8}
 .mrC{background:#fff;box-shadow:0 2px 10px rgba(16,24,40,.06)}.mrS{background:linear-gradient(160deg,#EAF6F4,#F4F6F8)}
 .vivoBtn{color:#fff!important}
+`
+// Sin efecto cristal (desenfoque). Es lo que más memoria gráfica gasta en el iPhone: con muchos a la vez
+// (cabecera, barra, directo, etiquetas del mapa…) la pantalla se quedaba en negro. Los fondos ya son casi opacos.
+const CSS_SIN_CRISTAL = `
+*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 `
 const CSS_FORMA = `
 /* ===== Forma y letra (valen para todos los temas) ===== */
@@ -9112,7 +9126,7 @@ function irTab(t, mantener) {
   if (t === 'cartilla') pintarCartilla();
   if (t === 'rutas') abrirRutas(); else document.body.classList.remove('lienzo');
   if (t === 'llamar') { pintarLuz(); COLA.push({ tipo: 'ahora' }); }
-  if (t === 'directo') { COLA.push({ tipo: 'ahora' }); if (!VIVO) { DIR_ENC = false; pintarDirInicio(); } else setTimeout(function () { if (mapaV) mapaV.invalidateSize(); }, 60); }
+  if (t === 'directo') { COLA.push({ tipo: 'ahora' }); if (!VIVO) { COLA.push({ tipo: 'vivoPre' }); DIR_ENC = false; pintarDirInicio(); } else setTimeout(function () { if (mapaV) mapaV.invalidateSize(); }, 60); }
   marcarTabVivo();
   if (t === 'paseos' && mapa) setTimeout(function () { mapa.invalidateSize(); }, 60);
   window.scrollTo(0, 0);
@@ -10048,7 +10062,7 @@ function htmlPanel(datos, libs) {
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 ${cabeceraLibs(libs)}
-<style>${CSS}</style><style id="cssClaro" media="not all">${CSS_CLARO}</style><style>${CSS_FORMA}</style></head><body class="tab-hoy">
+<style>${CSS}</style><style id="cssClaro" media="not all">${CSS_CLARO}</style><style>${CSS_FORMA}</style><style>${CSS_SIN_CRISTAL}</style></head><body class="tab-hoy">
 <div class="cab">
 <div class="top"><div><div class="sub" id="act"></div><h1 id="titulo">Paseos</h1></div><div class="acciones"><button class="vivoBtn" id="playBtn"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>En directo</button><button class="refresh soloPaseos" id="informeBtn" aria-label="Descargar informe"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="refresh" id="refrescar" aria-label="Actualizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg></button></div></div>
 <div class="soloHoy hoyFecha" id="hoyFecha"></div>
@@ -10213,9 +10227,13 @@ async function autoActualizar() {
     const m = txt.match(/const VERSION_APP = "(\d+)"/)
     // Solo si el archivo bajado está entero y es de verdad este script
     if (!m || +m[1] <= +VERSION_APP || txt.length < 200000 || txt.indexOf("TRACTIVE KM") < 0 || !/Script\.complete\(\)\s*$/.test(txt.trim() + "\n")) return null
+    const act0 = leerJSON(F_ACT, null)
+    if (act0 && act0.mala === m[1]) return null // esa versión ya te dio problemas y volviste atrás: no se vuelve a poner
     const f = module.filename
     const fmx = f.indexOf("Mobile Documents") >= 0 ? FileManager.iCloud() : FileManager.local()
+    try { fm.writeString(F_PREV, fmx.readString(f)) } catch (e) {} // la versión de ahora, por si hay que volver
     fmx.writeString(f, txt)
+    guardarJSON(F_ACT, { desde: VERSION_APP, a: m[1], t: Date.now(), mala: act0 && act0.mala })
     return m[1]
   } catch (e) { return null }
 }
@@ -10361,13 +10379,43 @@ async function principal() {
   }
   const arr = leerJSON(F_SYNC, {}) || {}
   if (arr.arrancando && Date.now() - arr.arrancando < 6 * 3600000) { MODO_SEGURO = true; traza("La vez anterior no llegó a abrirse: MODO SEGURO (solo los últimos 90 días en pantalla)") }
+  // Si la cerraste muy rápido dos veces seguidas, seguramente se veía en negro: se pregunta con un aviso
+  // normal del iPhone (ese se ve siempre, aunque la pantalla de la app no pinte) y se arregla
+  let VISUAL_SEGURO = false
+  if ((arr.rapidos || 0) >= 2) {
+    arr.rapidos = 0; guardarJSON(F_SYNC, arr)
+    const act = leerJSON(F_ACT, null)
+    const puedeVolver = act && act.a === VERSION_APP && act.desde && fm.fileExists(F_PREV)
+    const al = new Alert()
+    al.title = "¿Se te queda la pantalla en negro?"
+    al.message = "Has cerrado la app muy deprisa dos veces seguidas." + (puedeVolver ? " Acaba de actualizarse a la versión " + VERSION_APP + "." : "")
+    al.addAction("Se ve bien")
+    al.addAction("Abrir en modo seguro")
+    if (puedeVolver) al.addAction("Volver a la versión " + act.desde)
+    const r = await al.presentAlert()
+    traza("Aviso de pantalla negra: " + ["se ve bien", "modo seguro", "volver a la anterior"][r])
+    if (r === 1) { MODO_SEGURO = true; VISUAL_SEGURO = true }
+    if (r === 2 && puedeVolver) {
+      try {
+        const f = module.filename, fmx = f.indexOf("Mobile Documents") >= 0 ? FileManager.iCloud() : FileManager.local()
+        fmx.writeString(f, fm.readString(F_PREV))
+        act.mala = VERSION_APP; guardarJSON(F_ACT, act)
+        Safari.open("scriptable:///run/" + encodeURIComponent(Script.name()))
+        Script.complete(); return
+      } catch (e) { traza("No se pudo volver a la anterior: " + e.message); MODO_SEGURO = true; VISUAL_SEGURO = true }
+    }
+  }
   arr.arrancando = Date.now(); guardarJSON(F_SYNC, arr)
   const wv = new WebView()
   let hayPanel = false
   await wv.loadHTML(htmlCarga())
   traza("Pantalla de carga lista")
   let abierto = true
-  const cerrado = wv.present(true).then(() => { abierto = false; PANEL_CERRADO = true; traza("Panel cerrado") })
+  const cerrado = wv.present(true).then(() => {
+    abierto = false; PANEL_CERRADO = true; traza("Panel cerrado")
+    // Cerrada a los pocos segundos de abrirla (y sin paseo en directo): se apunta por si es que se veía en negro
+    try { const s = leerJSON(F_SYNC, {}) || {}, rapido = Date.now() - T_INI < 25000 && !VIVO_ON; s.rapidos = rapido ? ((s.tRapido && Date.now() - s.tRapido < 180000) ? (s.rapidos || 0) + 1 : 1) : 0; s.tRapido = rapido ? Date.now() : 0; guardarJSON(F_SYNC, s) } catch (e) {}
+  })
   // Si el panel se cierra mientras se le habla, el iPhone puede no contestar nunca y el script se quedaba vivo por detrás:
   // la siguiente vez que lo abrías, se atascaba. Ahora, cerrado el panel, se deja de esperar al momento.
   const js = async c => { if (!abierto) return null; try { return await Promise.race([wv.evaluateJavaScript(c, false), cerrado.then(() => null)]) } catch (e) { return null } }
@@ -10383,6 +10431,8 @@ async function principal() {
     await Promise.race([descargarLibs(), esperar(10000)])
     libs = libsLocales()
   }
+  // El vigía (ver respirar): si en la pantalla ya está empezado el paseo, se para la actualización al momento
+  VIGIA = async () => { if (!hayPanel || vivo) return; const r = await Promise.race([js("typeof VIVO==='object'&&VIVO&&VIVO.activo?'1':'0'"), esperar(1500).then(() => "0")]); if (r === "1") { VIVO_ON = true; traza("Vigía: has empezado el paseo, se para la actualización") } }
   let modo = "html"
   if (guardado) {
     await js("setP('Abriendo los paseos…',0.6)")
@@ -10390,6 +10440,7 @@ async function principal() {
     modo = await cargarPanel(wv, guardado, libs, BASE)
     hayPanel = true
     traza("Panel cargado (" + modo + ")" + (modo === "archivo" ? " · datos " + Math.round(fm.fileSize(F_PDATOS)) + " KB" : ""))
+    if (VISUAL_SEGURO) await js("(function(){var s=document.createElement('style');s.textContent='*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important;transition:none!important;filter:none!important}';document.head.appendChild(s);setTimeout(function(){try{toast('🛟 Abierta en modo seguro: sin efectos y con los últimos 90 días')}catch(e){}},800)})()")
   }
   // Comprobación a los 2 s: si el panel responde, el arranque fue bien y se quita la marca.
   // Si no responde en 8 s, se recarga él solo en modo seguro (solo los últimos 90 días), sin que tengas que cerrar.
@@ -10413,7 +10464,7 @@ async function principal() {
     try { traza("Pantalla: " + await Promise.race([js("typeof estadoPantalla==='function'?estadoPantalla():'sin diagnóstico'"), esperar(5000).then(() => "sin respuesta")])) } catch (e) {}
   }
 
-  let sincronizando = false, pendiente = false, pendienteTodo = false, ultIntentoSync = Date.now()
+  let sincronizando = false, pendiente = false, pendienteTodo = false, ultIntentoSync = Date.now(), recargaPendiente = false, ultPre = 0
   async function sincronizar(forzar, todoHist) {
     if (sincronizando) { if (forzar) pendiente = true; return }
     if (vivo && !forzar) return
@@ -10444,7 +10495,7 @@ async function principal() {
       guardado = datos
       traza("Actualizado: " + datos.paseos.length + " paseos")
       esperar(3000).then(async () => { try { if (abierto) traza("Pantalla tras actualizar: " + await Promise.race([js("typeof estadoPantalla==='function'?estadoPantalla():'sin diagnóstico'"), esperar(8000).then(() => "SIN RESPUESTA (atascada)")])) } catch (e) {} })
-      try { const tkT = await login(); if (await calcTramos(datos, tkT, 4) && hayPanel) await js("ponerTramos(" + JSON.stringify(tramosParaPanel()) + ")") } catch (e) { if (!e.pausaDirecto) anotarError("Tramos", e) }
+      try { if (!VIVO_ON) { const tkT = await login(); if (await calcTramos(datos, tkT, 4) && hayPanel) await js("ponerTramos(" + JSON.stringify(tramosParaPanel()) + ")") } } catch (e) { if (!e.pausaDirecto) anotarError("Tramos", e) }
       try { await revisarObjetivos(kmHoyDe(datos), datos.perros) } catch (e) {}
       try { await avisarTendencias(datos.tendencias) } catch (e) {}
       try { await programarDomingo(datos) } catch (e) {}
@@ -10454,7 +10505,9 @@ async function principal() {
       if (copiaVieja()) esperar(20000).then(() => { if (abierto && !vivo) return espejoICloud() }).catch(() => {}) // a iCloud, 20 s después y por tandas
       if (!abierto) return
       datos.app = VERSION_APP; try { datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []) } catch (e) {}
-      if (hayPanel && modo === "archivo") { escribirDatosPanel(datos); await js("recargarDatos()") }
+      // Con el paseo en directo empezado no se repinta toda la pantalla (el mapa del directo se quedaba trabado): se hace al terminar
+      if (hayPanel && (vivo || VIVO_ON)) { recargaPendiente = true; traza("Datos nuevos: se ponen al terminar el directo") }
+      else if (hayPanel && modo === "archivo") { escribirDatosPanel(datos); await js("recargarDatos()") }
       else if (hayPanel) { datos.usr = leerUsr(); await js("actualizar(" + JSON.stringify(datosPanel(datos)).replace(/</g, "\\u003c") + ")") }
       else { modo = await cargarPanel(wv, datos, libsLocales() || libs, BASE); hayPanel = true }
     } catch (e) {
@@ -10491,6 +10544,13 @@ async function principal() {
       else if (m.tipo === "refrescar") { refrescar = true; ultEstado = 0 }
       else if (m.tipo === "lugares") lugares = m.lista
       else if (m.tipo === "ahora") ultEstado = 0
+      else if (m.tipo === "vivoPre") {
+        // Al entrar en Directo se despiertan ya los collares (tardan en encender el GPS): al pulsar «empezar» ya van mandando
+        if (!vivo && !VIVO_ON && Date.now() - ultPre > 240000 && !bloqueado()) {
+          ultPre = Date.now()
+          ;(async () => { try { const tk = await login(), l = await perrosCache(tk); await vivoComando(tk, l, true); traza("Collares despertados al entrar en Directo") } catch (e) { ultPre = 0 } })()
+        }
+      }
       else if (m.tipo === "vivoDescartar") { try { if (fm.fileExists(F_VIVO)) fm.remove(F_VIVO) } catch (e) {} traza("Paseo a medias descartado") }
       else if (m.tipo === "vivo") { const on = m.on, ini = m.inicio; cadenaVivo = cadenaVivo.then(() => cambiarVivo(on, ini)).catch(e => anotarError("Directo · empezar/terminar", e)) }
       else if (m.tipo === "revisarPerros") {
@@ -11042,7 +11102,9 @@ async function principal() {
             await sincCompartido([{ t: Date.now(), por: u0.yoNombre, txt: u0.yoNombre + " ha terminado el paseo", det: res.join(" · ") || "Paseo terminado" }])
             await js("ponerUsr(" + JSON.stringify(leerUsr()).replace(/</g, "\u003c") + ")")
           }
-        } catch (e) {} if (vivo.luz) { await Promise.all(lista.map(p => get("/tracker/" + p.id + "/command/led_control/off", tk, true).catch(() => {}))) } vivo = null; VIVO_ON = false; pausaVivo = 0; fallosVivo = 0; try { if (fm.fileExists(F_VIVO)) fm.remove(F_VIVO) } catch (e) {} await vivoComando(tk, lista, false) }
+        } catch (e) {} if (vivo.luz) { await Promise.all(lista.map(p => get("/tracker/" + p.id + "/command/led_control/off", tk, true).catch(() => {}))) } vivo = null; VIVO_ON = false; pausaVivo = 0; fallosVivo = 0; try { if (fm.fileExists(F_VIVO)) fm.remove(F_VIVO) } catch (e) {} await vivoComando(tk, lista, false)
+        if (recargaPendiente && guardado && abierto && modo === "archivo") { recargaPendiente = false; try { escribirDatosPanel(guardado); await js("recargarDatos()") } catch (e) {} }
+        if (abierto) esperar(5000).then(() => { if (abierto && !vivo) sincronizar(true) }) }
     } catch (e) {
       diagV.err = "Al empezar: " + e.message
       if (!on) { // aunque falle algo al cerrar, el paseo queda terminado y se deja de preguntar a Tractive
