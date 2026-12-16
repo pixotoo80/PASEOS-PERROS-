@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "45"
+const VERSION_APP = "46"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1093,11 +1093,16 @@ const CLAVES_ANALISIS = ["maxKmPorPaseo", "velPerroMax", "velSostenida", "minuto
   "velPaso", "velMediaMaxPaseo", "minMetrosTramo", "minMetrosVivo", "maxIncertidumbreM", "saltoMinM", "pausaNuevoPaseoMin", "puntosRutaReciente",
   "vueltaInicioKm", "rectitudAtasco", "paradoAtasco", "velMediaAtasco", "rectitudEntrada", "anguloEntrada", "paradoEntrada", "minKmEntrada",
   "paradaMin", "kmRectoCoche", "rectitudCoche", "velMediaRecto", "solapeM", "solapeCoche", "solapeHoras",
-  "velCocheSeguro", "rachasCoche", "kmRachasCoche", "saltoLargoKm", "velSaltoLargo", "velRachaRecta", "kmRachaRecta",
-  "velBiciMax", "minutosBici", "rectitudBici", "velMediaMaxBici", "maxKmBici"]
-let VERSION_ANALISIS = ""
+  "velCocheSeguro", "rachasCoche", "kmRachasCoche", "saltoLargoKm", "velSaltoLargo", "velRachaRecta", "kmRachaRecta"]
+// Los ajustes de bici NO obligan a recalcular el historial entero (eso dejaba la pantalla en negro con 400 días):
+// se aplican a las semanas nuevas y a las que tengan el Modo bici puesto
+const CLAVES_BICI = ["velBiciMax", "minutosBici", "rectitudBici", "velMediaMaxBici", "maxKmBici"]
+let VERSION_ANALISIS = "", VERSION_ANALISIS_43 = ""
 function calcVersion() {
-  VERSION_ANALISIS = "16|" + CLAVES_ANALISIS.map(k => AJUSTES[k]).join("|") + "|" + LUGARES.filter(l => l.tipo !== "casa").map(l => [l.lat, l.lon, l.r, (l.poly ? l.poly.length : 0), l.tipo || "si"].join(",")).join(";")
+  const lug = LUGARES.filter(l => l.tipo !== "casa").map(l => [l.lat, l.lon, l.r, (l.poly ? l.poly.length : 0), l.tipo || "si"].join(",")).join(";")
+  VERSION_ANALISIS = "15|" + CLAVES_ANALISIS.map(k => AJUSTES[k]).join("|") + "|" + lug
+  // Lo que ya se recalculó con la versión 43–45 también vale (no se vuelve a hacer)
+  VERSION_ANALISIS_43 = "16|" + CLAVES_ANALISIS.concat(CLAVES_BICI).map(k => AJUSTES[k]).join("|") + "|" + lug
 }
 calcVersion()
 
@@ -1116,11 +1121,15 @@ function biciActiva(u) {
 let RANGOS_BICI = []
 function enBici(t) { const ms = t * 1000; for (const r of RANGOS_BICI) if (ms >= r[0] && ms <= r[1]) return true; return false }
 // Los rangos de bici que tocan esta semana entran en la versión: si cambian, esa semana se recalcula sola
-function versionSemana(inicio, fin) {
+let CACHE_BICI = null
+function rangosBiciCache() { if (!CACHE_BICI || Date.now() - CACHE_BICI.t > 30000) CACHE_BICI = { t: Date.now(), r: rangosBici() }; return CACHE_BICI.r }
+function sufijoBici(inicio, fin) {
   const a = inicio.getTime(), b = fin.getTime()
-  const r = rangosBici().filter(x => x[1] >= a && x[0] <= b).map(x => Math.round(x[0] / 60000) + "-" + Math.round(x[1] / 60000))
-  return VERSION_ANALISIS + (r.length ? "|bici:" + r.join(",") : "")
+  const r = rangosBiciCache().filter(x => x[1] >= a && x[0] <= b).map(x => Math.round(x[0] / 60000) + "-" + Math.round(x[1] / 60000))
+  return r.length ? "|bici:" + r.join(",") : ""
 }
+function versionSemana(inicio, fin) { return VERSION_ANALISIS + sufijoBici(inicio, fin) }
+function versionValida(v, inicio, fin) { const suf = sufijoBici(inicio, fin); return v === VERSION_ANALISIS + suf || v === VERSION_ANALISIS_43 + suf }
 
 async function semanaAnalizada(tok, perro, inicio) {
   const fin = new Date(inicio); fin.setDate(inicio.getDate() + 7)
@@ -1128,7 +1137,7 @@ async function semanaAnalizada(tok, perro, inicio) {
   const f = fm.joinPath(DIR, perro.id + "_a_" + isoDia(inicio) + ".json")
   const vSem = versionSemana(inicio, fin)
   if (cerrada && fm.fileExists(f)) {
-    try { const c = JSON.parse(fm.readString(f)); if (c.v === vSem) return c } catch (e) {}
+    try { const c = JSON.parse(fm.readString(f)); if (versionValida(c.v, inicio, fin)) return c } catch (e) {}
   }
   const pts = await puntosSemana(tok, perro, inicio)
   // Se analiza la semana de una vez: un paseo que pasa de medianoche no se parte en dos
@@ -1452,7 +1461,7 @@ function anclarParadas(raw, pts) {
 // Devuelve los tramos del día: paseos válidos, tramos en coche y paseos de más de 10 km
 function analizar(puntos, maxRuta) {
   const A = AJUSTES
-  try { RANGOS_BICI = rangosBici() } catch (e) { RANGOS_BICI = [] }
+  try { RANGOS_BICI = rangosBiciCache() } catch (e) { RANGOS_BICI = [] }
   const pts = puntos
     .filter(puntoValido)
     .filter(p => p.pos_uncertainty == null || p.pos_uncertainty <= A.maxIncertidumbreM)
@@ -10577,7 +10586,7 @@ async function principal() {
         if (m.on) { if (!biciActiva(u)) u.bici.push([ahora, null]) }
         else u.bici.forEach(r => { if (!r[1]) r[1] = Math.min(ahora, r[0] + AJUSTES.horasModoBici * 3600000) })
         u.bici = u.bici.slice(-300)
-        guardarUsr(u)
+        guardarUsr(u); CACHE_BICI = null
         traza("Modo bici " + (m.on ? "encendido" : "apagado"))
         await js("ponerUsr(" + JSON.stringify(leerUsr()) + ")")
         await js("toast(" + JSON.stringify(m.on ? "🚲 Modo bici encendido: lo que corran detrás de la bici cuenta como paseo" : "🚲 Modo bici apagado: recalculando los paseos de hoy…") + ")")
