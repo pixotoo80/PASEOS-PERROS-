@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "46"
+const VERSION_APP = "47"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3112,7 +3112,7 @@ details summary::-webkit-details-marker{display:none}
 details summary .flecha{transition:transform .2s;color:var(--sub)}
 details[open] summary .flecha{transform:rotate(90deg)}
 .tag{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;margin-left:6px;vertical-align:1px}
-.tag.coche{background:#FFF1EF;color:#8C5649}.tag.largo{background:#3A3420;color:#85723B}.tag.bici{background:#1E3326;color:#6FCF8E}
+.tag.coche{background:#FFF1EF;color:#8C5649}.tag.largo{background:#3A3420;color:#85723B}
 .pie{color:var(--dim);font-size:11px;text-align:center;margin-top:16px;line-height:1.6}
 .leaflet-container{font:inherit;background:#E4E9EC}
 .lugTip{background:#FFFFFF;color:#0B6E6D;border:1px solid #CFE5E3;font-weight:700;font-size:11px;box-shadow:none}
@@ -4642,7 +4642,7 @@ function pintarKmDe(r) {
     var aviso = '';
     if (ok && med > 7) aviso = '⚠️ Va bastante rápido para un paseo (media ' + fmt(med) + ' km/h). ¿Fue en coche?';
     else if (ok && G.l.some(function (x) { return x.km > 6; })) aviso = '⚠️ Trayecto largo. Míralo en el mapa por si se coló un viaje.';
-    var porque = !ok ? (x0.motivo ? String(x0.motivo).replace(/^Cerebro: /, '') : (x0.estado === 'largo' ? 'Más de ' + (x0.bici ? (D.ajustes.maxKmBici || 40) : D.ajustes.maxKmPorPaseo) + ' km' : 'Velocidad de coche')) : '';
+    var porque = !ok ? (x0.motivo ? String(x0.motivo).replace(/^Cerebro: /, '') : (x0.estado === 'largo' ? 'Más de ' + D.ajustes.maxKmPorPaseo + ' km' : 'Velocidad de coche')) : '';
     h += '<div class="kdF" data-g="' + gi + '"><div class="kdT">' + hora(G.ini) + '–' + hora(G.fin) + ' <span class="dim" style="font-weight:500">' + dur(G.fin - G.ini) + '</span>' +
       '<span class="kdE ' + (ok ? 'si' : 'no') + '">' + (ok ? '✓ Suma' : (x0.estado === 'coche' ? '🚗 No suma' : 'No suma')) + (x0.manual ? ' · tú' : (x0.aprendido ? ' · aprendido' : '')) + '</span></div>' +
       '<div class="kdP">' + G.l.map(function (x) { var p = PERROS[x.perro]; return '<span><i style="background:' + p.color + '"></i>' + esc(nomC(p)) + ' <b>' + fmt(x.km, 2) + ' km</b></span>'; }).join('') + '</div>' +
@@ -8069,7 +8069,7 @@ function seleccionar(x) {
 function fichaTrayecto(x) {
   if (!mapa || !x.ruta || !x.ruta.length) return;
   var p = PERROS[x.perro];
-  var est = x.estado === 'ok' ? (x.bici ? 'Paseo en bici 🚲' : 'Paseo') : (x.estado === 'borrado' ? 'Borrado' : (x.estado === 'coche' ? 'En coche' : 'Más de ' + (x.bici ? (D.ajustes.maxKmBici || 40) : D.ajustes.maxKmPorPaseo) + ' km'));
+  var est = x.estado === 'ok' ? 'Paseo' : (x.estado === 'borrado' ? 'Borrado' : (x.estado === 'coche' ? 'En coche' : 'Más de ' + D.ajustes.maxKmPorPaseo + ' km'));
   var html = '<div class="popP"><b><span class="dot" style="background:' + p.color + '"></span>' + esc(nomC(p)) + '<span class="popE">' + est + (x.manual ? ' · corregido' : '') + '</span></b>' +
     '<div>' + esc(fechaCorta(x.dia)) + ' · ' + hora(x.inicio) + '–' + hora(x.fin) + '</div>' +
     '<div>' + fmt(x.km, 2) + ' km · media ' + fmt(x.velMedia) + ' · máx ' + fmt(x.velMax, 0) + ' km/h</div>' +
@@ -8234,8 +8234,7 @@ function filaPaseo(x, cont) {
   var tag = '';
   if (x.manual) tag = '<span class="tag manual">' + (x.estado === 'borrado' ? 'Borrado' : (x.estado === 'ok' ? 'Paseo · corregido' : 'Coche · corregido')) + '</span>';
   else if (x.estado === 'coche') tag = '<span class="tag coche">' + (x.carretera ? 'Autovía / nacional' : (x.zonaNo ? 'Zona sin paseos' : (x.cerebro != null ? 'Coche · deducido' : (x.atasco ? 'Coche · atasco' : 'En coche')))) + '</span>';
-  else if (x.estado === 'largo') tag = '<span class="tag largo">Más de ' + (x.bici ? (D.ajustes.maxKmBici || 40) + ' km en bici' : D.ajustes.maxKmPorPaseo + ' km') + '</span>';
-  if (x.bici && x.estado === 'ok') tag += '<span class="tag bici">🚲 En bici</span>';
+  else if (x.estado === 'largo') tag = '<span class="tag largo">Más de ' + D.ajustes.maxKmPorPaseo + ' km</span>';
   if (x.editado) tag += '<span class="tag manual">Retocado</span>';
   var icono = x.estado === 'coche' ? ico('car') : (x.velMax >= 18 ? ico('run') : ico('paw'));
   var t = x.estado === 'ok' ? dur(tiempoDe(x)) + ' en marcha' : dur(x.fin - x.inicio);
@@ -8960,7 +8959,6 @@ function pdfInforme() {
 }
 
 function todo() {
-  try { pintarBiciFab(); } catch (e) {}
   S.verTodos = false;
   var r = rango(S.tipo, S.off);
   var ok = paseosEn(r, true);
@@ -9245,27 +9243,6 @@ function traducir(t) {
 function humanizar(k) { var t = k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase(); return traducir(t.charAt(0).toUpperCase() + t.slice(1)); }
 function cuandoDia(o) { o = +o; return isNaN(o) ? '' : (o === 0 ? 'hoy' : (o === 1 ? 'ayer' : 'hace ' + o + ' días')); }
 function haceIso(t) { var d = new Date(t); if (isNaN(d)) return t; var m = Math.round((Date.now() - d) / 60000); var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); return m < 1 ? 'ahora mismo' : (m < 60 ? 'hace ' + m + ' min (' + hm + ')' : (m < 1440 ? 'hoy a las ' + hm : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' a las ' + hm)); }
-// ---------- Modo bici (botón flotante 🚲 en todas las pestañas) ----------
-function biciHMax() { return (D.ajustes && D.ajustes.horasModoBici) || 8; }
-function biciRango() { var bl = (D.usr && Array.isArray(D.usr.bici)) ? D.usr.bici : [], br = bl[bl.length - 1]; return (br && !br[1] && Date.now() - br[0] < biciHMax() * 3600000) ? br : null; }
-function cambiarBici() {
-  var on = !biciRango(), bl = (D.usr && Array.isArray(D.usr.bici)) ? D.usr.bici.slice() : [], h = biciHMax();
-  if (on) bl.push([Date.now(), null]); else bl = bl.map(function (r) { return r[1] ? r : [r[0], Math.min(Date.now(), r[0] + h * 3600000)]; });
-  D.usr = D.usr || {}; D.usr.bici = bl;
-  COLA.push({ tipo: 'bici', on: on });
-  toast(on ? '🚲 Modo bici encendido: lo que corran detrás de la bici cuenta como paseo. Tócalo otra vez al volver' : '🚲 Modo bici apagado');
-  pintarBiciFab();
-  if (TAB === 'collares') pintarAjustes();
-}
-function pintarBiciFab() {
-  var b = document.getElementById('biciFab'); if (!b) return;
-  var r = biciRango();
-  b.classList.toggle('on', !!r);
-  var tx = document.getElementById('biciFabTx'); if (tx) tx.textContent = r ? 'En bici desde las ' + hora(r[0] / 1000) : 'En bici';
-  b.onclick = cambiarBici;
-}
-setInterval(function () { try { pintarBiciFab(); } catch (e) {} }, 60000);
-
 // ---------- Objetivos y avisos ----------
 var AJ = null;
 function pintarAjustes() {
@@ -9282,13 +9259,6 @@ function pintarAjustes() {
     '<div class="ajSug">' + D.perros.map(function (p) { var sg = objSugerido(p.id); return '<div><span><b style="color:' + p.color + '">' + esc(nomC(p)) + ':</b> le convienen unos ' + fmt(sg.km, 1) + ' km (≈' + sg.min + ' min) · ' + esc(sg.txt) + '</span><button data-usg="' + p.id + '">Usar</button></div>'; }).join('') + '<em>Orientativo, según raza y edad de su Cartilla. Cada perro es un mundo.</em></div>' +
     sw('objAuto', 'Objetivo automático', 'Se ajusta solo según su raza y su edad (útil mientras Moa crece)') +
     '<div class="ajSec">🐾 Paseos y objetivo</div>' +
-    (function () {
-      var bl = Array.isArray(u.bici) ? u.bici : [], br = bl[bl.length - 1], hMax = (D.ajustes && D.ajustes.horasModoBici) || 8;
-      var on = !!(br && !br[1] && Date.now() - br[0] < hMax * 3600000);
-      var sub = on ? 'Encendido desde las ' + hora(br[0] / 1000) + ' · apágalo al volver (se apaga solo a las ' + hMax + ' h)'
-        : 'Enciéndelo al salir en la Mondraker con ellos: lo que corran detrás de la bici (hasta ' + ((D.ajustes && D.ajustes.velBiciMax) || 28) + ' km/h y ' + ((D.ajustes && D.ajustes.maxKmBici) || 40) + ' km) cuenta como paseo. Si se te olvida, la app intenta reconocer la bici sola';
-      return '<button class="ajSw' + (on ? ' on' : '') + '" id="ajBici"><span><b>🚲 Modo bici</b><em>' + sub + '</em></span><i></i></button>';
-    })() +
     sw('objetivo', 'Aviso si falta paseo', 'A las ' + a.horaObjetivo + ':30, si no han llegado a su objetivo') +
     '<div class="ajHoras">' + [17, 18, 19, 20, 21].map(function (hh) { return '<button data-hora="' + hh + '"' + (a.horaObjetivo === hh ? ' class="on"' : '') + '>' + hh + ':30</button>'; }).join('') + '</div>' +
     '<div class="ajSec">🔋 Collares</div>' +
@@ -9330,7 +9300,6 @@ function pintarAjustes() {
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-hora]'), function (b) { b.onclick = function () { a.horaObjetivo = +b.getAttribute('data-hora'); pintarAjustes(); }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-bat]'), function (b) { b.onclick = function () { a.bateria = +b.getAttribute('data-bat'); pintarAjustes(); }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-calor]'), function (b) { b.onclick = function () { a.umbralCalor = +b.getAttribute('data-calor'); pintarAjustes(); }; });
-  $('ajBici').onclick = cambiarBici;
   $('cpHacer').onclick = function () { COLA.push({ tipo: 'copia' }); $('copiaTxt').textContent = 'Haciendo la copia…'; };
   $('cpProbar').onclick = function () { COLA.push({ tipo: 'probarCopia' }); $('copiaTxt').textContent = 'Comprobando la copia…'; };
   $('cpRest').onclick = function () {
@@ -10135,17 +10104,6 @@ ${cabeceraLibs(libs)}
 <button data-tab="salud"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M7.5 12h2.5l1.2-2.5 1.6 5 1.2-2.5h2.5"/></svg>Salud</button>
 <button data-tab="collares"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0M8.5 12.5a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="16" r="2"/><path d="M2 9a14 14 0 0 1 20 0"/></svg>Más</button>
 </nav>
-<style>
-.biciFab{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom) + 78px);z-index:1450;height:52px;min-width:52px;padding:0 14px;border-radius:26px;border:1px solid rgba(255,255,255,.14);background:rgba(28,32,38,.88);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;font:700 13px -apple-system,system-ui,sans-serif;display:flex;align-items:center;gap:7px;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:background .25s,transform .15s}
-.biciFab b{font-size:24px;line-height:1}
-.biciFab span{display:none;white-space:nowrap}
-.biciFab:active{transform:scale(.94)}
-.biciFab.on{background:#2FA35A;border-color:#5FD68A;animation:biciLat 2.2s ease-in-out infinite}
-.biciFab.on span{display:inline}
-@keyframes biciLat{50%{box-shadow:0 0 0 7px rgba(47,163,90,.25),0 8px 24px rgba(0,0,0,.35)}}
-body.mapaGrande .biciFab{display:none}
-</style>
-<button class="biciFab" id="biciFab" aria-label="Modo bici"><b>🚲</b><span id="biciFabTx">En bici</span></button>
 <div class="toast" id="toast"></div>
 <input type="file" accept="image/*" id="fotoIn" style="display:none">
 <div class="fotoOv" id="fotoOv"><img id="fotoImg" alt=""><div class="fotoBtns"><button id="fotoDel">🗑 Borrar</button><button id="fotoCerrar">Cerrar</button></div></div>
