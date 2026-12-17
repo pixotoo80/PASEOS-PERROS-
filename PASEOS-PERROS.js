@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "57"
+const VERSION_APP = "58"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3552,6 +3552,16 @@ const CSS_MAPADIA = `/* v53: tiempo donde estás + radar */
 #tyBarraR{height:100%;background:#4D8DFF;transition:width .3s}
 .tyLeyR{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:var(--sub);font-weight:600}
 .tyLeyR i{flex:1;height:7px;border-radius:4px;background:linear-gradient(90deg,#9ee3ff,#29a8f2,#1b6fe0,#f5d742,#f59a23,#e5352b,#c428c4)}
+/* v58: elegir navegador */
+#navSel{position:fixed;inset:0;z-index:3000}
+#navSel .navFondo{position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;transition:opacity .25s}
+#navSel .navHoja{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:24px 24px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 16px);transform:translateY(100%);transition:transform .25s ease;display:flex;flex-direction:column;gap:8px}
+#navSel.on .navFondo{opacity:1}#navSel.on .navHoja{transform:none}
+.navAsa{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 6px}
+#navSel h3{margin:4px 0 0;font-size:19px}#navSel p{margin:0 0 6px;color:var(--sub);font-size:13px}
+#navSel button{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:16px;padding:14px;font-size:16px;font-weight:700;font-family:inherit;text-align:left}
+#navSel button span{font-size:24px}#navSel button em{margin-left:auto;font-style:normal;font-size:11.5px;color:var(--acc);font-weight:700}
+#navSel .navNo{justify-content:center;background:none;color:var(--sub)}
 /* v57: desplegable Coche en Hoy */
 .kdCoche{margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--card2)}
 .kdCoche>summary{list-style:none;cursor:pointer;padding:12px 0;font-weight:700;font-size:14.5px;display:flex;align-items:center;gap:8px}
@@ -7534,6 +7544,33 @@ window.luzAutoOn = function () { D.perros.forEach(function (p) { CMD[p.id] = CMD
 // ---------- Emergencias y cerca de ti ----------
 var CERCA = null, capaCerca = null;
 function abrirUrl(u) { COLA.push({ tipo: 'abrir', url: u }); }
+// v58: «Llévame» abre la navegación del coche (Google Maps, Apple Maps o Waze) hasta la última posición del collar
+var NAVS = [
+  { k: 'google', n: 'Google Maps', i: '🗺', u: function (la, lo) { return 'comgooglemaps://?daddr=' + la + ',' + lo + '&directionsmode=driving'; } },
+  { k: 'apple', n: 'Mapas de Apple', i: '🍎', u: function (la, lo) { return 'maps://?daddr=' + la + ',' + lo + '&dirflg=d'; } },
+  { k: 'waze', n: 'Waze', i: '🚙', u: function (la, lo) { return 'waze://?ll=' + la + ',' + lo + '&navigate=yes'; } },
+  { k: 'pie', n: 'A pie (Mapas de Apple)', i: '🚶', u: function (la, lo) { return 'maps://?daddr=' + la + ',' + lo + '&dirflg=w'; } }
+];
+function elegirNavegador(la, lo, nom, t) {
+  var ult = ((D.usr || {}).navApp) || 'google', l = NAVS.slice().sort(function (a, b) { return (b.k === ult) - (a.k === ult); });
+  var hace = t ? Math.round((Date.now() / 1000 - t) / 60) : null;
+  var w = document.getElementById('navSel'); if (w) w.remove();
+  w = document.createElement('div'); w.id = 'navSel';
+  w.innerHTML = '<div class="navFondo"></div><div class="navHoja"><div class="navAsa"></div><h3>🧭 Ir hasta ' + esc(nom) + '</h3><p>' + (hace == null ? 'Última posición del collar' : (hace < 2 ? 'Posición de ahora mismo' : 'Posición de hace ' + (hace < 60 ? hace + ' min' : Math.round(hace / 60) + ' h'))) + ' · navegación guiada como en el coche</p>'
+    + l.map(function (n) { return '<button data-k="' + n.k + '"><span>' + n.i + '</span>' + n.n + (n.k === ult ? '<em>La última que usaste</em>' : '') + '</button>'; }).join('')
+    + '<button class="navNo">Cancelar</button></div>';
+  document.body.appendChild(w);
+  setTimeout(function () { w.classList.add('on'); }, 10);
+  var cerrar = function () { w.classList.remove('on'); setTimeout(function () { w.remove(); }, 250); };
+  w.querySelector('.navFondo').onclick = cerrar; w.querySelector('.navNo').onclick = cerrar;
+  Array.prototype.forEach.call(w.querySelectorAll('[data-k]'), function (b) { b.onclick = function () {
+    var n = NAVS.filter(function (z) { return z.k === b.getAttribute('data-k'); })[0];
+    D.usr = D.usr || {}; D.usr.navApp = n.k; COLA.push({ tipo: 'usr', cambios: { navApp: n.k } });
+    abrirUrl(n.u((+la).toFixed(6), (+lo).toFixed(6))); cerrar();
+    toast('Abriendo ' + n.n + '…');
+  }; });
+}
+
 function posicionAhora() {
   if (YO && YO.lat != null) return [YO.lat, YO.lon];
   var c = AHORA && (AHORA.collares || []).filter(function (q) { return q.pos; })[0];
@@ -7636,7 +7673,7 @@ function pintarLuz() {
       repintarCmd();
     };
   });
-  Array.prototype.forEach.call(c.querySelectorAll('[data-ir]'), function (b) { b.onclick = function () { var x = col.filter(function (q) { return q.id === b.getAttribute('data-ir'); })[0]; if (x && x.pos) abrirUrl('https://maps.apple.com/?daddr=' + x.pos.lat + ',' + x.pos.lon + '&dirflg=w'); }; });
+  Array.prototype.forEach.call(c.querySelectorAll('[data-ir]'), function (b) { b.onclick = function () { var x = col.filter(function (q) { return q.id === b.getAttribute('data-ir'); })[0]; if (x && x.pos) elegirNavegador(x.pos.lat, x.pos.lon, PERROS[x.id] ? nomC(PERROS[x.id]) : 'el perro', x.pos.t); }; });
   Array.prototype.forEach.call(c.querySelectorAll('[data-env]'), function (b) { b.onclick = function () { var id = b.getAttribute('data-env'), x = col.filter(function (q) { return q.id === id; })[0]; if (!x || !x.pos) return; var p = PERROS[id];
     COLA.push({ tipo: 'compartirTexto', txt: '🐾 ' + nomC(p) + ' está aquí (posición de las ' + hora(x.pos.t) + '): https://maps.apple.com/?ll=' + x.pos.lat.toFixed(5) + ',' + x.pos.lon.toFixed(5) + '&q=' + encodeURIComponent(nomC(p)) + '\n\nPara seguirlo en tiempo real te mando también el enlace de Tractive.' }); toast('📍 Ubicación lista para enviar'); }; });
   if ($('llEsc')) $('llEsc').onclick = function () { LL_ESC = true; pintarLuz(); };
