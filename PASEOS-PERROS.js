@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "49"
+const VERSION_APP = "50"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -10419,6 +10419,11 @@ async function principal() {
   // Si el panel se cierra mientras se le habla, el iPhone puede no contestar nunca y el script se quedaba vivo por detrás:
   // la siguiente vez que lo abrías, se atascaba. Ahora, cerrado el panel, se deja de esperar al momento.
   const js = async c => { if (!abierto) return null; try { return await Promise.race([wv.evaluateJavaScript(c, false), cerrado.then(() => null)]) } catch (e) { return null } }
+  // v50: antes de leer el historial (que bloquea un rato) se deja pintar la pantalla de carga.
+  // Si no, el iPhone presentaba la ventana pero no le daba tiempo a dibujar nada: se veía todo negro
+  // con el círculo de carga hasta que terminaba de leer (y si tardaba mucho, parecía colgada).
+  await esperar(700)
+  try { traza("Pantalla de carga pintada: " + await Promise.race([js("document.getElementById('txt')?'si':'no'"), esperar(3000).then(() => "sin respuesta")])) } catch (e) {}
 
   let tG = Date.now()
   let guardado = leerGuardado()
