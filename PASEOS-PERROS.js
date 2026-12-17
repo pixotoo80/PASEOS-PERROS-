@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "67"
+const VERSION_APP = "68"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -11024,12 +11024,10 @@ const LIBS = [
   { f: "lib_chart.js", url: "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" },
 ]
 function libsLocales() {
+  // v68: solo se comprueba que están; el contenido se lee si de verdad hace falta (antes se leían ~400 KB en cada apertura)
+  for (const l of LIBS) if (!fm.fileExists(fm.joinPath(DIR, l.f))) return null
   const r = {}
-  for (const l of LIBS) {
-    const p = fm.joinPath(DIR, l.f)
-    if (!fm.fileExists(p)) return null
-    r[l.f] = fm.readString(p)
-  }
+  for (const l of LIBS) { const p = fm.joinPath(DIR, l.f); let v = null; Object.defineProperty(r, l.f, { enumerable: true, get() { if (v == null) v = fm.readString(p); return v } }) }
   return r
 }
 async function descargarLibs() {
@@ -11060,8 +11058,14 @@ function traza(t) {
   if (!TRAZA.length) TRAZA.push("Versión " + VERSION_APP)
   const l = ((Date.now() - T_INI) / 1000).toFixed(1) + " s · " + t
   TRAZA.push(l); console.log(l)
-  try { const fi = FileManager.iCloud(); fi.writeString(fi.joinPath(fi.documentsDirectory(), "PASEOS diagnostico.txt"), new Date().toLocaleString("es-ES") + "\n" + TRAZA.join("\n")) }
-  catch (e) { try { fm.writeString(fm.joinPath(DIR, "diagnostico.txt"), TRAZA.join("\n")) } catch (x) {} }
+  // v68: mientras arranca se escribe al momento (por si se cuelga); con la pantalla ya funcionando, como mucho cada 3 s
+  if (TRAZA_LENTA) { if (!TRAZA_T) TRAZA_T = Timer.schedule(3000, false, () => { TRAZA_T = null; escribirTraza() }); return }
+  escribirTraza()
+}
+let TRAZA_LENTA = false, TRAZA_T = null
+function escribirTraza() {
+  try { const fi = FileManager.iCloud(); fi.writeString(fi.joinPath(fi.documentsDirectory(), "PASEOS diagnostico.txt"), new Date().toLocaleString("es-ES") + "\n" + TRAZA.slice(-400).join("\n")) }
+  catch (e) { try { fm.writeString(fm.joinPath(DIR, "diagnostico.txt"), TRAZA.slice(-400).join("\n")) } catch (x) {} }
 }
 // Modo seguro: si la vez anterior el panel no llegó a abrirse, esta vez se le manda solo el último año (pesa mucho menos)
 let MODO_SEGURO = false
@@ -11079,7 +11083,9 @@ async function cargarPanel(wv, datos, libs, base) {
   if (libs) {
     try {
       escribirDatosPanel(datos)
-      fm.writeString(F_PANEL, htmlPanel(null, "archivos"))
+      // v68: la página del panel solo se vuelve a escribir si es de otra versión (antes, ~1 MB en cada apertura)
+      { const marca = "<!--pp-v" + VERSION_APP + "-->"; let ya = false; try { ya = fm.fileExists(F_PANEL) && fm.fileSize(F_PANEL) > 50 && fm.readString(F_PANEL).slice(-40).indexOf(marca) >= 0 } catch (e) {}
+        if (!ya) fm.writeString(F_PANEL, htmlPanel(null, "archivos") + marca) }
       await Promise.race([wv.loadFile(F_PANEL), esperar(12000)])
       const ok = await Promise.race([wv.evaluateJavaScript("(typeof window.DATOS==='object'&&typeof L!=='undefined'&&typeof todo==='function')?'si':'no'", false), esperar(5000).then(() => "no")])
       if (ok === "si") return "archivo"
@@ -11270,6 +11276,7 @@ function mensajeLimite(e) {
 // Mira un archivo pequeñito (version.txt) en github.com/pixotoo80/PASEOS-PERROS- y, si hay versión nueva,
 // se baja el script entero y se sustituye a sí mismo. Con la app abierta se vuelve a abrir ya actualizada.
 let ACT_P = null
+let FIRMA_PANEL = ""
 const GH_RAW = "https://raw.githubusercontent.com/pixotoo80/PASEOS-PERROS-/main/"
 async function autoActualizar() {
   try {
@@ -11503,6 +11510,7 @@ async function principal() {
     traza("Cargando el panel…")
     modo = await cargarPanel(wv, guardado, libs, BASE)
     hayPanel = true
+    try { FIRMA_PANEL = guardado.paseos.length + "|" + guardado.dias.length + "|" + (guardado.paseos.length ? guardado.paseos[guardado.paseos.length - 1].fin + "|" + guardado.paseos.filter(x => x.estado === "ok").length : "") + "|" + (guardado.salud ? JSON.stringify(guardado.salud).length : 0) + "|" + JSON.stringify(guardado.tendencias || []).length + "|" + (guardado.correcciones || []).length } catch (e) {}
     traza("Panel cargado (" + modo + ")" + (modo === "archivo" ? " · datos " + Math.round(fm.fileSize(F_PDATOS)) + " KB" : ""))
     if (VISUAL_SEGURO) await js("(function(){var s=document.createElement('style');s.textContent='*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important;transition:none!important;filter:none!important}';document.head.appendChild(s);setTimeout(function(){try{toast('🛟 Abierta en modo seguro: sin efectos y con los últimos 90 días')}catch(e){}},800)})()")
   }
@@ -11525,6 +11533,7 @@ async function principal() {
       if (r === "ok") await js("toast('⚠️ Abierto en modo seguro: solo se ven los últimos 90 días. La próxima vez se intenta con todo.')")
     }
     if (r === "ok") { const a = leerJSON(F_SYNC, {}) || {}; a.arrancando = 0; guardarJSON(F_SYNC, a) }
+    if (r === "ok") TRAZA_LENTA = true
     try { traza("Pantalla: " + await Promise.race([js("typeof estadoPantalla==='function'?estadoPantalla():'sin diagnóstico'"), esperar(5000).then(() => "sin respuesta")])) } catch (e) {}
   }
 
@@ -11572,7 +11581,12 @@ async function principal() {
       datos.app = VERSION_APP; try { datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []) } catch (e) {}
       // Con el paseo en directo empezado no se repinta toda la pantalla (el mapa del directo se quedaba trabado): se hace al terminar
       if (hayPanel && (vivo || VIVO_ON)) { recargaPendiente = true; traza("Datos nuevos: se ponen al terminar el directo") }
-      else if (hayPanel && modo === "archivo") { escribirDatosPanel(datos); await js("recargarDatos()") }
+      else if (hayPanel && modo === "archivo") {
+        // v68: si no ha llegado nada nuevo, no se vuelve a cargar todo en la pantalla (era un segundo «arranque» justo después de abrir)
+        const firma = d => d ? d.paseos.length + "|" + d.dias.length + "|" + (d.paseos.length ? d.paseos[d.paseos.length - 1].fin + "|" + d.paseos.filter(x => x.estado === "ok").length : "") + "|" + (d.salud ? JSON.stringify(d.salud).length : 0) + "|" + JSON.stringify(d.tendencias || []).length + "|" + (d.correcciones || []).length : ""
+        if (firma(datos) !== FIRMA_PANEL) { FIRMA_PANEL = firma(datos); escribirDatosPanel(datos); await js("recargarDatos()") }
+        else { traza("Sin cambios: no se recarga la pantalla"); await js("try{D.generado=" + (datos.generado || Date.now()) + ";ponerHora()}catch(e){}") }
+      }
       else if (hayPanel) { datos.usr = leerUsr(); await js("actualizar(" + JSON.stringify(datosPanel(datos)).replace(/</g, "\\u003c") + ")") }
       else { modo = await cargarPanel(wv, datos, libsLocales() || libs, BASE); hayPanel = true }
     } catch (e) {
@@ -12316,6 +12330,7 @@ async function principal() {
   // Al cerrar el panel se corta todo lo pendiente: lo ya calculado queda guardado y lo demás se termina la próxima vez
   CANCELADO = true
   try { const x = leerJSON(F_INST, null); if (x && x.id === INSTANCIA) { x.t = 0; x.cerrada = INSTANCIA; guardarJSON(F_INST, x) } } catch (e) {}
+  try { if (TRAZA_T) escribirTraza() } catch (e) {}
   // v61: si se estaba bajando una versión nueva, se espera a que termine (como mucho 40 s) antes de cerrar del todo
   if (ACT_P) { try { await Promise.race([ACT_P, esperar(40000)]) } catch (e) {} }
   if (cierreFondo) { try { const s = leerJSON(F_SYNC, {}) || {}; s.rapidos = 0; s.arrancando = 0; guardarJSON(F_SYNC, s) } catch (e) {} Script.complete(); return }
