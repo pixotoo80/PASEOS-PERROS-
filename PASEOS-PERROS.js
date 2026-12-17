@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "58"
+const VERSION_APP = "59"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3552,6 +3552,25 @@ const CSS_MAPADIA = `/* v53: tiempo donde estás + radar */
 #tyBarraR{height:100%;background:#4D8DFF;transition:width .3s}
 .tyLeyR{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:var(--sub);font-weight:600}
 .tyLeyR i{flex:1;height:7px;border-radius:4px;background:linear-gradient(90deg,#9ee3ff,#29a8f2,#1b6fe0,#f5d742,#f59a23,#e5352b,#c428c4)}
+/* v59: personalizar (ocultar tarjetas) */
+body:not(.personaliza) .card.cOculta{display:none!important}
+body.personaliza .card.cOculta{opacity:.45;filter:grayscale(.6)}
+body.personaliza .card[id]{position:relative}
+.cOjo{display:block;width:100%;margin:-4px 0 10px;border:1px dashed var(--line);background:var(--card2);color:var(--txt);border-radius:12px;padding:9px;font-weight:700;font-size:13.5px;font-family:inherit}
+.cOjo.off{border-style:solid;border-color:var(--acc);color:var(--acc)}
+#persBanner{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:2500;display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-radius:16px;background:var(--acc);color:#0b120d;font-weight:700;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#persBanner span{flex:1}#persBanner button{border:0;border-radius:11px;padding:8px 11px;font-weight:800;font-family:inherit;background:rgba(0,0,0,.15);color:#0b120d}
+#persBanner #persOk{background:#0b120d;color:#fff}
+body.personaliza #persBtn{background:var(--acc);color:#0b120d}
+.top .acciones{gap:6px}.top .vivoBtn{white-space:nowrap}#persBtn{width:40px;height:40px;min-width:40px;padding:0}#persBtn .i{width:18px;height:18px}
+@media (max-width:400px){.top .vivoBtn{padding-left:12px;padding-right:12px}}
+body.tab-paseos .top .vivoBtn{font-size:0!important;gap:0;padding:0!important;width:44px;min-width:44px;height:44px;justify-content:center}body.tab-paseos .top .vivoBtn .i{width:18px;height:18px;margin:0}
+/* v59: ordenar pestañas */
+.tabbar{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tabbar.tabEdit{touch-action:none}
+.tabbar.tabEdit button{animation:tabTiembla .28s ease-in-out infinite alternate}
+.tabbar.tabEdit button.tabArr{animation:none;transform:scale(1.22) translateY(-6px);color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:12px;z-index:2}
+@keyframes tabTiembla{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
 /* v58: elegir navegador */
 #navSel{position:fixed;inset:0;z-index:3000}
 #navSel .navFondo{position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;transition:opacity .25s}
@@ -9566,6 +9585,91 @@ function animarRadar() {
 }
 function pararRadar() { clearInterval(TY.play); TY.play = null; if ($('tyPlay')) $('tyPlay').textContent = '▶'; }
 
+// v59: personalizar: ocultar las tarjetas que no te interesan (lápiz de arriba). Se ocultan en todas las pestañas donde salgan.
+var PERS = false;
+function cartasOcultas() { return ((D.usr || {}).cartasOcultas) || []; }
+function aplicarOcultas() {
+  var l = cartasOcultas();
+  Array.prototype.forEach.call(document.querySelectorAll('.card[id]'), function (c) { c.classList.toggle('cOculta', l.indexOf(c.id) >= 0); });
+}
+function tituloCarta(c) { var h = c.querySelector('h2, summary'); return h ? (h.childNodes[0] && h.childNodes[0].textContent || h.textContent).trim() : c.id; }
+function personalizar(on) {
+  PERS = on; document.body.classList.toggle('personaliza', on);
+  Array.prototype.forEach.call(document.querySelectorAll('.cOjo'), function (b) { b.remove(); });
+  var bn = document.getElementById('persBanner'); if (bn) bn.remove();
+  if (!on) { toast('Pantalla personalizada'); return; }
+  bn = document.createElement('div'); bn.id = 'persBanner';
+  bn.innerHTML = '<span>✏️ Toca el ojo de lo que no quieras ver</span><button id="persRest">Mostrar todo</button><button id="persOk">Listo</button>';
+  document.body.appendChild(bn);
+  $('persOk').onclick = function () { personalizar(false); };
+  $('persRest').onclick = function () { guardarOcultas([]); personalizar(true); };
+  Array.prototype.forEach.call(document.querySelectorAll('.card[id]'), function (c) {
+    if (c.closest('#navSel') || c.id === 'tiempoVacio') return;
+    var b = document.createElement('button'); b.className = 'cOjo';
+    var pon = function () { var o = c.classList.contains('cOculta'); b.textContent = o ? '🙈 Oculta · tocar para mostrar' : '👁 Ocultar'; b.classList.toggle('off', o); };
+    pon();
+    b.onclick = function (e) {
+      e.stopPropagation(); e.preventDefault();
+      var l = cartasOcultas().slice(), i = l.indexOf(c.id);
+      if (i >= 0) l.splice(i, 1); else l.push(c.id);
+      guardarOcultas(l); pon();
+      if (i < 0) toast('«' + tituloCarta(c) + '» oculta');
+    };
+    c.insertBefore(b, c.firstChild);
+  });
+}
+function guardarOcultas(l) { D.usr = D.usr || {}; D.usr.cartasOcultas = l; COLA.push({ tipo: 'usr', cambios: { cartasOcultas: l } }); aplicarOcultas(); }
+try { aplicarOcultas(); $('persBtn').onclick = function () { personalizar(!PERS); }; } catch (e) {}
+
+// v59: ordenar las pestañas arrastrándolas (mantén pulsada una pestaña y muévela)
+function aplicarOrdenTabs() {
+  var bar = document.querySelector('.tabbar'); if (!bar) return;
+  var ord = ((D.usr || {}).ordenTabs) || []; if (!ord.length) return;
+  ord.forEach(function (k) { var b = bar.querySelector('button[data-tab="' + k + '"]'); if (b) bar.appendChild(b); });
+  Array.prototype.forEach.call(bar.querySelectorAll('button[data-tab]'), function (b) { if (ord.indexOf(b.getAttribute('data-tab')) < 0) bar.appendChild(b); });
+}
+(function () {
+  var bar = document.querySelector('.tabbar'); if (!bar) return;
+  aplicarOrdenTabs();
+  var tPulsa = null, arr = null, x0 = 0, y0 = 0, comer = false;
+  function botones() { return Array.prototype.slice.call(bar.querySelectorAll('button[data-tab]')); }
+  function guardar() {
+    var o = botones().map(function (b) { return b.getAttribute('data-tab'); });
+    D.usr = D.usr || {}; D.usr.ordenTabs = o; COLA.push({ tipo: 'usr', cambios: { ordenTabs: o } });
+  }
+  function soltar() {
+    clearTimeout(tPulsa); tPulsa = null;
+    if (!arr) return;
+    arr.classList.remove('tabArr'); arr = null; bar.classList.remove('tabEdit');
+    guardar(); toast('Orden de las pestañas guardado'); comer = true; setTimeout(function () { comer = false; }, 400);
+  }
+  bar.addEventListener('pointerdown', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-tab]') : null; if (!b) return;
+    x0 = e.clientX; y0 = e.clientY;
+    clearTimeout(tPulsa);
+    tPulsa = setTimeout(function () {
+      arr = b; bar.classList.add('tabEdit'); b.classList.add('tabArr');
+      try { if (navigator.vibrate) navigator.vibrate(15); } catch (x) {}
+      toast('Muévela a izquierda o derecha y suelta');
+    }, 450);
+  });
+  bar.addEventListener('pointermove', function (e) {
+    if (!arr) { if (tPulsa && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) { clearTimeout(tPulsa); tPulsa = null; } return; }
+    e.preventDefault();
+    var bs = botones(), x = e.clientX;
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i]; if (b === arr) continue;
+      var rc = b.getBoundingClientRect(), c = rc.left + rc.width / 2, ia = bs.indexOf(arr);
+      if (i > ia && x > c) { bar.insertBefore(arr, b.nextSibling); break; }
+      if (i < ia && x < c) { bar.insertBefore(arr, b); break; }
+    }
+  }, { passive: false });
+  bar.addEventListener('pointerup', soltar); bar.addEventListener('pointercancel', soltar);
+  // Mientras está pulsada (y justo al soltar) no se cambia de pestaña
+  bar.addEventListener('click', function (e) { if (arr || comer) { e.stopPropagation(); e.preventDefault(); } }, true);
+  bar.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+})();
+
 function irTab(t, mantener) {
   if (t === 'salud') t = SALUD_SUB || 'descanso';
   if (t === 'descanso' || t === 'cartilla') SALUD_SUB = t;
@@ -10525,7 +10629,7 @@ function htmlPanel(datos, libs) {
 ${cabeceraLibs(libs)}
 <style>${CSS}</style><style id="cssClaro" media="not all">${CSS_CLARO}</style><style>${CSS_FORMA}</style><style>${CSS_SIN_CRISTAL}</style><style>${CSS_MAPADIA}</style></head><body class="tab-hoy">
 <div class="cab">
-<div class="top"><div><div class="sub" id="act"></div><h1 id="titulo">Paseos</h1></div><div class="acciones"><button class="vivoBtn" id="playBtn"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>En directo</button><button class="refresh soloPaseos" id="informeBtn" aria-label="Descargar informe"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="refresh" id="refrescar" aria-label="Actualizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg></button></div></div>
+<div class="top"><div><div class="sub" id="act"></div><h1 id="titulo">Paseos</h1></div><div class="acciones"><button class="refresh" id="persBtn" aria-label="Personalizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><button class="vivoBtn" id="playBtn"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>En directo</button><button class="refresh soloPaseos" id="informeBtn" aria-label="Descargar informe"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="refresh" id="refrescar" aria-label="Actualizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg></button></div></div>
 <div class="soloHoy hoyFecha" id="hoyFecha"></div>
 <div class="seg soloPaseos"><button data-t="dia">Día</button><button data-t="semana">Semana</button><button data-t="mes">Mes</button><button data-t="anio">Año</button><button data-t="todo">Todo</button></div>
 <div class="soloPaseos"><button class="volver" id="volver" style="display:none"></button></div>
