@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "55"
+const VERSION_APP = "56"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -4937,6 +4937,7 @@ function pintarRecords(r, ok) {
   $('rDia').onclick = function () { irA({ dia: parse(mejor) }); };
 }
 
+try { document.getElementById('descDet').addEventListener('toggle', function () { try { var r = rango(S.tipo, S.off); pintarMapa(r, paseosEn(r, true)); } catch (e) {} }); } catch (e) {}
 function iniciarMapa() {
   if (typeof L === 'undefined') { $('mapa').innerHTML = '<div class="vacio">Sin conexión para el mapa</div>'; return; }
   mapa = L.map('mapa', { zoomControl: false, preferCanvas: true, renderer: L.canvas({ tolerance: 14 }), attributionControl: false }).setView([43.54, -6.9], 9);
@@ -5035,8 +5036,9 @@ function pintarMapa(r, ok) {
   capaRutas.clearLayers(); capaSel.clearLayers();
   var lim = [], limCoche = [];
   if (dia) {
-    // Lo descartado por ir en coche, en gris discontinuo: así se ve si alguno está mal
-    paseosEn(r, false).forEach(function (x) {
+    // Lo descartado por ir en coche, en gris discontinuo: v56: solo si abres el desplegable «Coche»
+    var verCoche = false; try { verCoche = $('descCard').querySelector('details').open; } catch (e) {}
+    if (verCoche) paseosEn(r, false).forEach(function (x) {
       L.polyline(x.ruta, { color: '#A3ADB8', weight: 3, opacity: 0.75, dashArray: '6 8' }).on('click', function () { seleccionar(x); }).addTo(capaRutas);
       x.ruta.forEach(function (p, i) { if (i % 10 === 0) limCoche.push(p); });
     });
@@ -7396,10 +7398,11 @@ function pintarDiario(r) {
     l.forEach(function (s) { tot[s.tipo] = (tot[s.tipo] || 0) + (s.fin - s.ini); });
     h += '<div class="slh"><span class="dot" style="background:' + p.color + '"></span>' + esc(nomC(p)) + '</div>';
     // barra de las 24 h
-    h += '<div class="dbar">' + l.map(function (s) { return '<i style="left:' + ((s.ini - d0) / 864).toFixed(2) + '%;width:' + Math.max(0.4, (s.fin - s.ini) / 864).toFixed(2) + '%;background:' + TIPOS_DIA[s.tipo][2] + '"></i>'; }).join('') + '</div><div class="horasL"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>';
-    h += '<div class="dtot">' + ['paseo', 'coche', 'quieto', 'lugar', 'casa', 'noche'].filter(function (k) { return tot[k]; }).map(function (k) { return '<span><i style="background:' + TIPOS_DIA[k][2] + '"></i>' + (k === 'lugar' ? 'En lugares' : (k === 'quieto' ? 'Quietos fuera' : TIPOS_DIA[k][1])) + ' <b>' + dur(tot[k]) + '</b></span>'; }).join('') + '</div>';
+    h += '<div class="dbar">' + l.map(function (s) { if (s.tipo === 'coche') return ''; return '<i style="left:' + ((s.ini - d0) / 864).toFixed(2) + '%;width:' + Math.max(0.4, (s.fin - s.ini) / 864).toFixed(2) + '%;background:' + TIPOS_DIA[s.tipo][2] + '"></i>'; }).join('') + '</div><div class="horasL"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>';
+    h += '<div class="dtot">' + ['paseo', 'quieto', 'lugar', 'casa', 'noche'].filter(function (k) { return tot[k]; }).map(function (k) { return '<span><i style="background:' + TIPOS_DIA[k][2] + '"></i>' + (k === 'lugar' ? 'En lugares' : (k === 'quieto' ? 'Quietos fuera' : TIPOS_DIA[k][1])) + ' <b>' + dur(tot[k]) + '</b></span>'; }).join('') + '</div>';
     // momentos (lo de más de 10 min), de lo último a lo primero
     h += '<div class="dlist">' + l.slice().reverse().map(function (s, i) {
+      if (s.tipo === 'coche') return ''; // v56: lo de coche solo en el desplegable «Coche»
       var tp = TIPOS_DIA[s.tipo], ahora = s.fin >= Date.now() / 1000 - 120;
       var nom = s.tipo === 'paseo' ? 'Paseo · ' + fmt(s.km, 2) + ' km' : s.tipo === 'coche' ? 'En coche' + (s.km ? ' · ' + fmt(s.km, 1) + ' km' : '') : (s.sitio ? (s.tipo === 'casa' ? 'En casa' : esc(s.sitio)) : (s.tipo === 'noche' ? 'Durmiendo / noche' : 'Quietos'));
       return '<button class="dmom" data-i="' + (l.length - 1 - i) + '" data-p="' + p.id + '"><span class="dico" style="background:color-mix(in srgb,' + tp[2] + ' 18%,transparent)">' + tp[0] + '</span><div><b>' + nom + (ahora && s.tipo !== 'paseo' && s.tipo !== 'coche' ? ' <em class="dnow">ahora</em>' : '') + '</b><span>' + hora(s.ini) + '–' + (ahora ? 'ahora' : hora(s.fin)) + ' · ' + dur(s.fin - s.ini) + (s.tipo === 'quieto' && !s.sitio && s.ll ? ' · buscando el sitio…' : '') + '</span>' + miniaturas(claveMom(p.id, s)) + '</div><span class="fAdd" data-foto="' + claveMom(p.id, s) + '">📷</span></button>';
@@ -10527,7 +10530,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="mapaCard"><h2><span id="mapaTit">Recorridos</span> <span style="display:flex;align-items:center"><button class="lugBtn" id="edDiaBtn" style="display:none">✏️ Editar</button><button class="lugBtn" id="lugBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Lugar</button></span></h2><div class="mapaWrap"><div id="mapa"></div><button class="mapaCerrar" id="mapaCerrar" aria-label="Cerrar el mapa grande">✕</button><div class="mapaTit2" id="mapaTit2"></div><button class="mapaAbrir" id="mapaAbrir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Ver en grande</button><div class="zoomBtns"><button id="zMas" aria-label="Acercar">+</button><button id="zMenos" aria-label="Alejar">−</button><button id="zCalor" aria-label="Mapa de calor">🔥</button><button id="zVel" aria-label="Velocidad por colores">⚡</button><button id="zAjustar" aria-label="Ver la ruta entera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><div class="capas capasMapa"><button data-c="mapa">Mapa</button><button data-c="claro">Claro</button><button data-c="oscuro">Oscuro</button><button data-c="sat">Satélite</button><button data-c="relieve">Relieve</button></div><div id="lugForm"></div><div id="editForm"></div><div class="vacio" id="mapaVacio" style="display:none;padding:10px 0 0"></div><div class="hint" id="mapaHint"></div></div>
 <div class="card" id="paseosCard"><h2>Paseos <span class="sub" id="nPaseos"></span></h2><div id="lista"></div></div>
 <div class="card" id="lugCard"><details><summary>Lugares de paseo <span class="sub" id="nLug"></span></summary><div class="dim" style="margin:6px 0 8px">Sitios donde corren (aparcamiento de las casetas en Valdecilla, prao de Castro…). Dentro, todo cuenta como paseo; lo que va desde el coche hasta entrar en ellos, como coche. Para añadir uno, toca «📍 Lugar» en el mapa.</div><div id="lugs"></div></details></div>
-<div class="card" id="descCard"><details><summary>Descartados <span class="sub" id="nDesc"></span></summary><div class="dim" style="margin:6px 0 4px">Trayectos en coche (también atascos y semáforos) y paseos de más de ${AJUSTES.maxKmPorPaseo} km. No suman. Si alguno era un paseo, toca «Fue un paseo».</div><div id="desc"></div></details></div>
+<div class="card" id="descCard"><details id="descDet"><summary>🚗 Coche <span class="sub" id="nDesc"></span></summary><div class="dim" style="margin:6px 0 4px">Trayectos en coche (también atascos y semáforos) y paseos de más de ${AJUSTES.maxKmPorPaseo} km. No suman y no salen en el resto de la pestaña. Con esto abierto también se ven en el mapa, en gris. Si alguno era un paseo, toca «Fue un paseo».</div><div id="desc"></div></details></div>
 </div>
 <div class="pie soloPaseos" id="reglas"></div>
 <div id="tabLuz"></div>
