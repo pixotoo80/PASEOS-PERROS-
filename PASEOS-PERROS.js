@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "52"
+const VERSION_APP = "53"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3502,6 +3502,91 @@ html,body{background:var(--bg);color:var(--txt)}
 `
 // Sin efecto cristal (desenfoque). Es lo que más memoria gráfica gasta en el iPhone: con muchos a la vez
 // (cabecera, barra, directo, etiquetas del mapa…) la pantalla se quedaba en negro. Los fondos ya son casi opacos.
+const CSS_MAPADIA = `/* v53: tiempo donde estás + radar */
+#tabTiempo #tyCard{order:-2}#tabTiempo #tyRadarCard{order:-1}
+.tyCab{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}
+.tyGrande{display:flex;align-items:center;gap:14px}
+.tyGrande .tyIco{font-size:62px;line-height:1;color:inherit}
+.tyGrande b{display:block;font-size:56px;font-weight:800;letter-spacing:-.04em;line-height:1}
+.tyGrande span{color:var(--sub);font-size:15px;font-weight:600}
+.tyDatos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.tyDatos div{background:var(--card2);border-radius:12px;padding:8px 9px}
+.tyDatos small{display:block;font-size:10.5px;color:var(--sub);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.tyDatos b{font-size:16px}.tyDatos i{font-style:normal;font-size:11px;color:var(--sub)}
+.tyLluv{margin-top:12px;background:var(--card2);border-radius:14px;padding:10px 12px}
+.tyLluvT{font-weight:700;font-size:14px;margin-bottom:8px}
+.tyBarras{display:flex;gap:5px;height:58px;align-items:flex-end}
+.tyBarras div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
+.tyBarras i{display:block;width:100%;background:#4D8DFF;border-radius:4px 4px 2px 2px;max-height:40px}
+.tyBarras span{font-size:9.5px;color:var(--sub);font-weight:600}
+.tyHoras{display:flex;gap:6px;overflow-x:auto;margin:12px -4px 0;padding:0 4px 4px;scrollbar-width:none}
+.tyHoras::-webkit-scrollbar{display:none}
+.tyH{flex:none;width:50px;background:var(--card2);border-radius:14px;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:3px}
+.tyH span{font-size:11px;color:var(--sub);font-weight:700}.tyH em{font-style:normal;font-size:20px}.tyH b{font-size:15px}
+.tyH small,.tyD small{font-size:10.5px;color:var(--dim);font-weight:700}.tyH small.si,.tyD small.si{color:#6FA8FF}
+.tyDias{margin-top:12px;display:flex;flex-direction:column}
+.tyD{display:grid;grid-template-columns:44px 30px 50px 32px 1fr 32px;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.tyD:first-child{border-top:0}.tyD span{font-weight:700}.tyD em{font-style:normal;font-size:19px;text-align:center}
+.tyD i{font-style:normal;color:var(--sub);text-align:right}.tyD b{text-align:right}
+.tyRango{position:relative;height:6px;border-radius:3px;background:var(--card2)}
+.tyRango s{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#4D8DFF,#F2B33D,#FF7A66)}
+.tyFuente{font-size:11px;color:var(--dim);margin-top:8px;text-align:right}
+#tyRadarW{position:relative;height:52vh;min-height:300px;border-radius:16px;overflow:hidden;background:#1a1f24}
+#tyRadar{position:absolute;inset:0}
+#tyRadT{position:absolute;left:10px;top:10px;z-index:500;padding:7px 11px;border-radius:11px;background:rgba(10,14,12,.72);color:#fff;font:800 15px/1 ui-monospace,Menlo,monospace}
+#tyRadT.prev{background:rgba(242,179,61,.92);color:#1b1300}
+#tyPlay,#tyCentrar{position:absolute;right:10px;z-index:500;width:44px;height:44px;border-radius:14px;border:0;background:rgba(10,14,12,.72);color:#fff;font-size:18px}
+#tyPlay{bottom:22px}#tyCentrar{bottom:72px}
+.tyBarraW{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(255,255,255,.15);z-index:500}
+#tyBarraR{height:100%;background:#4D8DFF;transition:width .3s}
+.tyLeyR{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:var(--sub);font-weight:600}
+.tyLeyR i{flex:1;height:7px;border-radius:4px;background:linear-gradient(90deg,#9ee3ff,#29a8f2,#1b6fe0,#f5d742,#f59a23,#e5352b,#c428c4)}
+/* v53: pestaña Mapa */
+body:not(.tab-mapa) #tabMapa{display:none!important}
+body.tab-mapa .biciFab{display:none!important}
+body.tab-mapa .soloPaseos{display:none!important}
+#tabMapa{display:flex;flex-direction:column;gap:12px;padding-top:6px}
+#mdCal{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:12px 12px 10px}
+.mdCabe{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.mdCabe>div{text-align:center;display:flex;flex-direction:column}
+.mdCabe b{font-size:17px;letter-spacing:-.01em}.mdCabe span{font-size:11.5px;color:var(--sub);margin-top:1px}
+.mdCabe button{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font-size:20px;line-height:1}
+.mdCabe button:disabled{opacity:.3}
+.mdGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mdGrid>i{font-style:normal;text-align:center;font-size:10.5px;font-weight:700;color:var(--dim);padding-bottom:2px}
+.mdD{position:relative;aspect-ratio:1/.98;border:0;border-radius:11px;background:var(--card2);color:var(--sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;font:inherit;transition:transform .15s}
+.mdD b{font-size:13px;font-weight:700;line-height:1.1}
+.mdD small{font-size:9px;font-weight:700;opacity:.9;line-height:1.1;margin-bottom:7px}
+.mdD.con{background:color-mix(in srgb,var(--acc) calc(var(--f,.3)*100%),var(--card2));color:var(--txt)}
+.mdD.fut{opacity:.28}
+.mdD.hoy{box-shadow:inset 0 0 0 2px var(--acc)}
+.mdD.sel{outline:2.5px solid var(--txt);outline-offset:1px;transform:scale(1.06);z-index:1}
+.mdPts{position:absolute;bottom:4px;display:flex;gap:2px}.mdPts em{width:5px;height:5px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+#mdMapaW{position:relative;border-radius:22px;overflow:hidden;border:1px solid var(--line);height:58vh;min-height:330px;background:var(--card2)}
+#mdMapa{position:absolute;inset:0}
+.mdTop{position:absolute;left:10px;right:10px;top:10px;z-index:500;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:none}
+.mdTop::-webkit-scrollbar{display:none}
+.mdChip{pointer-events:auto;flex:none;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 12px;font-weight:700;font-size:12.5px;line-height:1;font-family:inherit;color:#fff;background:rgba(10,14,12,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.mdChip.on{background:#fff;color:#111}
+.mdChip em,.mdPas em{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.mdBtns{position:absolute;right:10px;bottom:12px;z-index:500;display:flex;flex-direction:column;gap:8px}
+.mdBtns button{width:44px;height:44px;border-radius:14px;border:0;background:rgba(10,14,12,.68);color:#fff;font-size:18px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 3px 12px rgba(0,0,0,.3)}
+#mdPlay{background:var(--acc);color:#0b120d}
+#mdReloj{position:absolute;left:12px;bottom:14px;z-index:500;padding:7px 12px;border-radius:12px;background:rgba(10,14,12,.68);color:#fff;font:800 17px/1 ui-monospace,Menlo,monospace;opacity:0;transition:opacity .3s;pointer-events:none}
+#mdReloj.on{opacity:1}
+.mdDia{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px}
+.mdDiaCab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.mdDiaCab h2{margin:0;font-size:17px}
+.mdDiaCab button,.mdPie button{border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:12px;padding:8px 12px;font-weight:700;font-size:12.5px;font-family:inherit}
+.mdPas{width:100%;display:flex;align-items:center;gap:12px;border:0;border-top:1px solid var(--line);background:none;color:var(--txt);padding:11px 2px;text-align:left;font-family:inherit}
+.mdPas:first-child{border-top:0}
+.mdPas span{flex:1;display:flex;flex-direction:column}.mdPas b{font-size:14.5px}.mdPas small{font-size:12px;color:var(--sub);margin-top:2px}
+.mdPas strong{font-size:15px;font-variant-numeric:tabular-nums}
+.mdPie{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+body.mdFull #mdMapaW{position:fixed;inset:0;height:auto;z-index:1500;border-radius:0;border:0}
+body.mdFull .mdTop{top:calc(env(safe-area-inset-top) + 10px)}
+body.mdFull .mdBtns{bottom:calc(env(safe-area-inset-bottom) + 16px)}
+`
 const CSS_SIN_CRISTAL = `
 *,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 `
@@ -8987,6 +9072,7 @@ function todo() {
   var r = rango(S.tipo, S.off);
   var ok = paseosEn(r, true);
   layout();
+  try { if (TAB === 'mapa' && MD.mapa) { MD.cache = null; pintarCalMD(); pintarDiaMD(false); } } catch (e) {}
   pintarCabecera(r); pintarChips(); pintarHero(r, ok); pintarKpis(r, ok); pintarPerrosDia(r); try { pintarKmDe(r); } catch (e) {}
   pintarGrafica(r, ok); pintarDias(r, ok); pintarRecords(r, ok); pintarMapa(r, ok); pintarListas(r, ok);
   pintarSalud(r); pintarLugCard(); pintarCtrl(); pintarGraficaDia(r);
@@ -9112,18 +9198,276 @@ $('reglas').innerHTML = 'Solo cuentan paseos de ' + D.ajustes.maxKmPorPaseo + ' 
   'Si alguno sale mal, corrígelo con «Fue en coche» o «Fue un paseo»: la próxima vez acertará solo en recorridos parecidos.';
 // ---------- pestañas ----------
 var TAB = 'hoy', SOFF = 0, ACT = { tipo: 'dia', off: 0 };
-var TITULOS = { hoy: 'Hoy', tiempo: 'Tiempo', rutas: 'Rutas', paseos: 'Actividad', directo: 'Directo', llamar: 'Llamar', descanso: 'Salud', collares: 'Más', cartilla: 'Salud' };
+var TITULOS = { mapa: 'Mapa', hoy: 'Hoy', tiempo: 'Tiempo', rutas: 'Rutas', paseos: 'Actividad', directo: 'Directo', llamar: 'Llamar', descanso: 'Salud', collares: 'Más', cartilla: 'Salud' };
 var SALUD_SUB = 'descanso';
 // «mantener»: entrar en Actividad sin cambiar el periodo (p. ej. para ver en el mapa algo de hoy)
+
+// ---------- v53: pestaña Mapa · las rutas de cada día con calendario ----------
+var MD = { dia: null, mes: null, perro: 'todos', coche: false, capa: null, mapa: null, capaR: null, anim: 0, cache: null, cacheN: -1 };
+var MESES_MD = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+function mdPorDia() {
+  if (MD.cache && MD.cacheN === D.paseos.length + CORR.length) return MD.cache;
+  var o = {};
+  D.paseos.forEach(function (x) {
+    if (x.estado !== 'ok' || !x.dia) return;
+    var d = o[x.dia] = o[x.dia] || { tot: 0, p: {} };
+    d.tot += x.km; d.p[x.perro] = (d.p[x.perro] || 0) + x.km;
+  });
+  MD.cache = o; MD.cacheN = D.paseos.length + CORR.length; return o;
+}
+function mdColor(id) { var p = PERROS[id]; return p && p.color ? p.color : '#6FD08C'; }
+function mdNombre(id) { var p = PERROS[id]; return p ? p.nombre : ''; }
+function abrirMapaDia() {
+  var pd = mdPorDia(), hoy = iso(HOY);
+  if (!MD.dia) {
+    if (pd[hoy]) MD.dia = hoy;
+    else { var ks = Object.keys(pd).sort(); MD.dia = ks.length ? ks[ks.length - 1] : hoy; }
+  }
+  if (!MD.mes) MD.mes = MD.dia.slice(0, 7);
+  if (!MD.mapa && typeof L !== 'undefined') {
+    MD.mapa = L.map('mdMapa', { zoomControl: false, attributionControl: false, preferCanvas: true });
+    L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(MD.mapa);
+    MD.capa = MD.capa || 'mapa'; MD.tiles = nuevaCapa(MD.capa).addTo(MD.mapa);
+    MD.capaR = L.layerGroup().addTo(MD.mapa);
+    MD.mapa.setView([43.46, -3.81], 13);
+  }
+  pintarCalMD(); pintarDiaMD(true);
+  setTimeout(function () { if (MD.mapa) { MD.mapa.invalidateSize(); encuadrarMD(); } }, 80);
+}
+function pintarCalMD() {
+  var pd = mdPorDia(), p = MD.mes.split('-'), y = +p[0], m = +p[1] - 1, f = new Date(y, m, 1), off = (f.getDay() + 6) % 7, nd = new Date(y, m + 1, 0).getDate(), hoy = iso(HOY);
+  var mx = 0; for (var k in pd) if (k.slice(0, 7) === MD.mes) mx = Math.max(mx, pd[k].tot);
+  var tot = 0, nDias = 0;
+  var h = '<div class="mdCabe"><button id="mdAnt" aria-label="Mes anterior">‹</button><div><b>' + MESES_MD[m] + ' ' + y + '</b><span id="mdMesRes"></span></div><button id="mdSig" aria-label="Mes siguiente">›</button></div><div class="mdGrid">';
+  ['L', 'M', 'X', 'J', 'V', 'S', 'D'].forEach(function (c) { h += '<i>' + c + '</i>'; });
+  for (var j = 0; j < off; j++) h += '<span></span>';
+  for (var d = 1; d <= nd; d++) {
+    var k2 = MD.mes + '-' + ('0' + d).slice(-2), x = pd[k2], fut = k2 > hoy, cl = 'mdD' + (k2 === MD.dia ? ' sel' : '') + (k2 === hoy ? ' hoy' : '') + (fut ? ' fut' : '') + (x ? ' con' : '');
+    var st = '';
+    if (x) { tot += x.tot; nDias++; st = ' style="--f:' + (0.18 + 0.62 * (mx ? x.tot / mx : 0)).toFixed(2) + '"'; }
+    var puntos = '';
+    if (x) D.perros.forEach(function (q) { if (x.p[q.id]) puntos += '<em style="background:' + mdColor(q.id) + '"></em>'; });
+    h += '<button class="' + cl + '" data-d="' + k2 + '"' + st + (fut ? ' disabled' : '') + '><b>' + d + '</b>' + (x ? '<small>' + fmt(x.tot, x.tot >= 10 ? 0 : 1) + '</small><span class="mdPts">' + puntos + '</span>' : '') + '</button>';
+  }
+  h += '</div>';
+  $('mdCal').innerHTML = h;
+  $('mdMesRes').textContent = nDias ? nDias + ' días con paseo · ' + fmt(tot, 1) + ' km' : 'Sin paseos este mes';
+  var primero = D.dias && D.dias.length ? D.dias[0].slice(0, 7) : MD.mes;
+  $('mdAnt').disabled = MD.mes <= primero; $('mdSig').disabled = MD.mes >= hoy.slice(0, 7);
+  $('mdAnt').onclick = function () { var q = new Date(y, m - 1, 1); MD.mes = iso(q).slice(0, 7); pintarCalMD(); };
+  $('mdSig').onclick = function () { var q = new Date(y, m + 1, 1); MD.mes = iso(q).slice(0, 7); pintarCalMD(); };
+  Array.prototype.forEach.call(document.querySelectorAll('#mdCal .mdD'), function (b) { b.onclick = function () { MD.dia = b.getAttribute('data-d'); pintarCalMD(); pintarDiaMD(true); }; });
+}
+function paseosDiaMD(coche) {
+  return D.paseos.filter(function (x) { return x.dia === MD.dia && x.ruta && x.ruta.length > 1 && (coche ? x.estado === 'coche' : x.estado === 'ok') && (MD.perro === 'todos' || x.perro === MD.perro); }).sort(function (a, b) { return a.inicio - b.inicio; });
+}
+function encuadrarMD() {
+  if (!MD.mapa) return;
+  var b = []; paseosDiaMD(false).concat(MD.coche ? paseosDiaMD(true) : []).forEach(function (x) { b = b.concat(x.ruta); });
+  if (b.length) MD.mapa.fitBounds(b, { padding: [30, 30], maxZoom: 17 });
+}
+function pintarDiaMD(animar) {
+  var ok = paseosDiaMD(false), todosDia = D.paseos.filter(function (x) { return x.dia === MD.dia && x.estado === 'ok'; });
+  var fd = parse(MD.dia).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('mdTit').textContent = fd.charAt(0).toUpperCase() + fd.slice(1);
+  // Leyenda / filtro por perro con sus km del día
+  var lg = '<button class="mdChip' + (MD.perro === 'todos' ? ' on' : '') + '" data-p="todos">Todos · ' + fmt(sumaKm(todosDia), 1) + ' km</button>';
+  D.perros.forEach(function (q) { var k = sumaKm(todosDia.filter(function (x) { return x.perro === q.id; })); lg += '<button class="mdChip' + (MD.perro === q.id ? ' on' : '') + '" data-p="' + q.id + '"><em style="background:' + mdColor(q.id) + '"></em>' + esc(q.nombre) + ' · ' + fmt(k, 1) + ' km</button>'; });
+  $('mdLeyenda').innerHTML = lg;
+  Array.prototype.forEach.call(document.querySelectorAll('#mdLeyenda .mdChip'), function (b) { b.onclick = function () { MD.perro = b.getAttribute('data-p'); pintarDiaMD(true); encuadrarMD(); }; });
+  // Lista de paseos del día
+  var li = '';
+  ok.forEach(function (x, i) { li += '<button class="mdPas" data-i="' + i + '"><em style="background:' + mdColor(x.perro) + '"></em><span><b>' + hora(x.inicio) + ' – ' + hora(x.fin) + '</b><small>' + esc(mdNombre(x.perro)) + ' · ' + dur(tiempoDe(x)) + '</small></span><strong>' + fmt(x.km, 2) + ' km</strong></button>'; });
+  $('mdLista').innerHTML = li || '<div class="dim" style="padding:6px 2px">Sin paseos este día. Elige otro en el calendario.</div>';
+  Array.prototype.forEach.call(document.querySelectorAll('#mdLista .mdPas'), function (b) { b.onclick = function () { var x = ok[+b.getAttribute('data-i')]; resaltarMD(x); }; });
+  var nc = paseosDiaMD(true).length; $('mdCoche').textContent = (MD.coche ? '🚗 Ocultar coche' : '🚗 Ver coche') + (nc ? ' (' + nc + ')' : '');
+  dibujarMD(animar);
+  encuadrarMD();
+}
+function resaltarMD(x) {
+  if (!MD.mapa) return;
+  dibujarMD(false);
+  L.polyline(x.ruta, { color: '#fff', weight: 13, opacity: 0.95, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(MD.capaR);
+  L.polyline(x.ruta, { color: mdColor(x.perro), weight: 7, opacity: 1, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(MD.capaR);
+  MD.mapa.fitBounds(x.ruta, { padding: [40, 40], maxZoom: 17 });
+  toast(mdNombre(x.perro) + ' · ' + hora(x.inicio) + ' · ' + fmt(x.km, 2) + ' km');
+  try { $('mdMapaW').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+}
+// Dibuja las rutas del día; con «animar», van saliendo poco a poco en el orden en que se anduvieron
+// (los dos perros a la vez si pasearon juntos), con un punto que marca por dónde va cada uno
+function dibujarMD(animar) {
+  if (!MD.mapa) return;
+  cancelAnimationFrame(MD.anim); MD.capaR.clearLayers();
+  if (MD.coche) paseosDiaMD(true).forEach(function (x) { L.polyline(x.ruta, { color: '#A3ADB8', weight: 4, opacity: 0.85, dashArray: '6 8', interactive: false }).addTo(MD.capaR); });
+  var ok = paseosDiaMD(false); if (!ok.length) return;
+  var t0 = Math.min.apply(null, ok.map(function (x) { return x.inicio; })), t1 = Math.max.apply(null, ok.map(function (x) { return x.fin; }));
+  var L2 = ok.map(function (x) {
+    return {
+      x: x,
+      bajo: L.polyline(animar ? [] : x.ruta, { color: '#fff', weight: 9, opacity: 0.85, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(MD.capaR),
+      linea: L.polyline(animar ? [] : x.ruta, { color: mdColor(x.perro), weight: 5, opacity: 0.95, lineJoin: 'round', lineCap: 'round' }).on('click', function () { resaltarMD(x); }).addTo(MD.capaR),
+      punta: null
+    };
+  });
+  L2.forEach(function (o) {
+    L.circleMarker(o.x.ruta[0], { radius: 4, color: '#fff', weight: 2, fillColor: mdColor(o.x.perro), fillOpacity: 1, interactive: false }).addTo(MD.capaR);
+  });
+  if (!animar) return;
+  // Las pausas largas entre paseos se acortan, para que la animación no se quede quieta
+  var tramos = ok.map(function (x) { return [x.inicio, x.fin]; }).sort(function (a, b) { return a[0] - b[0]; }), uni = [];
+  tramos.forEach(function (t) { var u = uni[uni.length - 1]; if (u && t[0] <= u[1]) u[1] = Math.max(u[1], t[1]); else uni.push([t[0], t[1]]); });
+  var activo = uni.reduce(function (a, u) { return a + (u[1] - u[0]); }, 0) || 1;
+  var huecoS = activo * 0.06, total = activo + huecoS * (uni.length - 1);
+  function aReal(f) { var v = f * total, acc = 0; for (var i = 0; i < uni.length; i++) { var d = uni[i][1] - uni[i][0]; if (v <= acc + d) return uni[i][0] + (v - acc); acc += d; if (v <= acc + huecoS) return uni[i][1]; acc += huecoS; } return t1; }
+  var ms = Math.max(2500, Math.min(7000, 1800 + ok.length * 700)), ini = performance.now();
+  function paso(ahora) {
+    var f = Math.min(1, (ahora - ini) / ms), t = aReal(f);
+    L2.forEach(function (o) {
+      var x = o.x, n = x.ruta.length, g = x.fin > x.inicio ? (t - x.inicio) / (x.fin - x.inicio) : (t >= x.inicio ? 1 : 0);
+      g = Math.max(0, Math.min(1, g));
+      var c = Math.max(0, Math.round(g * (n - 1))), parte = g > 0 ? x.ruta.slice(0, c + 1) : [];
+      o.bajo.setLatLngs(parte); o.linea.setLatLngs(parte);
+      if (g > 0 && g < 1) {
+        if (!o.punta) o.punta = L.circleMarker(x.ruta[c], { radius: 7, color: '#fff', weight: 3, fillColor: mdColor(x.perro), fillOpacity: 1, interactive: false }).addTo(MD.capaR);
+        else o.punta.setLatLng(x.ruta[c]);
+      } else if (o.punta) { MD.capaR.removeLayer(o.punta); o.punta = null; }
+    });
+    var h = new Date(t * 1000); $('mdReloj').textContent = ('0' + h.getHours()).slice(-2) + ':' + ('0' + h.getMinutes()).slice(-2);
+    $('mdReloj').classList.toggle('on', f < 1);
+    if (f < 1) MD.anim = requestAnimationFrame(paso);
+  }
+  MD.anim = requestAnimationFrame(paso);
+}
+function cambiarCapaMD() {
+  var orden = ['mapa', 'sat', 'relieve'], nom = { mapa: '🗺 Calles', sat: '🛰 Satélite', relieve: '⛰ Relieve' };
+  MD.capa = orden[(orden.indexOf(MD.capa) + 1) % orden.length];
+  if (MD.tiles) MD.mapa.removeLayer(MD.tiles); MD.tiles = nuevaCapa(MD.capa).addTo(MD.mapa); MD.tiles.bringToBack && MD.tiles.bringToBack();
+  toast(nom[MD.capa]);
+}
+$('mdPlay').onclick = function () { dibujarMD(true); encuadrarMD(); };
+$('mdCapaB').onclick = cambiarCapaMD;
+$('mdCentrar').onclick = encuadrarMD;
+$('mdHoy').onclick = function () { MD.dia = iso(HOY); MD.mes = MD.dia.slice(0, 7); pintarCalMD(); pintarDiaMD(true); };
+$('mdCoche').onclick = function () { MD.coche = !MD.coche; pintarDiaMD(false); };
+$('mdRutas').onclick = function () { irTab('rutas'); };
+$('mdGrande').onclick = function () { var on = !document.body.classList.contains('mdFull'); document.body.classList.toggle('mdFull', on); $('mdGrande').textContent = on ? '✕' : '⤢'; setTimeout(function () { if (MD.mapa) { MD.mapa.invalidateSize(); encuadrarMD(); } }, 120); };
+
+
+// ---------- v53: Tiempo donde estás tú, con radar de lluvia ----------
+var TY = { mapa: null, frames: [], i: 0, play: null, capas: {}, yoM: null, datos: null, t: 0, lugar: '', host: '', pedido: 0 };
+var WMO = { 0: ['☀️', 'Despejado'], 1: ['🌤', 'Casi despejado'], 2: ['⛅', 'Parcialmente nuboso'], 3: ['☁️', 'Nublado'], 45: ['🌫', 'Niebla'], 48: ['🌫', 'Niebla con escarcha'], 51: ['🌦', 'Llovizna débil'], 53: ['🌦', 'Llovizna'], 55: ['🌧', 'Llovizna fuerte'], 56: ['🌧', 'Llovizna helada'], 57: ['🌧', 'Llovizna helada'], 61: ['🌦', 'Lluvia débil'], 63: ['🌧', 'Lluvia'], 65: ['🌧', 'Lluvia fuerte'], 66: ['🌧', 'Lluvia helada'], 67: ['🌧', 'Lluvia helada'], 71: ['🌨', 'Nieve débil'], 73: ['🌨', 'Nieve'], 75: ['❄️', 'Nieve fuerte'], 77: ['🌨', 'Granizo fino'], 80: ['🌦', 'Chubascos'], 81: ['🌧', 'Chubascos'], 82: ['⛈', 'Chubascos fuertes'], 85: ['🌨', 'Chubascos de nieve'], 86: ['❄️', 'Chubascos de nieve'], 95: ['⛈', 'Tormenta'], 96: ['⛈', 'Tormenta con granizo'], 99: ['⛈', 'Tormenta con granizo'] };
+function wmo(c) { return WMO[c] || ['🌡', '']; }
+window.ponerYoLugar = function (n) { TY.lugar = n || ''; if ($('tyLugar') && TY.lugar) $('tyLugar').textContent = '📍 ' + TY.lugar; return 'ok'; };
+function abrirTiempoYo() {
+  if (!YO) {
+    $('tyLugar').textContent = '📍 Buscando dónde estás…';
+    if (Date.now() - TY.pedido > 10000) { TY.pedido = Date.now(); COLA.push({ tipo: 'ahora' }); }
+    clearTimeout(TY.esp); TY.esp = setTimeout(function () { if (TAB === 'tiempo') abrirTiempoYo(); }, 2500);
+  } else {
+    if (TY.lugar) $('tyLugar').textContent = '📍 ' + TY.lugar;
+    if (!TY.datos || Date.now() - TY.t > 15 * 60000 || (TY.datos && Math.abs(TY.datos.latitude - YO.lat) + Math.abs(TY.datos.longitude - YO.lon) > 0.05)) cargarTiempoYo(); else pintarTiempoYo();
+  }
+  iniciarRadar();
+}
+function cargarTiempoYo() {
+  var la = YO.lat.toFixed(3), lo = YO.lon.toFixed(3);
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=' + la + '&longitude=' + lo + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,is_day&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&minutely_15=precipitation&forecast_days=7&timezone=auto')
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (!j || !j.current) throw new Error('sin datos'); TY.datos = j; TY.t = Date.now(); pintarTiempoYo(); })
+    .catch(function () { $('tyAhora').innerHTML = '<div class="dim">No he podido bajar el tiempo. Comprueba la conexión y vuelve a entrar.</div>'; });
+}
+function pintarTiempoYo() {
+  var j = TY.datos; if (!j) return;
+  var c = j.current, w = wmo(c.weather_code), noche = c.is_day === 0 && (c.weather_code <= 1);
+  $('tyAhora').innerHTML = '<div class="tyGrande"><span class="tyIco">' + (noche ? '🌙' : w[0]) + '</span><div><b>' + Math.round(c.temperature_2m) + '°</b><span>' + w[1] + '</span></div></div>'
+    + '<div class="tyDatos"><div><small>Sensación</small><b>' + Math.round(c.apparent_temperature) + '°</b></div><div><small>Viento</small><b>' + Math.round(c.wind_speed_10m) + ' <i>km/h</i></b></div><div><small>Rachas</small><b>' + Math.round(c.wind_gusts_10m) + ' <i>km/h</i></b></div><div><small>Humedad</small><b>' + Math.round(c.relative_humidity_2m) + ' %</b></div></div>';
+  // Lluvia en las próximas 2 horas (cada 15 min)
+  var m = j.minutely_15, ll = '';
+  if (m && m.time) {
+    var ahora = Date.now(), idx = []; for (var i = 0; i < m.time.length && idx.length < 8; i++) { if (new Date(m.time[i]).getTime() >= ahora - 15 * 60000) idx.push(i); }
+    var mxp = Math.max(1, Math.max.apply(null, idx.map(function (i) { return m.precipitation[i] || 0; })));
+    var hay = idx.some(function (i) { return (m.precipitation[i] || 0) > 0.05; }), primera = null;
+    idx.forEach(function (i) { if (primera === null && (m.precipitation[i] || 0) > 0.05) primera = i; });
+    ll = '<div class="tyLluv"><div class="tyLluvT">' + (hay ? (primera === idx[0] ? '🌧 Está lloviendo o va a llover ya' : '🌧 Lluvia hacia las ' + m.time[primera].slice(11, 16)) : '✅ Sin lluvia en las próximas 2 horas') + '</div><div class="tyBarras">'
+      + idx.map(function (i) { var v = m.precipitation[i] || 0; return '<div><i style="height:' + Math.max(3, v / mxp * 100).toFixed(0) + '%;opacity:' + (v > 0.05 ? 1 : 0.25) + '"></i><span>' + m.time[i].slice(11, 16) + '</span></div>'; }).join('') + '</div></div>';
+  }
+  $('tyLluvia').innerHTML = ll;
+  // Próximas 24 horas
+  var h = j.hourly, ini = 0, nowH = new Date(); for (var k = 0; k < h.time.length; k++) { if (new Date(h.time[k]).getTime() > nowH.getTime() - 3600000) { ini = k; break; } }
+  var hh = '';
+  for (var q = ini; q < Math.min(h.time.length, ini + 24); q++) {
+    var hw = wmo(h.weather_code[q]), pp = h.precipitation_probability ? h.precipitation_probability[q] : null;
+    hh += '<div class="tyH"><span>' + (q === ini ? 'Ahora' : h.time[q].slice(11, 13) + 'h') + '</span><em>' + hw[0] + '</em><b>' + Math.round(h.temperature_2m[q]) + '°</b><small' + (pp >= 40 ? ' class="si"' : '') + '>' + (pp != null ? pp + '%' : '') + '</small></div>';
+  }
+  $('tyHoras').innerHTML = hh;
+  // 7 días
+  var d = j.daily, mn = Math.min.apply(null, d.temperature_2m_min), mx = Math.max.apply(null, d.temperature_2m_max), dd = '';
+  for (var z = 0; z < d.time.length; z++) {
+    var dw = wmo(d.weather_code[z]), nom = z === 0 ? 'Hoy' : parse(d.time[z]).toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
+    var a = (d.temperature_2m_min[z] - mn) / ((mx - mn) || 1) * 100, b = (d.temperature_2m_max[z] - mn) / ((mx - mn) || 1) * 100;
+    dd += '<div class="tyD"><span>' + nom.charAt(0).toUpperCase() + nom.slice(1) + '</span><em>' + dw[0] + '</em><small' + (d.precipitation_probability_max[z] >= 40 ? ' class="si"' : '') + '>' + (d.precipitation_probability_max[z] != null ? '💧' + d.precipitation_probability_max[z] + '%' : '') + '</small><i>' + Math.round(d.temperature_2m_min[z]) + '°</i><div class="tyRango"><s style="left:' + a.toFixed(0) + '%;right:' + (100 - b).toFixed(0) + '%"></s></div><b>' + Math.round(d.temperature_2m_max[z]) + '°</b></div>';
+  }
+  $('tyDias').innerHTML = dd;
+  $('tyFuente').textContent = 'Open-Meteo · actualizado a las ' + new Date(TY.t).toTimeString().slice(0, 5);
+  if (TY.mapa && YO) { if (!TY.yoM) TY.yoM = L.circleMarker([YO.lat, YO.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#3B82F6', fillOpacity: 1, interactive: false }).addTo(TY.mapa); else TY.yoM.setLatLng([YO.lat, YO.lon]); }
+}
+// Radar de precipitación (RainViewer): las 2 últimas horas y la previsión inmediata, en bucle
+function iniciarRadar() {
+  if (typeof L === 'undefined') return;
+  if (!TY.mapa) {
+    TY.mapa = L.map('tyRadar', { zoomControl: false, attributionControl: false, maxZoom: 10, minZoom: 4 });
+    L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(TY.mapa);
+    nuevaCapa('oscuro').addTo(TY.mapa);
+    TY.mapa.setView(YO ? [YO.lat, YO.lon] : [43.46, -3.81], 8);
+    TY.mapa.attributionControl = true;
+    $('tyPlay').onclick = function () { if (TY.play) pararRadar(); else animarRadar(); };
+    $('tyCentrar').onclick = function () { if (YO) TY.mapa.setView([YO.lat, YO.lon], 8); };
+  } else if (YO && !TY.centrado) { TY.mapa.setView([YO.lat, YO.lon], 8); }
+  if (YO) TY.centrado = true;
+  setTimeout(function () { if (TY.mapa) TY.mapa.invalidateSize(); }, 80);
+  if (YO) { if (!TY.yoM) TY.yoM = L.circleMarker([YO.lat, YO.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#3B82F6', fillOpacity: 1, interactive: false }).addTo(TY.mapa); }
+  if (TY.frames.length && Date.now() - TY.tRad < 10 * 60000) { if (!TY.play) animarRadar(); return; }
+  fetch('https://api.rainviewer.com/public/weather-maps.json').then(function (r) { return r.json(); }).then(function (j) {
+    for (var k in TY.capas) TY.mapa.removeLayer(TY.capas[k]);
+    TY.capas = {}; TY.host = j.host;
+    TY.frames = (j.radar.past || []).map(function (f) { return { t: f.time, p: f.path, prev: false }; }).concat((j.radar.nowcast || []).map(function (f) { return { t: f.time, p: f.path, prev: true }; }));
+    TY.tRad = Date.now(); TY.i = Math.max(0, (j.radar.past || []).length - 1);
+    if (!TY.frames.length) throw new Error('sin radar');
+    verFrame(TY.i); animarRadar();
+  }).catch(function () { $('tyRadT').textContent = 'Radar no disponible ahora'; });
+}
+function capaRadar(f) {
+  if (!TY.capas[f.p]) TY.capas[f.p] = L.tileLayer(TY.host + f.p + '/256/{z}/{x}/{y}/4/1_1.png', { opacity: 0, maxNativeZoom: 7, maxZoom: 10, zIndex: 400, attribution: 'Radar © RainViewer' }).addTo(TY.mapa);
+  return TY.capas[f.p];
+}
+function verFrame(i) {
+  var f = TY.frames[i]; if (!f) return;
+  capaRadar(f).setOpacity(0.75);
+  var sig = TY.frames[(i + 1) % TY.frames.length]; if (sig) capaRadar(sig); // se precarga la siguiente
+  for (var k in TY.capas) if (k !== f.p) TY.capas[k].setOpacity(0);
+  var d = new Date(f.t * 1000), hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  $('tyRadT').textContent = (f.prev ? 'Previsión ' : '') + hm;
+  $('tyRadT').classList.toggle('prev', f.prev);
+  $('tyBarraR').style.width = ((i + 1) / TY.frames.length * 100).toFixed(0) + '%';
+}
+function animarRadar() {
+  if (!TY.frames.length) return; pararRadar(); $('tyPlay').textContent = '⏸';
+  TY.play = setInterval(function () {
+    if (TAB !== 'tiempo') { pararRadar(); return; }
+    TY.i = (TY.i + 1) % TY.frames.length; verFrame(TY.i);
+  }, 650);
+}
+function pararRadar() { clearInterval(TY.play); TY.play = null; if ($('tyPlay')) $('tyPlay').textContent = '▶'; }
+
 function irTab(t, mantener) {
   if (t === 'salud') t = SALUD_SUB || 'descanso';
   if (t === 'descanso' || t === 'cartilla') SALUD_SUB = t;
   if (t === 'llamar') activarBrujula();
   if (TAB === 'paseos' && t !== 'paseos') ACT = { tipo: S.tipo, off: S.off };
   TAB = t;
-  document.body.classList.remove('tab-hoy', 'tab-tiempo', 'tab-rutas', 'tab-paseos', 'tab-directo', 'tab-llamar', 'tab-descanso', 'tab-collares', 'tab-cartilla');
+  document.body.classList.remove('tab-mapa', 'tab-hoy', 'tab-tiempo', 'tab-rutas', 'tab-paseos', 'tab-directo', 'tab-llamar', 'tab-descanso', 'tab-collares', 'tab-cartilla');
   document.body.classList.add('tab-' + t);
-  document.querySelectorAll('.tabbar button').forEach(function (b) { var dt = b.getAttribute('data-tab'); b.classList.toggle('on', dt === t || (dt === 'salud' && (t === 'descanso' || t === 'cartilla'))); });
+  document.querySelectorAll('.tabbar button').forEach(function (b) { var dt = b.getAttribute('data-tab'); b.classList.toggle('on', dt === t || (dt === 'mapa' && t === 'rutas') || (dt === 'salud' && (t === 'descanso' || t === 'cartilla'))); });
   Array.prototype.forEach.call(document.querySelectorAll('#saludSeg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-sub') === t); });
   $('titulo').textContent = TITULOS[t];
   if (t === 'hoy') { S.tipo = 'dia'; S.off = 0; S.pila = []; todo(); if (AHORA) pintarAhora(); setTimeout(avisarRaros, 1500); }
@@ -9133,6 +9477,8 @@ function irTab(t, mantener) {
   if (t === 'collares') { pintarTema(); pintarAhora(); pintarDiag(); pintarAjustes(); pintarFamilia(); COLA.push({ tipo: 'histAvisos' }); }
   if (t === 'cartilla') pintarCartilla();
   if (t === 'rutas') abrirRutas(); else document.body.classList.remove('lienzo');
+  if (t === 'mapa') abrirMapaDia(); else document.body.classList.remove('mdFull');
+  if (t === 'tiempo') setTimeout(abrirTiempoYo, 60);
   if (t === 'llamar') { pintarLuz(); COLA.push({ tipo: 'ahora' }); }
   if (t === 'directo') { COLA.push({ tipo: 'ahora' }); if (!VIVO) { COLA.push({ tipo: 'vivoPre' }); DIR_ENC = false; pintarDirInicio(); } else setTimeout(function () { if (mapaV) mapaV.invalidateSize(); }, 60); }
   marcarTabVivo();
@@ -10070,7 +10416,7 @@ function htmlPanel(datos, libs) {
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 ${cabeceraLibs(libs)}
-<style>${CSS}</style><style id="cssClaro" media="not all">${CSS_CLARO}</style><style>${CSS_FORMA}</style><style>${CSS_SIN_CRISTAL}</style></head><body class="tab-hoy">
+<style>${CSS}</style><style id="cssClaro" media="not all">${CSS_CLARO}</style><style>${CSS_FORMA}</style><style>${CSS_SIN_CRISTAL}</style><style>${CSS_MAPADIA}</style></head><body class="tab-hoy">
 <div class="cab">
 <div class="top"><div><div class="sub" id="act"></div><h1 id="titulo">Paseos</h1></div><div class="acciones"><button class="vivoBtn" id="playBtn"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>En directo</button><button class="refresh soloPaseos" id="informeBtn" aria-label="Descargar informe"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="refresh" id="refrescar" aria-label="Actualizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg></button></div></div>
 <div class="soloHoy hoyFecha" id="hoyFecha"></div>
@@ -10082,7 +10428,8 @@ ${cabeceraLibs(libs)}
 <div class="chips soloPaseos" id="chips"></div>
 <div class="ctrl soloPaseos" id="ctrl"></div>
 <div id="tabHoy"></div>
-<div id="tabTiempo"><div class="card" id="tiempoVacio" style="order:98"><div class="dim" style="line-height:1.5">Aquí verás el tiempo donde están los perros, las mejores horas para pasear y los avisos de temporada (procesionaria y garrapatas). Si está vacío, toca ↻ para actualizar.</div></div></div>
+<div id="tabTiempo"><div class="card tyCard" id="tyCard"><div class="tyCab"><h2 style="margin:0">Donde estás</h2><span class="sub" id="tyLugar">📍 Buscando dónde estás…</span></div><div id="tyAhora"><div class="dim">Cargando el tiempo…</div></div><div id="tyLluvia"></div><div class="tyHoras" id="tyHoras"></div><div class="tyDias" id="tyDias"></div><div class="tyFuente" id="tyFuente"></div></div>
+<div class="card tyCard" id="tyRadarCard"><h2>Radar de lluvia <span class="sub">últimas 2 horas y lo que viene</span></h2><div id="tyRadarW"><div id="tyRadar"></div><div id="tyRadT">Cargando radar…</div><button id="tyPlay">▶</button><button id="tyCentrar">◎</button><div class="tyBarraW"><div id="tyBarraR"></div></div></div><div class="tyLeyR"><span>Débil</span><i></i><span>Fuerte</span></div></div><div class="card" id="tiempoVacio" style="order:98"><div class="dim" style="line-height:1.5">Aquí verás el tiempo donde están los perros, las mejores horas para pasear y los avisos de temporada (procesionaria y garrapatas). Si está vacío, toca ↻ para actualizar.</div></div></div>
 <div id="repaso" class="guia"><button class="guiaSaltar" id="repX">Cerrar</button><div class="repN" id="repasoN"></div><div class="repT" id="repTit"></div><div id="repMapa"></div><div class="guiaS" id="repasoS"></div></div>
 <div id="guia" class="guia"><button class="guiaSaltar" id="guiaSaltar">Saltar</button><div class="guiaS" id="guiaS"></div><div class="guiaPts" id="guiaPts"></div><button class="guiaSig" id="guiaSig">Siguiente</button></div>
 <div id="wrap" class="wrap"><div class="wrapBar" id="wrapBar"></div><button class="wrapX" id="wrapX">✕</button><div class="wrapS" id="wrapS"></div><div class="wrapNav"><button id="wrapAnt">‹</button><button id="wrapSig">›</button></div></div>
@@ -10149,12 +10496,13 @@ ${cabeceraLibs(libs)}
 <details class="tecnico"><summary>Datos técnicos <span class="sub">›</span></summary><div class="dim" style="margin:6px 0 8px">Lo que manda Tractive tal cual. Solo hace falta para revisar fallos.</div><div id="crudoTec"></div></details></div></div>
 <nav class="tabbar">
 <button data-tab="hoy" class="on"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Hoy</button>
-<button data-tab="tiempo"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v1.5M3.5 7.5H5M4.6 4.1l1 1M12.4 4.1l-1 1"/><path d="M5.6 11a3.5 3.5 0 1 1 6.2-3"/><path d="M8.5 20h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A3 3 0 0 0 8.5 20z"/></svg>Tiempo</button>
+
 <button data-tab="paseos"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="10" r="2"/><circle cx="9.5" cy="5.5" r="2"/><circle cx="14.5" cy="5.5" r="2"/><circle cx="18.5" cy="10" r="2"/><path d="M12 12c-3 0-6 3.5-6 6a3 3 0 0 0 3 3c1.2 0 2-.6 3-.6s1.8.6 3 .6a3 3 0 0 0 3-3c0-2.5-3-6-6-6z"/></svg>Actividad</button>
-<button data-tab="rutas"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>Rutas</button>
+<button data-tab="mapa"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>Mapa</button>
 <button data-tab="directo" class="tabDir"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg>Directo</button>
 <button data-tab="llamar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 4 2 5 2 6H4c0-1 2-2 2-6z"/><path d="M10 19a2 2 0 0 0 4 0"/><path d="M2.5 6.5A9 9 0 0 1 5 3M21.5 6.5A9 9 0 0 0 19 3"/></svg>Llamar</button>
 <button data-tab="salud"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M7.5 12h2.5l1.2-2.5 1.6 5 1.2-2.5h2.5"/></svg>Salud</button>
+<button data-tab="tiempo"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v1.5M3.5 7.5H5M4.6 4.1l1 1M12.4 4.1l-1 1"/><path d="M5.6 11a3.5 3.5 0 1 1 6.2-3"/><path d="M8.5 20h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A3 3 0 0 0 8.5 20z"/></svg>Tiempo</button>
 <button data-tab="collares"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0M8.5 12.5a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="16" r="2"/><path d="M2 9a14 14 0 0 1 20 0"/></svg>Más</button>
 </nav>
 <style>
@@ -10183,6 +10531,11 @@ body.mapaGrande .biciFab{display:none}
 <div id="evCmp"></div><div id="evLista"></div><button class="infBtn no" id="evCerrar">Cerrar</button></div></div>
 <div id="otroVivo"></div>
 <div id="ofrece"><span id="ofreceT"></span><button id="ofreceSi">▶ Empezar paseo</button><button id="ofreceNo" aria-label="Cerrar">✕</button></div>
+<div id="tabMapa"><div id="mdCal"></div>
+<div id="mdMapaW"><div id="mdMapa"></div><div class="mdTop" id="mdLeyenda"></div><div id="mdReloj"></div>
+<div class="mdBtns"><button id="mdGrande" aria-label="Pantalla completa">⤢</button><button id="mdCapaB" aria-label="Cambiar mapa">🗺</button><button id="mdCentrar" aria-label="Encuadrar">◎</button><button id="mdPlay" aria-label="Volver a dibujar">▶</button></div></div>
+<div class="mdDia"><div class="mdDiaCab"><h2 id="mdTit"></h2><button id="mdHoy">Hoy</button></div><div id="mdLista"></div>
+<div class="mdPie"><button id="mdCoche">🚗 Ver coche</button><button id="mdRutas">⭐ Rutas favoritas y tiempos</button></div></div></div>
 <div id="rutasTab"><div class="rModo" id="rModo"><button data-rm="rec">🗺 Recorridos y edición</button><button data-rm="fav">⭐ Rutas y tiempos</button></div>
 <div id="rRec"><div class="rPer" id="rPer"></div><div id="rRecMapa"></div><div class="card" id="offCard" style="margin-top:10px"></div></div>
 <div id="rFav"><div id="mapaR"></div><div class="rTop" id="rChips"></div><div id="rIrF"></div><div class="trCrea" id="trCrea"></div><div id="lienzoBar"></div>
@@ -10556,7 +10909,7 @@ async function principal() {
       if (m.tipo === "corr") lista = m.lista
       else if (m.tipo === "refrescar") { refrescar = true; ultEstado = 0 }
       else if (m.tipo === "lugares") lugares = m.lista
-      else if (m.tipo === "ahora") ultEstado = 0
+      else if (m.tipo === "ahora") { ultEstado = 0; if (bloqueado() || vivo) tuUbicacion(false).catch(() => {}) }
       else if (m.tipo === "vivoPre") {
         // Al entrar en Directo se despiertan ya los collares (tardan en encender el GPS): al pulsar «empezar» ya van mandando
         if (!vivo && !VIVO_ON && Date.now() - ultPre > 240000 && !bloqueado()) {
@@ -10950,12 +11303,18 @@ async function principal() {
 
   // Tu ubicación del iPhone: SOLO para verte en el mapa respecto a los perros. No entra en ningún dato de los collares.
   let ultYo = null, ultDirectoEscrito = 0, ultDirectoLeido = 0
+  let lugarYo = null
   async function tuUbicacion(precisa) {
     try {
       if (precisa) Location.setAccuracyToBest(); else Location.setAccuracyToTenMeters()
       const l = await Promise.race([Location.current(), esperar(precisa ? 8000 : 6000).then(() => { throw new Error("tiempo") })])
       if (l) ultYo = { lat: +l.latitude.toFixed(5), lon: +l.longitude.toFixed(5), t: Date.now() }
       if (abierto && hayPanel && l) await js("ponerYo(" + JSON.stringify({ lat: l.latitude, lon: l.longitude, prec: l.horizontalAccuracy, t: Date.now() }) + ")")
+      // v53: nombre del sitio donde estás (para la pestaña Tiempo); se busca como mucho cada 10 min o si te has movido
+      if (l && abierto && hayPanel && (!lugarYo || Date.now() - lugarYo.t > 600000 || distanciaKm([lugarYo.lat, lugarYo.lon], [l.latitude, l.longitude]) > 2)) {
+        try { const g = await Promise.race([Location.reverseGeocode(l.latitude, l.longitude, "es_ES"), esperar(5000).then(() => null)]), q = g && g[0]; if (q) { lugarYo = { lat: l.latitude, lon: l.longitude, t: Date.now(), n: [q.locality || q.subLocality || q.name, q.administrativeArea].filter(Boolean).join(", ") } } } catch (e) {}
+      }
+      if (lugarYo && abierto && hayPanel) await js("typeof ponerYoLugar==='function'&&ponerYoLugar(" + JSON.stringify(lugarYo.n) + ")")
     } catch (e) { if (abierto && hayPanel) await js("yoError(" + JSON.stringify("No puedo ver dónde estás. Ajustes › Privacidad › Localización › Scriptable: «Al usar la app» y «Ubicación exacta».") + ")") }
   }
 
