@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "50"
+const VERSION_APP = "51"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -11130,6 +11130,9 @@ async function principal() {
   esperar(4000).then(() => autoActualizar()).then(v => { traza("Actualización: " + (v ? "bajada la versión " + v : "ya está al día")); if (v && abierto && hayPanel) js("toast(" + JSON.stringify("⬇️ Versión " + v + " descargada: se usará la próxima vez que abras la app") + ")") }).catch(() => {})
   let reanudado = false
   let ultLatido = 0, ultPulso = Date.now(), fallosPulso = 0, recargando = false
+  // v51: si sales a la pantalla de inicio sin cerrar con la X (y sin paseo en directo), al minuto la app se cierra sola:
+  // así Scriptable termina y no se queda su símbolo girando arriba en la isla
+  let tOculta = 0, ultOculta = 0, cierreFondo = false
   // Cuando la app se queda por detrás (vas a otra app o bloqueas el móvil), iOS a veces descarga la pantalla
   // para ahorrar memoria: al volver se veía todo en negro y no respondía. Ahora se comprueba cada 5 s y,
   // si no contesta dos veces seguidas, se vuelve a cargar sola con lo guardado (y el directo sigue donde iba).
@@ -11164,6 +11167,18 @@ async function principal() {
       guardarJSON(F_INST, { id: INSTANCIA, t: Date.now() })
     }
     if (!abierto || !hayPanel) continue
+    if (vivo || VIVO_ON) tOculta = 0
+    else if (Date.now() - ultOculta > 3000) {
+      ultOculta = Date.now()
+      const oc = await Promise.race([js("document.hidden?'1':'0'"), esperar(3000).then(() => "?")])
+      if (!abierto) break
+      if (oc === "0") tOculta = 0
+      else {
+        if (!tOculta) tOculta = Date.now()
+        if (Date.now() - tOculta > 60000) { traza("Un minuto en segundo plano: la app se cierra sola"); cierreFondo = true; abierto = false; PANEL_CERRADO = true; break }
+        continue // en segundo plano no se comprueba la pantalla (si no, se recargaba sin motivo)
+      }
+    }
     await pulsoPantalla()
     if (!abierto || recargando) continue
     // Si cerraste la app con un paseo en directo sin terminar, sigue el mismo paseo (los datos están en Tractive)
@@ -11189,6 +11204,7 @@ async function principal() {
   // Al cerrar el panel se corta todo lo pendiente: lo ya calculado queda guardado y lo demás se termina la próxima vez
   CANCELADO = true
   try { const x = leerJSON(F_INST, null); if (x && x.id === INSTANCIA) { x.t = 0; x.cerrada = INSTANCIA; guardarJSON(F_INST, x) } } catch (e) {}
+  if (cierreFondo) { try { const s = leerJSON(F_SYNC, {}) || {}; s.rapidos = 0; s.arrancando = 0; guardarJSON(F_SYNC, s) } catch (e) {} Script.complete(); return }
   await cerrado
 }
 
