@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "66"
+const VERSION_APP = "67"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -389,7 +389,7 @@ function aplicarEdic(datos, lista) {
 function leerUsr() {
   const u = leerJSON(F_USR, {}) || {}
   u.objetivo = u.objetivo || {}; u.cartilla = u.cartilla || {}; u.notif = u.notif || {}; u.yo = u.yo || {}
-  u.avisos = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, lluvia: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false }, u.avisos || {})
+  u.avisos = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, lluvia: true, caza: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false }, u.avisos || {})
   return u
 }
 function guardarUsr(u) { guardarJSON(F_USR, u) }
@@ -2484,6 +2484,110 @@ async function puntosPaseo(x, tok, permitirRed) {
   return { red: true, l: pts.map(q => [q.time, q.latlong[0], q.latlong[1]]) }
 }
 
+// ------------------------- STRAVA (v67) -------------------------
+// Sube solos los paseos a tu Strava como «Caminata». Hace falta crear una vez una «app» en strava.com/settings/api
+// (Client ID y Client Secret). Si los dos perros van juntos, se sube una sola actividad con los dos.
+const KC_STRAVA = KC + "strava"
+const F_STRAVA = fm.joinPath(DIR, "strava.json")
+function stravaCfg() { try { return Keychain.contains(KC_STRAVA) ? JSON.parse(Keychain.get(KC_STRAVA)) : null } catch (e) { return null } }
+function stravaGuardarCfg(c) { if (c) Keychain.set(KC_STRAVA, JSON.stringify(c)); else if (Keychain.contains(KC_STRAVA)) Keychain.remove(KC_STRAVA) }
+function stravaEstado() { const c = stravaCfg(), st = leerJSON(F_STRAVA, {}) || {}; return c && c.refresh ? { con: 1, nombre: c.atleta || "", n: Object.keys(st.subidos || {}).length, ult: st.ult || null, err: st.err || "" } : (c && c.id ? { con: 0, id: c.id } : { con: 0 }) }
+async function stravaPedirToken(c, body) {
+  const req = new Request("https://www.strava.com/oauth/token"); req.method = "POST"; req.timeoutInterval = 20
+  req.headers = { "Content-Type": "application/x-www-form-urlencoded" }
+  req.body = Object.keys(body).map(k => k + "=" + encodeURIComponent(body[k])).join("&")
+  const j = await req.loadJSON()
+  if (!j || !j.access_token) throw new Error((j && (j.message || (j.errors && JSON.stringify(j.errors)))) || "Strava no ha dado acceso")
+  c.access = j.access_token; c.refresh = j.refresh_token || c.refresh; c.expira = j.expires_at
+  if (j.athlete) c.atleta = [j.athlete.firstname, j.athlete.lastname].filter(Boolean).join(" ")
+  stravaGuardarCfg(c); return c
+}
+async function stravaToken() {
+  const c = stravaCfg(); if (!c || !c.refresh) return null
+  if (c.access && c.expira && c.expira - Date.now() / 1000 > 300) return c.access
+  await stravaPedirToken(c, { client_id: c.id, client_secret: c.secret, refresh_token: c.refresh, grant_type: "refresh_token" })
+  return c.access
+}
+// Se abre la página de Strava para que des permiso; al volver a «localhost» se recoge el código
+async function stravaConectar(id, secret) {
+  const c = { id: String(id || "").trim(), secret: String(secret || "").trim(), desde: Math.floor(Date.now() / 1000) - 3 * 86400 }
+  if (!/^\d+$/.test(c.id) || c.secret.length < 20) throw new Error("Revisa el Client ID (solo números) y el Client Secret")
+  stravaGuardarCfg(c)
+  const red = "http://localhost/strava"
+  const url = "https://www.strava.com/oauth/authorize?client_id=" + c.id + "&redirect_uri=" + encodeURIComponent(red) + "&response_type=code&approval_prompt=auto&scope=" + encodeURIComponent("read,activity:write")
+  let code = null, negado = false
+  const w = new WebView()
+  w.shouldAllowRequest = req => {
+    const u = String(req.url || "")
+    if (u.indexOf("http://localhost/strava") === 0) {
+      const m = u.match(/[?&]code=([^&]+)/); if (m) code = decodeURIComponent(m[1]); if (/[?&]error=/.test(u)) negado = true
+      Timer.schedule(10, false, () => { w.loadHTML('<meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:-apple-system;background:#0b120d;color:#fff;display:flex;align-items:center;justify-content:center;height:90vh;text-align:center;font-size:20px;padding:20px">' + (code ? "✅ Strava conectado.<br><br>Ya puedes cerrar esta ventana (arriba, «Hecho»)." : "No se ha dado permiso.<br><br>Cierra esta ventana.") + '</body>') })
+      return false
+    }
+    return true
+  }
+  await w.loadURL(url)
+  await w.present(false)
+  if (!code) throw new Error(negado ? "No diste permiso en Strava" : "No se completó la conexión con Strava")
+  await stravaPedirToken(c, { client_id: c.id, client_secret: c.secret, code, grant_type: "authorization_code" })
+  return stravaEstado()
+}
+function gpxDe(titulo, l, tipo) {
+  const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;"), iso = t => new Date(t * 1000).toISOString()
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="PASEOS PERROS" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>' + esc(titulo) + '</name><type>' + (tipo || "walking") + '</type><trkseg>\n' +
+    l.map(q => '<trkpt lat="' + (+q[1]).toFixed(6) + '" lon="' + (+q[2]).toFixed(6) + '"><time>' + iso(q[0]) + '</time></trkpt>').join("\n") + '\n</trkseg></trk>\n</gpx>\n'
+}
+async function stravaSubir(datos, maxN) {
+  const c = stravaCfg(); if (!c || !c.refresh || !datos || !datos.paseos) return 0
+  const st = leerJSON(F_STRAVA, {}) || {}; st.subidos = st.subidos || {}; st.arreglar = st.arreglar || []
+  const tk = await stravaToken(); if (!tk) return 0
+  const H = { Authorization: "Bearer " + tk }
+  // Primero se pone «Caminata» a lo subido antes que aún no tenía actividad lista
+  for (const a of st.arreglar.slice(0, 5)) {
+    try {
+      const q = new Request("https://www.strava.com/api/v3/uploads/" + a.up); q.headers = H; const j = await q.loadJSON()
+      if (j && j.activity_id) { const pu = new Request("https://www.strava.com/api/v3/activities/" + j.activity_id); pu.method = "PUT"; pu.headers = Object.assign({ "Content-Type": "application/json" }, H); pu.body = JSON.stringify({ sport_type: a.bici ? "Ride" : "Walk", name: a.nombre }); await pu.loadJSON(); a.ok = 1 }
+      else if (j && j.error) a.ok = 1
+    } catch (e) {}
+  }
+  st.arreglar = st.arreglar.filter(a => !a.ok)
+  const lim = Date.now() / 1000 - 20 * 60, nom = id => { const p = (datos.perros || []).find(q => q.id === id); return p ? nomBonito(p.nombre) : "" }
+  const l = datos.paseos.filter(x => x.estado === "ok" && x.inicio >= (c.desde || 0) && x.fin < lim && !st.subidos[x.perro + "|" + x.inicio] && x.km >= 0.3).sort((a, b) => a.inicio - b.inicio)
+  // los que van a la vez (se solapan más de la mitad) son una sola salida
+  const grupos = []
+  for (const x of l) {
+    const g = grupos.find(G => !G.l.some(y => y.perro === x.perro) && (Math.min(G.fin, x.fin) - Math.max(G.ini, x.inicio)) / Math.max(1, Math.min(G.fin - G.ini, x.fin - x.inicio)) > 0.5)
+    if (g) { g.l.push(x); g.ini = Math.min(g.ini, x.inicio); g.fin = Math.max(g.fin, x.fin) } else grupos.push({ l: [x], ini: x.inicio, fin: x.fin })
+  }
+  let n = 0, tkT = null
+  try { tkT = bloqueado() ? null : await login() } catch (e) {}
+  for (const G of grupos.slice(0, maxN || 4)) {
+    const x = G.l.reduce((a, b) => b.km > a.km ? b : a, G.l[0]), quien = G.l.map(y => nom(y.perro))
+    const h = new Date(G.ini * 1000).getHours(), momento = h < 12 ? "de la mañana" : h < 20 ? "de la tarde" : "de la noche"
+    const nombre = (x.bici ? "Salida en bici" : "Paseo " + momento) + " con " + (quien.length > 1 ? quien.slice(0, -1).join(", ") + " y " + quien[quien.length - 1] : quien[0])
+    const desc = G.l.map(y => nom(y.perro) + " " + y.km.toFixed(1).replace(".", ",") + " km" + (y.sube != null ? " · ↑" + y.sube + " m" : "")).join(" · ") + "\nSubido por PASEOS PERROS 🐾"
+    let pts = null
+    try { const rr = await puntosPaseo(x, tkT, !!tkT); if (rr && rr.l.length >= 2) pts = rr.l.filter(q => q[0] >= x.inicio - 30 && q[0] <= x.fin + 30) } catch (e) {}
+    if (!pts || pts.length < 2) { if (!x.ruta || x.ruta.length < 2) { G.l.forEach(y => st.subidos[y.perro + "|" + y.inicio] = -1); continue } const k = Math.max(1, x.ruta.length - 1); pts = x.ruta.map((q, i) => [x.inicio + (x.fin - x.inicio) * i / k, q[0], q[1]]) }
+    try {
+      const req = new Request("https://www.strava.com/api/v3/uploads"); req.method = "POST"; req.headers = H; req.timeoutInterval = 40
+      req.addParameterToMultipart("data_type", "gpx"); req.addParameterToMultipart("name", nombre); req.addParameterToMultipart("description", desc)
+      req.addParameterToMultipart("external_id", "pp-" + x.perro + "-" + x.inicio)
+      req.addFileDataToMultipart(Data.fromString(gpxDe(nombre, pts, x.bici ? "cycling" : "walking")), "application/gpx+xml", "file", "paseo.gpx")
+      const j = await req.loadJSON(), code = req.response ? req.response.statusCode : 0
+      if (code === 429) { st.err = "Strava pide esperar (límite de subidas)"; break }
+      if (code === 401) { st.err = "Strava ha quitado el permiso: vuelve a conectar"; break }
+      if (j && (j.id || /duplicate/i.test(j.error || ""))) {
+        G.l.forEach(y => st.subidos[y.perro + "|" + y.inicio] = j.id || 1); n++
+        if (j.id && !/duplicate/i.test(j.error || "")) st.arreglar.push({ up: j.id, nombre, bici: x.bici ? 1 : 0 })
+        st.ult = Date.now(); st.err = ""
+      } else st.err = (j && (j.error || j.message)) || ("Error " + code)
+    } catch (e) { st.err = e.message }
+  }
+  guardarJSON(F_STRAVA, st)
+  return n
+}
+
 // ------------------------- TRAMOS (como los segmentos de Strava) -------------------------
 // Un tramo es un trozo entre dos puntos (A y B) que tú marcas en el mapa. Cada vez que un perro pasa por A y luego por B
 // se apunta su tiempo. Si A y B están juntos (una vuelta entera), tiene que alejarse antes de volver.
@@ -3617,6 +3721,13 @@ const CSS_MAPADIA = `/* v53: tiempo donde estás + radar */
 .sgPie .sgNav{background:var(--acc);color:#0b120d;flex:1.3}
 #navSel .navSg{border-color:var(--acc)}
 #kpis.k4{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}#kpis.k4 .kpi .v{font-size:18px}#kpis.k4 .kpi .l{font-size:9.5px}
+/* v67: fantasma en el directo */
+#fantBox{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:600;display:none;padding:10px 13px;border-radius:14px;background:rgba(10,14,12,.85);color:#fff;font-size:13.5px;font-weight:600;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#fantBox.on{display:block}#fantBox .ok{color:#6FD08C}#fantBox .ko{color:#FF8A73}
+/* v67: Strava */
+.stIn{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:12px;padding:11px 12px;font-size:16px;font-family:inherit;margin-bottom:8px}
+.stBtn{width:100%;border:0;border-radius:14px;padding:13px;background:#FC4C02;color:#fff;font-weight:800;font-size:15px;font-family:inherit}
+.stOk{font-weight:700;font-size:15px}
 /* v64: versión discreta arriba en Más */
 .verTop{text-align:right;font-size:11.5px;font-weight:700;color:var(--dim);margin:2px 4px 8px;letter-spacing:.03em}
 .verTop.nueva{color:var(--acc)}
@@ -8113,6 +8224,7 @@ function abrirVivo(inicio) {
   if (mapaV) { var c = YO ? [[YO.lat, YO.lon]] : posAhora(); mapaV.setView(c.length ? c[0] : [43.46, -3.81], 16); capaV.clearLayers(); VL = null; setTimeout(function () { mapaV.invalidateSize(); pintarMapaVivo(); }, 250); }
   pintarVivo(); reloj(); pintarGps(); pintarBrujula(); pintarMarcas(); marcarTabVivo();
   if (!inicio || typeof inicio !== 'number') hablar('Empezamos el paseo con ' + nombresJuntos(D.perros.map(nomC)) + '. ¡Vamos!');
+  if (!inicio || typeof inicio !== 'number') setTimeout(avisoCaza, 6000);
   clearInterval(tReloj); tReloj = setInterval(function () { reloj(); pintarGps(); }, 1000);
 }
 function terminarVivo() {
@@ -9778,6 +9890,93 @@ function resumenVoz(d) {
   hablar(txt);
 }
 
+// v67: «fantasma» en el directo. Al pasar por el inicio (A) de un tramo con récord, se compara con la mejor vuelta:
+// cada cuarto de tramo dice en voz si vais por delante o por detrás, y al llegar a B el tiempo final
+var FANT = null;
+function mmss(sg) { sg = Math.round(Math.abs(sg)); return Math.floor(sg / 60) + ':' + ('0' + (sg % 60)).slice(-2); }
+function difVoz(sg) { sg = Math.round(Math.abs(sg)); var m = Math.floor(sg / 60), s = sg % 60; return (m ? m + (m === 1 ? ' minuto' : ' minutos') + (s ? ' ' + s : '') : s + ' segundos'); }
+function fantasmaPos(q) {
+  if (!VIVO || !VIVO.activo || !q || q.t == null) return;
+  var ts = tramos().filter(function (t) { return t && t.a && t.b; }); if (!ts.length) return;
+  var R = D.tramosRes || {}, ll = [q.lat, q.lon];
+  if (!FANT) {
+    for (var i = 0; i < ts.length; i++) {
+      var t = ts[i], l = (R[t.id] || []); if (!l.length) continue;
+      if (distM(ll, t.a) <= 30) {
+        var mejor = l.reduce(function (m, v) { return v.t < m.t ? v : m; }, l[0]);
+        FANT = { tr: t, id: q.id, t0: q.t, km: 0, ult: ll, rec: mejor, paso: 0, salio: false, circ: distM(t.a, t.b) < 50 };
+        hablar('Empieza el tramo ' + t.nombre + '. Récord: ' + difVoz(mejor.t) + '. ¡Vamos!');
+        pintarFant(); return;
+      }
+    }
+    return;
+  }
+  if (q.id !== FANT.id) return;
+  var d = distM(FANT.ult, ll); if (d > 3 && d < 400) FANT.km += d / 1000; FANT.ult = ll;
+  if (!FANT.salio && distM(ll, FANT.tr.a) > 100) FANT.salio = true;
+  if (!FANT.circ && distM(ll, FANT.tr.a) <= 30 && FANT.km < 0.08) { FANT.t0 = q.t; FANT.km = 0; } // aún en A: empieza desde aquí
+  var trans = q.t - FANT.t0, f = Math.min(1, FANT.km / (FANT.rec.km || 1));
+  if (trans > FANT.rec.t * 3 + 600) { FANT = null; pintarFant(); return; } // muy lento o se fueron por otro lado: se deja
+  var llega = distM(ll, FANT.tr.b) <= 30 && (!FANT.circ || FANT.salio) && FANT.km >= (FANT.rec.km || 0) * 0.6;
+  if (llega) {
+    var dif = trans - FANT.rec.t, nom = FANT.tr.nombre;
+    hablar('Tramo ' + nom + ' terminado en ' + difVoz(trans) + '. ' + (dif < 0 ? '¡Nuevo récord! ' + difVoz(dif) + ' más rápido.' : (dif < 5 ? 'Igual que el récord.' : difVoz(dif) + ' más lento que el récord.')));
+    toast('⏱ ' + nom + ': ' + mmss(trans) + (dif < 0 ? ' · ¡récord!' : ' · récord ' + mmss(FANT.rec.t)));
+    FANT = null; pintarFant(); return;
+  }
+  var cuarto = Math.floor(f * 4);
+  if (cuarto >= 1 && cuarto <= 3 && cuarto > FANT.paso) {
+    FANT.paso = cuarto;
+    var esperado = FANT.rec.t * f, ad = esperado - trans;
+    hablar((Math.abs(ad) < 5 ? 'Vais al ritmo del récord' : (ad > 0 ? 'Vais ' + difVoz(ad) + ' por delante del récord' : 'Vais ' + difVoz(ad) + ' por detrás del récord')) + ' en ' + FANT.tr.nombre + '.');
+  }
+  FANT.dif = FANT.rec.t * f - trans; pintarFant();
+}
+function pintarFant() {
+  var b = $('fantBox');
+  if (!b) { var v = $('vivo'); if (!v) return; b = document.createElement('div'); b.id = 'fantBox'; v.appendChild(b); }
+  if (!FANT) { b.classList.remove('on'); return; }
+  var d = FANT.dif || 0;
+  b.innerHTML = '⏱ <b>' + esc(FANT.tr.nombre) + '</b> · ' + (Math.abs(d) < 5 ? 'al ritmo del récord' : (d > 0 ? '<span class="ok">' + mmss(d) + ' por delante</span>' : '<span class="ko">' + mmss(d) + ' por detrás</span>')) + ' · récord ' + mmss(FANT.rec.t);
+  b.classList.add('on');
+}
+(function () { var pp = window.ponerPos; if (typeof pp !== 'function') return; window.ponerPos = function (l) { var r = pp.apply(this, arguments); try { (l || []).forEach(function (q) { fantasmaPos({ id: q.id, lat: q.latR != null ? q.latR : q.lat, lon: q.lonR != null ? q.lonR : q.lon, t: q.t }); }); } catch (e) {} return r; }; })();
+
+// v67: temporada de caza (más o menos de septiembre a febrero). Al empezar el directo en jueves, sábado, domingo o festivo
+// se recuerda el chaleco. Es un recordatorio general: los días y zonas de batida los fija cada comunidad cada año.
+function avisoCaza() {
+  var a = ((D.usr || {}).avisos) || {}; if (a.caza === false) return;
+  var h = new Date(), m = h.getMonth(), dw = h.getDay();
+  if (!(m >= 8 || m <= 1)) return;
+  var fest = false; try { fest = !!((D.festivos || {})[iso(h)]); } catch (e) {}
+  if (!(dw === 4 || dw === 6 || dw === 0 || fest)) return;
+  var u = D.usr = D.usr || {}; if (u.cazaVisto === iso(h)) return;
+  u.cazaVisto = iso(h); COLA.push({ tipo: 'usr', cambios: { cazaVisto: u.cazaVisto } });
+  hablar('Recuerda: es temporada de caza. Si vais por el monte, ponedles el chaleco naranja.');
+  toast('🦺 Temporada de caza: chaleco naranja si vais por el monte');
+}
+
+// v67: Strava en «Más»
+function pintarStrava() {
+  var c = $('stravaC'); if (!c) return;
+  var e = D.strava || { con: 0 };
+  if (e.con) {
+    $('stravaSub').textContent = 'conectado';
+    c.innerHTML = '<div class="stOk">✅ Conectado' + (e.nombre ? ' como <b>' + esc(e.nombre) + '</b>' : '') + '</div><div class="dim" style="margin:6px 0 10px;line-height:1.45">Cada paseo que suma se sube solo como «Caminata» (o «Bici») un rato después de terminar. Si van juntos, una sola actividad con los dos.' + (e.n ? ' Llevas <b>' + e.n + '</b> subidos.' : '') + (e.err ? '<br><span style="color:#FF8A73">Último problema: ' + esc(e.err) + '</span>' : '') + '</div>'
+      + '<div class="rFila"><button class="chip" id="stYa">⬆️ Subir ahora</button><button class="chip" id="stSalir">Desconectar</button></div>';
+    $('stYa').onclick = function () { COLA.push({ tipo: 'stravaYa' }); toast('🟧 Subiendo a Strava…'); };
+    $('stSalir').onclick = function () { COLA.push({ tipo: 'stravaSalir' }); };
+    return;
+  }
+  $('stravaSub').textContent = 'sube los paseos solos';
+  c.innerHTML = '<div class="dim" style="line-height:1.5;margin-bottom:10px">Para conectarla, una sola vez:<br>1. En Safari, entra en <b>strava.com/settings/api</b> con tu cuenta de Strava.<br>2. Crea una aplicación: nombre «Paseos perros», categoría «Other», sitio web <b>http://localhost</b> y en «Authorization Callback Domain» pon <b>localhost</b>.<br>3. Copia aquí el <b>Client ID</b> y el <b>Client Secret</b> y toca Conectar. Se abrirá Strava para que des permiso.</div>'
+    + '<input class="stIn" id="stId" inputmode="numeric" placeholder="Client ID" value="' + esc(e.id || '') + '"><input class="stIn" id="stSec" placeholder="Client Secret" autocomplete="off" autocapitalize="off">'
+    + '<button class="stBtn" id="stCon">🟧 Conectar con Strava</button><div class="dim" style="font-size:12px;margin-top:8px">Se suben los paseos desde 3 días antes de conectar. Si entras en Strava con Google, mejor usa tu correo y contraseña de Strava en la ventana que se abre.</div>';
+  $('stCon').onclick = function () { var i = $('stId').value.trim(), s = $('stSec').value.trim(); if (!/^\d+$/.test(i) || s.length < 20) { toast('Revisa el Client ID y el Client Secret'); return; } COLA.push({ tipo: 'stravaConectar', id: i, secret: s }); toast('Abriendo Strava…'); };
+}
+window.stravaRes = function (e) { D.strava = e; pintarStrava(); if (e.msg) toast(e.msg); return 'ok'; };
+try { pintarStrava(); } catch (e) {}
+
 // v59: personalizar: ocultar las tarjetas que no te interesan (lápiz de arriba). Se ocultan en todas las pestañas donde salgan.
 var PERS = false;
 function cartasOcultas() { return ((D.usr || {}).cartasOcultas) || []; }
@@ -9965,7 +10164,7 @@ function irTab(t, mantener) {
   if (t === 'tiempo') { S.tipo = 'dia'; S.off = 0; S.pila = []; todo(); setTimeout(function () { var hayAlgo = CARTAS_TIEMPO.some(function (id) { return $(id) && $(id).style.display !== 'none'; }); if ($('tiempoVacio')) $('tiempoVacio').style.display = hayAlgo ? 'none' : ''; }, 200); }
   if (t === 'paseos') { if (!mantener) { S.tipo = ACT.tipo; S.off = ACT.off; } todo(); }
   if (t === 'descanso') { pintarDescanso(); pintarCrudo(); }
-  if (t === 'collares') { pintarTema(); pintarAhora(); pintarDiag(); pintarAjustes(); pintarFamilia(); COLA.push({ tipo: 'histAvisos' }); }
+  if (t === 'collares') { try { pintarStrava(); } catch (e) {} pintarTema(); pintarAhora(); pintarDiag(); pintarAjustes(); pintarFamilia(); COLA.push({ tipo: 'histAvisos' }); }
   if (t === 'cartilla') pintarCartilla();
   if (t === 'rutas') abrirRutas(); else document.body.classList.remove('lienzo');
   if (t === 'mapa') abrirMapaDia(); else document.body.classList.remove('mdFull');
@@ -10165,6 +10364,7 @@ function pintarAjustes() {
     sw('domingo', 'Resumen del domingo', 'Cada domingo a las 21:00, su semana. Si tocas el aviso, te la lee en voz alta') +
     '<div class="ajSec">🌦 Tiempo</div>' +
     sw('calor', 'Aviso de calor', 'Por la mañana, si va a hacer calor, con las mejores horas para pasear') +
+    sw('caza', 'Recordatorio de caza', 'De septiembre a febrero, al empezar un paseo en jueves, sábado, domingo o festivo: chaleco naranja') +
     sw('lluvia', 'Aviso de lluvia', 'Si va a llover a la hora a la que soléis salir, con tiempo y con la hora seca más cercana') +
     '<div class="ajHoras">' + [25, 27, 30].map(function (t) { return '<button data-calor="' + t + '"' + ((a.umbralCalor || 27) === t ? ' class="on"' : '') + '>desde ' + t + ' °C</button>'; }).join('') + '</div>' +
     '<div class="ajSec">🎧 Paseo en directo</div>' +
@@ -10872,7 +11072,7 @@ function datosPanel(datos) {
 }
 function escribirDatosPanel(datos) {
   datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, [])
-  datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null)
+  datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); try { datos.strava = stravaEstado() } catch (e) {}
   fm.writeString(F_PDATOS, "window.DATOS=" + JSON.stringify(datos).replace(/</g, "\\u003c") + ";")
 }
 async function cargarPanel(wv, datos, libs, base) {
@@ -10902,7 +11102,7 @@ async function cargarPanel(wv, datos, libs, base) {
 
 function htmlPanel(datos, libs) {
   if (datos) { datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []) }
-  if (datos) { datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null) }
+  if (datos) { datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); try { datos.strava = stravaEstado() } catch (e) {} }
   const scriptDatos = libs === "archivos" ? '<script src="panel_datos.js"></script>'
     : "<script>window.DATOS=" + JSON.stringify(datos).replace(/</g, "\\u003c") + ";</script>"
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
@@ -10977,7 +11177,7 @@ ${cabeceraLibs(libs)}
 <div class="card"><h2>Histórico <span class="sub" id="histSub"></span></h2><div class="chips infChips" id="histRap" style="margin-bottom:12px"></div><div id="hist"></div></div>
 <div class="pie">Tractive solo da el resumen del día en curso: se guarda cada vez que se abre la app o se actualiza el widget. Con el widget en la pantalla de inicio, el historial se completa solo.<br>El movimiento por horas sale del GPS del collar (en casa, con la zona de ahorro, apenas manda posiciones).</div></div>
 <div id="tabCartilla"><div class="chips" id="cartPerros" style="margin-top:0"></div><div id="cart"></div></div>
-<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
+<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
 <div class="emBtns"><button id="emPerdido" class="emRojo">🆘 Perro perdido</button><button id="emVet">🏥 Veterinarios cerca</button><button id="emSitios">💧 Fuentes y parques</button></div>
 <div id="emPerros"></div><div id="cercaLista"></div></div>
 <div class="card" id="ajCard"><h2>Objetivos y avisos <span class="sub">en este móvil</span></h2><div id="aj"></div></div>
@@ -11149,6 +11349,7 @@ async function principal() {
         const tk2 = await login(), l2 = await perrosCache(tk2); await revisarCollares(await estadoCollares(tk2, l2), l2)
       } catch (e) {}
       try { const v = await autoActualizar(); if (v) traza("Actualización por detrás: versión " + v) } catch (e) {}
+      try { const gS = leerGuardado(); if (gS) await stravaSubir(gS, 3) } catch (e) {}
       Script.setShortcutOutput("Paseos de Choco y Moa actualizados · " + horaCorta(Date.now()))
     } catch (e) {
       Script.setShortcutOutput("Sin actualizar: " + (e.limite ? mensajeLimite(e) : e.message))
@@ -11365,6 +11566,7 @@ async function principal() {
       try { const rc = await sincCompartido(); if (rc.cambioLocal) datos.usr = leerUsr(); if (hayPanel) await js("compEstado(" + JSON.stringify(rc) + ")") } catch (e) {}
       try { await programarTareas(datos) } catch (e) {}
       try { await sincronizarCalendario(datos) } catch (e) {}
+      try { if (!VIVO_ON) { const ns = await stravaSubir(datos, 4); if (ns) { traza("Strava: " + ns + " subidos"); if (hayPanel) await js("typeof stravaRes==='function'&&stravaRes(" + JSON.stringify(Object.assign({ msg: '🟧 ' + ns + (ns === 1 ? ' paseo subido' : ' paseos subidos') + ' a Strava' }, stravaEstado())) + ")") } } } catch (e) { anotarError("Strava", e) }
       if (copiaVieja()) esperar(20000).then(() => { if (abierto && !vivo) return espejoICloud() }).catch(() => {}) // a iCloud, 20 s después y por tandas
       if (!abierto) return
       datos.app = VERSION_APP; try { datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []) } catch (e) {}
@@ -11483,6 +11685,15 @@ async function principal() {
       else if (m.tipo === "aviso") { try { await avisar(m.id, m.titulo, m.texto) } catch (e) {} }
       else if (m.tipo === "hablar") { try { Speech.speak(String(m.txt || "")) } catch (e) {} }
       else if (m.tipo === "cmd") await comandoCollar(m)
+      else if (m.tipo === "stravaConectar") {
+        try { const e = await stravaConectar(m.id, m.secret); await js("stravaRes(" + JSON.stringify(Object.assign({ msg: "🟧 Conectado con Strava" + (e.nombre ? " como " + e.nombre : "") + ". Los paseos se subirán solos." }, e)) + ")"); sincronizar(true) }
+        catch (e) { await js("stravaRes(" + JSON.stringify(Object.assign({ msg: "No se pudo conectar: " + e.message, err: 1 }, stravaEstado())) + ")") }
+      }
+      else if (m.tipo === "stravaSalir") { stravaGuardarCfg(null); await js("stravaRes(" + JSON.stringify(Object.assign({ msg: "Strava desconectado" }, stravaEstado())) + ")") }
+      else if (m.tipo === "stravaYa") {
+        try { const ns = await stravaSubir(guardado, 6), e = stravaEstado(); await js("stravaRes(" + JSON.stringify(Object.assign({ msg: ns ? "🟧 " + ns + (ns === 1 ? " paseo subido" : " paseos subidos") + " a Strava" : (e.err ? "Strava: " + e.err : "No hay paseos nuevos que subir") }, e)) + ")") }
+        catch (e) { await js("stravaRes(" + JSON.stringify(Object.assign({ msg: "Strava: " + e.message, err: 1 }, stravaEstado())) + ")") }
+      }
       else if (m.tipo === "seguirDest") { if (seguirP) { seguirP.dest = [m.lat, m.lon]; seguirP.app = m.app || "google" } }
       else if (m.tipo === "seguir") {
         // v66: modo «Ir a por él»: posición de ese collar cada 5 s y la tuya, con el modo en vivo del collar encendido
