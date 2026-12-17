@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "64"
+const VERSION_APP = "65"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -9705,45 +9705,80 @@ function aplicarOrdenTabs() {
   bar.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 })();
 
-// v60: deslizar el dedo a izquierda o derecha por la pantalla para pasar de una pestaña a otra
+// v65: deslizar el dedo para pasar de pestaña. La pantalla sigue al dedo y al soltar pasa con una animación suave
+// (antes saltaba de golpe al levantar el dedo). Desde el borde (32 px) funciona también encima de un mapa.
 (function () {
-  var sx = 0, sy = 0, st = 0, vale = false, borde = false;
-  // v62: desde el borde de la pantalla (los 32 px de cada lado) se cambia de pestaña siempre, aunque haya un mapa debajo
-  function enMenu(el) { for (var n = el; n && n !== document.body; n = n.parentNode) { if (n.id === 'navSel' || n.id === 'sheet' || n.id === 'guia' || n.id === 'wrap' || n.id === 'persBanner' || (n.classList && n.classList.contains('tabbar'))) return true; } return false; }
+  var sx = 0, sy = 0, st = 0, lx = 0, lt = 0, modo = 0, borde = false, sig = null, conts = [], ancho = 1, vel = 0;
+  var FUERA = { cab: 1, tabbar: 1, toast: 1, biciFab: 1, repaso: 1, guia: 1, wrap: 1, fotoOv: 1, pdfOv: 1, infSheet: 1, evSheet: 1, otroVivo: 1, ofrece: 1, navSel: 1, persBanner: 1, fotoIn: 1, sheet: 1 };
+  function enMenu(el) { for (var n = el; n && n !== document.body; n = n.parentNode) { if (n.id === 'navSel' || n.id === 'sheet' || n.id === 'guia' || n.id === 'wrap' || n.id === 'persBanner' || n.id === 'infSheet' || n.id === 'evSheet' || (n.classList && n.classList.contains('tabbar'))) return true; } return false; }
   function esMapa(el) { for (var n = el; n && n !== document.body; n = n.parentNode) if (n.classList && n.classList.contains('leaflet-container')) return true; return false; }
-  document.addEventListener('touchstart', function (e) {
-    if (e.touches.length !== 1) return;
-    var x = e.touches[0].clientX;
-    borde = (x < 32 || x > window.innerWidth - 32) && !enMenu(e.target) && !PERS;
-    if (borde && esMapa(e.target)) e.stopPropagation(); // el mapa no se mueve con ese gesto
-  }, { capture: true, passive: true });
-  document.addEventListener('touchmove', function (e) { if (borde && esMapa(e.target)) e.stopPropagation(); }, { capture: true, passive: true });
   function bloquea(el) {
     for (var n = el; n && n !== document.body; n = n.parentNode) {
       if (!n.classList) continue;
-      if (n.classList.contains('leaflet-container') || n.classList.contains('tabbar') || n.id === 'navSel' || n.id === 'sheet' || n.id === 'repaso' || n.id === 'guia' || n.id === 'wrap' || n.id === 'vivo') return true;
+      if (n.classList.contains('leaflet-container')) return true;
       if (/^(INPUT|TEXTAREA|SELECT|CANVAS)$/.test(n.tagName)) return true;
       var cs = getComputedStyle(n); if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && n.scrollWidth > n.clientWidth + 4) return true;
     }
     return false;
   }
-  document.addEventListener('touchstart', function (e) {
-    vale = e.touches.length === 1 && (borde || (!document.body.classList.contains('mapaGrande') && !document.body.classList.contains('mdFull') && !document.body.classList.contains('lienzo') && !PERS && !bloquea(e.target)));
-    if (!vale) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
-  }, { passive: true });
-  document.addEventListener('touchend', function (e) {
-    if (!vale) return; vale = false;
-    var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Math.abs(dx) < (borde ? 45 : 60) || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - st > 900) return;
+  function vecina(dir) {
     var bs = Array.prototype.slice.call(document.querySelectorAll('.tabbar button[data-tab]')).map(function (b) { return b.getAttribute('data-tab'); });
     var actual = TAB === 'descanso' || TAB === 'cartilla' ? 'salud' : (TAB === 'rutas' ? 'mapa' : TAB), i = bs.indexOf(actual);
-    if (i < 0) return;
-    var j = i + (dx < 0 ? 1 : -1); if (j < 0 || j >= bs.length) return;
-    irTab(bs[j]);
-    document.body.classList.remove('desIzq', 'desDer'); void document.body.offsetWidth;
-    document.body.classList.add(dx < 0 ? 'desIzq' : 'desDer');
-    setTimeout(function () { document.body.classList.remove('desIzq', 'desDer'); }, 300);
-  }, { passive: true });
+    if (i < 0) return null; var j = i + dir; return j >= 0 && j < bs.length ? bs[j] : null;
+  }
+  function contenidos() {
+    return Array.prototype.filter.call(document.body.children, function (c) {
+      if (FUERA[c.id] || /^(SCRIPT|STYLE|INPUT|NAV)$/.test(c.tagName) || (c.classList && (c.classList.contains('cab') || c.classList.contains('tabbar')))) return false;
+      return c.offsetParent !== null || getComputedStyle(c).position === 'fixed' && getComputedStyle(c).display !== 'none';
+    });
+  }
+  function poner(x, op, trans) {
+    conts.forEach(function (c) { c.style.transition = trans || 'none'; c.style.transform = x ? 'translate3d(' + x + 'px,0,0)' : ''; c.style.opacity = op == null ? '' : op; });
+  }
+  function limpiar() { conts.forEach(function (c) { c.style.transition = ''; c.style.transform = ''; c.style.opacity = ''; c.style.willChange = ''; }); conts = []; }
+  document.addEventListener('touchstart', function (e) {
+    modo = 0; if (e.touches.length !== 1) return;
+    var t = e.touches[0]; sx = lx = t.clientX; sy = t.clientY; st = lt = Date.now(); vel = 0; ancho = window.innerWidth || 390;
+    borde = (sx < 32 || sx > ancho - 32) && !enMenu(e.target) && !PERS;
+    if (borde && esMapa(e.target)) e.stopPropagation(); // el mapa no se mueve con ese gesto
+    var pantallaMapa = document.body.classList.contains('mapaGrande') || document.body.classList.contains('mdFull') || document.body.classList.contains('lienzo');
+    modo = (borde || (!pantallaMapa && !PERS && !enMenu(e.target) && !bloquea(e.target))) ? 1 : 0; // 1 = aún no se sabe si es horizontal
+  }, { capture: true, passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (borde && esMapa(e.target)) e.stopPropagation();
+    if (!modo) return;
+    var t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy, ahora = Date.now();
+    if (modo === 1) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.2) { modo = 2; sig = vecina(dx < 0 ? 1 : -1); conts = contenidos(); conts.forEach(function (c) { c.style.willChange = 'transform'; }); }
+      else { modo = 0; return; }
+    }
+    e.preventDefault();
+    var d2 = dx; if ((dx < 0 ? vecina(1) : vecina(-1)) === null) d2 = dx * 0.25; // al final de la fila, resistencia
+    sig = vecina(dx < 0 ? 1 : -1);
+    poner(d2, Math.max(0.55, 1 - Math.abs(d2) / ancho * 0.8));
+    if (ahora > lt) { vel = (t.clientX - lx) / (ahora - lt); lx = t.clientX; lt = ahora; }
+  }, { capture: true, passive: false });
+  function terminar(e) {
+    if (modo !== 2) { modo = 0; return; }
+    modo = 0;
+    var t = e.changedTouches && e.changedTouches[0], dx = (t ? t.clientX : lx) - sx, dir = dx < 0 ? 1 : -1, dest = vecina(dir);
+    var pasa = dest && (Math.abs(dx) > ancho * 0.22 || (Math.abs(vel) > 0.45 && Math.abs(dx) > 30 && (vel < 0) === (dx < 0)));
+    if (!pasa) { poner(0, 1, 'transform .22s cubic-bezier(.2,.9,.3,1), opacity .22s'); setTimeout(limpiar, 240); return; }
+    // sale hacia el lado del gesto…
+    poner(-dir * ancho * 0.45, 0, 'transform .14s ease-in, opacity .14s ease-in');
+    setTimeout(function () {
+      limpiar();
+      irTab(dest);
+      // …y la nueva entra desde el otro lado
+      conts = contenidos();
+      poner(dir * ancho * 0.3, 0);
+      void document.body.offsetWidth;
+      requestAnimationFrame(function () { poner(0, 1, 'transform .24s cubic-bezier(.2,.9,.3,1), opacity .2s ease-out'); setTimeout(limpiar, 260); });
+    }, 140);
+  }
+  document.addEventListener('touchend', terminar, { capture: true, passive: true });
+  document.addEventListener('touchcancel', function () { if (modo === 2) { poner(0, 1, 'transform .2s'); setTimeout(limpiar, 220); } modo = 0; }, { capture: true, passive: true });
 })();
 
 function irTab(t, mantener) {
