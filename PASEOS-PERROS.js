@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "62"
+const VERSION_APP = "63"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3552,6 +3552,12 @@ const CSS_MAPADIA = `/* v53: tiempo donde estás + radar */
 #tyBarraR{height:100%;background:#4D8DFF;transition:width .3s}
 .tyLeyR{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:var(--sub);font-weight:600}
 .tyLeyR i{flex:1;height:7px;border-radius:4px;background:linear-gradient(90deg,#9ee3ff,#29a8f2,#1b6fe0,#f5d742,#f59a23,#e5352b,#c428c4)}
+/* v63: versión arriba en Más */
+.verTop{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 12px;margin:4px 0 12px;border-radius:18px;background:var(--card);border:1px solid var(--line);text-align:center}
+.verTop .verN{font-size:11.5px;font-weight:700;color:var(--sub);letter-spacing:.04em}
+.verTop b{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.verTop small{font-size:12.5px;color:var(--sub)}
+.verTop.nueva{border-color:var(--acc)}.verTop.nueva small{color:var(--acc);font-weight:700}
 /* v59: personalizar (ocultar tarjetas) */
 body:not(.personaliza) .card.cOculta{display:none!important}
 body.personaliza .card.cOculta{opacity:.45;filter:grayscale(.6)}
@@ -9592,6 +9598,20 @@ function animarRadar() {
 }
 function pararRadar() { clearInterval(TY.play); TY.play = null; if ($('tyPlay')) $('tyPlay').textContent = '▶'; }
 
+// v63: versión arriba del todo en «Más»
+function pintarVerTop(nueva) {
+  var el = $('verTop'); if (!el) return;
+  var v = D.app || '?', a = D.act || {}, txt = '', est = 'ok';
+  if (nueva && +nueva > +v) { txt = '⬇️ Versión ' + nueva + ' descargada · se pondrá al volver a abrir la app'; est = 'nueva'; }
+  else if (a.a && +a.a > +v && !a.mala) { txt = '⬇️ Versión ' + a.a + ' descargada · se pondrá al volver a abrir la app'; est = 'nueva'; }
+  else if (a.a === v && a.desde && a.t) { txt = 'Actualizada sola desde la ' + a.desde + ' · ' + new Date(a.t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' ' + new Date(a.t).toTimeString().slice(0, 5); }
+  else txt = 'Al día';
+  el.className = 'verTop ' + est;
+  el.innerHTML = '<span class="verN">🐾 PASEOS PERROS</span><b>Versión ' + esc(v) + '</b><small>' + txt + '</small>';
+}
+window.verNueva = function (v) { pintarVerTop(v); return 'ok'; };
+try { pintarVerTop(); } catch (e) {}
+
 // v59: personalizar: ocultar las tarjetas que no te interesan (lápiz de arriba). Se ocultan en todas las pestañas donde salgan.
 var PERS = false;
 function cartasOcultas() { return ((D.usr || {}).cartasOcultas) || []; }
@@ -10650,7 +10670,7 @@ function datosPanel(datos) {
 }
 function escribirDatosPanel(datos) {
   datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, [])
-  datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null)
+  datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null)
   fm.writeString(F_PDATOS, "window.DATOS=" + JSON.stringify(datos).replace(/</g, "\\u003c") + ";")
 }
 async function cargarPanel(wv, datos, libs, base) {
@@ -10680,7 +10700,7 @@ async function cargarPanel(wv, datos, libs, base) {
 
 function htmlPanel(datos, libs) {
   if (datos) { datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []) }
-  if (datos) { datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null) }
+  if (datos) { datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null) }
   const scriptDatos = libs === "archivos" ? '<script src="panel_datos.js"></script>'
     : "<script>window.DATOS=" + JSON.stringify(datos).replace(/</g, "\\u003c") + ";</script>"
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
@@ -10755,7 +10775,7 @@ ${cabeceraLibs(libs)}
 <div class="card"><h2>Histórico <span class="sub" id="histSub"></span></h2><div class="chips infChips" id="histRap" style="margin-bottom:12px"></div><div id="hist"></div></div>
 <div class="pie">Tractive solo da el resumen del día en curso: se guarda cada vez que se abre la app o se actualiza el widget. Con el widget en la pantalla de inicio, el historial se completa solo.<br>El movimiento por horas sale del GPS del collar (en casa, con la zona de ahorro, apenas manda posiciones).</div></div>
 <div id="tabCartilla"><div class="chips" id="cartPerros" style="margin-top:0"></div><div id="cart"></div></div>
-<div id="tabCollares"><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
+<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
 <div class="emBtns"><button id="emPerdido" class="emRojo">🆘 Perro perdido</button><button id="emVet">🏥 Veterinarios cerca</button><button id="emSitios">💧 Fuentes y parques</button></div>
 <div id="emPerros"></div><div id="cercaLista"></div></div>
 <div class="card" id="ajCard"><h2>Objetivos y avisos <span class="sub">en este móvil</span></h2><div id="aj"></div></div>
@@ -11771,7 +11791,7 @@ async function principal() {
   else sincronizar(false)
   // Por detrás, sin hacer esperar: si en GitHub hay versión nueva se baja y se usa la próxima vez que abras la app
   // v61: la descarga empezó al abrir (ACT_P); aquí solo se avisa cuando termina
-  if (ACT_P) ACT_P.then(v => { traza("Actualización: " + (v ? "bajada la versión " + v : "ya está al día")); if (v && abierto && hayPanel) js("toast(" + JSON.stringify("⬇️ Versión " + v + " descargada: se usará la próxima vez que abras la app") + ")") }).catch(() => {})
+  if (ACT_P) ACT_P.then(v => { traza("Actualización: " + (v ? "bajada la versión " + v : "ya está al día")); if (v && abierto && hayPanel) { js("toast(" + JSON.stringify("⬇️ Versión " + v + " descargada: se usará la próxima vez que abras la app") + ")"); js("typeof verNueva==='function'&&verNueva(" + JSON.stringify(v) + ")") } }).catch(() => {})
   let reanudado = false
   let ultLatido = 0, ultPulso = Date.now(), fallosPulso = 0, recargando = false
   // v51: si sales a la pantalla de inicio sin cerrar con la X (y sin paseo en directo), al minuto la app se cierra sola:
