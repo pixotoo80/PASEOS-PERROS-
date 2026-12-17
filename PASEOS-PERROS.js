@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "56"
+const VERSION_APP = "57"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3552,6 +3552,14 @@ const CSS_MAPADIA = `/* v53: tiempo donde estás + radar */
 #tyBarraR{height:100%;background:#4D8DFF;transition:width .3s}
 .tyLeyR{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:var(--sub);font-weight:600}
 .tyLeyR i{flex:1;height:7px;border-radius:4px;background:linear-gradient(90deg,#9ee3ff,#29a8f2,#1b6fe0,#f5d742,#f59a23,#e5352b,#c428c4)}
+/* v57: desplegable Coche en Hoy */
+.kdCoche{margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--card2)}
+.kdCoche>summary{list-style:none;cursor:pointer;padding:12px 0;font-weight:700;font-size:14.5px;display:flex;align-items:center;gap:8px}
+.kdCoche>summary::-webkit-details-marker{display:none}
+.kdCoche>summary span{font-weight:600;font-size:12.5px;color:var(--sub);flex:1}
+.kdCoche>summary:after{content:'▾';color:var(--sub);transition:transform .2s}
+.kdCoche[open]>summary:after{transform:rotate(180deg)}
+.kdCoche[open]{padding-bottom:10px}
 /* v53: pestaña Mapa */
 body:not(.tab-mapa) #tabMapa{display:none!important}
 body.tab-mapa .biciFab{display:none!important}
@@ -4721,6 +4729,7 @@ function pintarPerrosDia(r) {
 
 // ---------- ¿De dónde salen los km? Cada trayecto del día, en orden, con lo que suma y lo que no ----------
 // Si Choco y Moa iban juntos se ve en una sola fila, y con un toque se corrige para los dos a la vez.
+var KD_COCHE = false;
 function pintarKmDe(r) {
   var card = $('kmDeCard'); if (!card) return;
   if (S.tipo !== 'dia') { card.style.display = 'none'; return; }
@@ -4742,12 +4751,14 @@ function pintarKmDe(r) {
   var si = l.filter(function (x) { return x.estado === 'ok'; }), no = l.filter(function (x) { return x.estado !== 'ok'; });
   var porPerro = function (lst) { var o = {}; lst.forEach(function (x) { o[x.perro] = (o[x.perro] || 0) + x.km; }); return D.perros.filter(function (p) { return o[p.id]; }).map(function (p) { return nomC(p) + ' ' + fmt(o[p.id]); }).join(' · ') || '—'; };
   var yo = ((D.usr || {}).yo || {})[r.ia];
-  var h = '<div class="kdRes"><div><b style="color:#6FD08C">' + fmt(sumaKm(si)) + ' km</b><span>Suman · ' + porPerro(si) + '</span></div>' +
-    '<div><b style="color:#A3ADB8">' + fmt(sumaKm(no)) + ' km</b><span>No suman (coche…) · ' + no.length + '</span></div></div>';
+  var h = '<div class="kdRes"><div><b style="color:#6FD08C">' + fmt(sumaKm(si)) + ' km</b><span>Suman · ' + porPerro(si) + '</span></div></div>';
   if (yo != null) h += '<div class="kdD" style="margin:-4px 0 8px">🚶 Tú, según el Garmin: <b>' + fmt(yo) + ' km</b>. Es normal que ellos hagan bastante más (van y vuelven).</div>';
   h += '<div class="kdD" style="margin:-2px 0 6px">Toca un trayecto para verlo en el mapa. Si uno está mal, cámbialo aquí mismo.</div>';
+  // v57: lo que no suma (coche…) va aparte, dentro de un desplegable «Coche» cerrado
+  var hNo = '', nNo = 0;
   grupos.forEach(function (G, gi) {
     var ok = G.l[0].estado === 'ok', km = sumaKm(G.l) / G.l.length, x0 = G.l[0];
+    var h0 = h; if (!ok) { h = ''; nNo++; }
     var med = G.l.reduce(function (a, x) { return a + (x.velMedia || 0); }, 0) / G.l.length, mx = Math.max.apply(null, G.l.map(function (x) { return x.velMax || 0; }));
     var aviso = '';
     if (ok && med > 7) aviso = '⚠️ Va bastante rápido para un paseo (media ' + fmt(med) + ' km/h). ¿Fue en coche?';
@@ -4760,8 +4771,12 @@ function pintarKmDe(r) {
       (aviso ? '<div class="kdD kdW">' + aviso + '</div>' : '') +
       '<div class="kdB">' + (ok ? '<button class="r" data-a="coche">🚗 Fue en coche, quitar</button>' : '<button class="g" data-a="ok">🐾 Fue paseo, sumar</button>') +
       (x0.manual ? '<button data-a="auto">↺ Como lo veía la app</button>' : '') + '<button data-a="mapa">🗺 Ver</button></div></div>';
+    if (!ok) { hNo += h; h = h0; }
   });
+  if (nNo) h += '<details class="kdCoche" id="kdCoche"' + (KD_COCHE ? ' open' : '') + '><summary>🚗 Coche <span>' + nNo + (nNo === 1 ? ' trayecto' : ' trayectos') + ' · ' + fmt(sumaKm(no)) + ' km que no suman</span></summary>' + hNo + '</details>';
+  if (!si.length && !nNo) h += '<div class="dim">Sin trayectos</div>';
   $('kmDe').innerHTML = h;
+  try { $('kdCoche').addEventListener('toggle', function () { KD_COCHE = this.open; }); } catch (e) {}
   $('kmDeSub').textContent = grupos.length + (grupos.length === 1 ? ' trayecto' : ' trayectos');
   Array.prototype.forEach.call($('kmDe').querySelectorAll('.kdF'), function (f) {
     var G = grupos[+f.getAttribute('data-g')];
