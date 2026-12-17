@@ -11176,7 +11176,7 @@ async function principal() {
       else {
         if (!tOculta) tOculta = Date.now()
         if (Date.now() - tOculta > 60000) { traza("Un minuto en segundo plano: la app se cierra sola"); cierreFondo = true; abierto = false; PANEL_CERRADO = true; break }
-        continue // en segundo plano no se comprueba la pantalla (si no, se recargaba sin motivo)
+        if (oc === "1") continue // oculta de verdad: no se comprueba la pantalla (si no, se recargaba sin motivo)
       }
     }
     await pulsoPantalla()
