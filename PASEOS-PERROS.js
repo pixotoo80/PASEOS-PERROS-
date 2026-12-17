@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "59"
+const VERSION_APP = "60"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3566,6 +3566,13 @@ body.personaliza #persBtn{background:var(--acc);color:#0b120d}
 @media (max-width:400px){.top .vivoBtn{padding-left:12px;padding-right:12px}}
 body.tab-paseos .top .vivoBtn{font-size:0!important;gap:0;padding:0!important;width:44px;min-width:44px;height:44px;justify-content:center}body.tab-paseos .top .vivoBtn .i{width:18px;height:18px;margin:0}
 /* v59: ordenar pestañas */
+.tabFantasma{position:fixed;z-index:3000;pointer-events:none;border:0;background:var(--card);color:var(--acc);border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;font-size:10px;font-weight:800;box-shadow:0 10px 26px rgba(0,0,0,.45);transform:scale(1.18)}
+.tabFantasma .i{width:22px;height:22px}
+.tabbar.tabEdit button.tabArr{opacity:.25;transform:none!important;background:none}
+body.desIzq .top,body.desIzq #cuerpo,body.desIzq #tabHoy,body.desIzq #tabTiempo,body.desIzq #tabMapa,body.desIzq #tabLuz,body.desIzq #tabCollares,body.desIzq #tabDescanso{animation:desI .28s ease}
+body.desDer .top,body.desDer #cuerpo,body.desDer #tabHoy,body.desDer #tabTiempo,body.desDer #tabMapa,body.desDer #tabLuz,body.desDer #tabCollares,body.desDer #tabDescanso{animation:desD .28s ease}
+@keyframes desI{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes desD{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
 .tabbar{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .tabbar.tabEdit{touch-action:none}
 .tabbar.tabEdit button{animation:tabTiembla .28s ease-in-out infinite alternate}
@@ -9631,43 +9638,85 @@ function aplicarOrdenTabs() {
 (function () {
   var bar = document.querySelector('.tabbar'); if (!bar) return;
   aplicarOrdenTabs();
-  var tPulsa = null, arr = null, x0 = 0, y0 = 0, comer = false;
+  // v60: con eventos táctiles (en el iPhone los de puntero se cancelaban al mover el dedo y la pestaña no se movía)
+  var tPulsa = null, arr = null, x0 = 0, y0 = 0, comer = false, fantasma = null;
   function botones() { return Array.prototype.slice.call(bar.querySelectorAll('button[data-tab]')); }
   function guardar() {
     var o = botones().map(function (b) { return b.getAttribute('data-tab'); });
     D.usr = D.usr || {}; D.usr.ordenTabs = o; COLA.push({ tipo: 'usr', cambios: { ordenTabs: o } });
   }
+  function mover(x) {
+    if (fantasma) fantasma.style.left = (x - fantasma.offsetWidth / 2) + 'px';
+    // la pestaña va al hueco según cuántas de las otras quedan a la izquierda del dedo
+    var otras = botones().filter(function (b) { return b !== arr; }), pos = 0;
+    otras.forEach(function (b) { var rc = b.getBoundingClientRect(); if (x > rc.left + rc.width / 2) pos++; });
+    var ref = otras[pos] || null;
+    if (ref !== arr.nextElementSibling || (!ref && bar.lastElementChild !== arr)) bar.insertBefore(arr, ref);
+  }
   function soltar() {
     clearTimeout(tPulsa); tPulsa = null;
     if (!arr) return;
     arr.classList.remove('tabArr'); arr = null; bar.classList.remove('tabEdit');
-    guardar(); toast('Orden de las pestañas guardado'); comer = true; setTimeout(function () { comer = false; }, 400);
+    if (fantasma) { fantasma.remove(); fantasma = null; }
+    guardar(); toast('Orden de las pestañas guardado'); comer = true; setTimeout(function () { comer = false; }, 500);
   }
-  bar.addEventListener('pointerdown', function (e) {
-    var b = e.target.closest ? e.target.closest('button[data-tab]') : null; if (!b) return;
-    x0 = e.clientX; y0 = e.clientY;
-    clearTimeout(tPulsa);
-    tPulsa = setTimeout(function () {
-      arr = b; bar.classList.add('tabEdit'); b.classList.add('tabArr');
-      try { if (navigator.vibrate) navigator.vibrate(15); } catch (x) {}
-      toast('Muévela a izquierda o derecha y suelta');
-    }, 450);
-  });
-  bar.addEventListener('pointermove', function (e) {
-    if (!arr) { if (tPulsa && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) { clearTimeout(tPulsa); tPulsa = null; } return; }
-    e.preventDefault();
-    var bs = botones(), x = e.clientX;
-    for (var i = 0; i < bs.length; i++) {
-      var b = bs[i]; if (b === arr) continue;
-      var rc = b.getBoundingClientRect(), c = rc.left + rc.width / 2, ia = bs.indexOf(arr);
-      if (i > ia && x > c) { bar.insertBefore(arr, b.nextSibling); break; }
-      if (i < ia && x < c) { bar.insertBefore(arr, b); break; }
-    }
+  function empezar(b, x) {
+    arr = b; bar.classList.add('tabEdit'); b.classList.add('tabArr');
+    fantasma = b.cloneNode(true); fantasma.className = 'tabFantasma'; fantasma.removeAttribute('data-tab');
+    var rc = b.getBoundingClientRect(); fantasma.style.width = rc.width + 'px'; fantasma.style.top = (rc.top - 14) + 'px';
+    document.body.appendChild(fantasma); fantasma.style.left = (x - rc.width / 2) + 'px';
+    try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
+  }
+  bar.addEventListener('touchstart', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-tab]') : null; if (!b || e.touches.length > 1) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    clearTimeout(tPulsa); tPulsa = setTimeout(function () { empezar(b, x0); }, 400);
+  }, { passive: true });
+  bar.addEventListener('touchmove', function (e) {
+    var t = e.touches[0];
+    if (!arr) { if (tPulsa && (Math.abs(t.clientX - x0) > 12 || Math.abs(t.clientY - y0) > 12)) { clearTimeout(tPulsa); tPulsa = null; } return; }
+    e.preventDefault(); mover(t.clientX);
   }, { passive: false });
-  bar.addEventListener('pointerup', soltar); bar.addEventListener('pointercancel', soltar);
-  // Mientras está pulsada (y justo al soltar) no se cambia de pestaña
+  bar.addEventListener('touchend', function (e) { if (arr) e.preventDefault(); soltar(); }, { passive: false });
+  bar.addEventListener('touchcancel', soltar);
+  // Con ratón (en el ordenador) también
+  var raton = false;
+  bar.addEventListener('mousedown', function (e) { var b = e.target.closest('button[data-tab]'); if (!b) return; raton = true; x0 = e.clientX; tPulsa = setTimeout(function () { empezar(b, x0); }, 400); });
+  document.addEventListener('mousemove', function (e) { if (raton && arr) mover(e.clientX); });
+  document.addEventListener('mouseup', function () { if (raton) { raton = false; soltar(); } });
   bar.addEventListener('click', function (e) { if (arr || comer) { e.stopPropagation(); e.preventDefault(); } }, true);
   bar.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+})();
+
+// v60: deslizar el dedo a izquierda o derecha por la pantalla para pasar de una pestaña a otra
+(function () {
+  var sx = 0, sy = 0, st = 0, vale = false;
+  function bloquea(el) {
+    for (var n = el; n && n !== document.body; n = n.parentNode) {
+      if (!n.classList) continue;
+      if (n.classList.contains('leaflet-container') || n.classList.contains('tabbar') || n.id === 'navSel' || n.id === 'sheet' || n.id === 'repaso' || n.id === 'guia' || n.id === 'wrap' || n.id === 'vivo') return true;
+      if (/^(INPUT|TEXTAREA|SELECT|CANVAS)$/.test(n.tagName)) return true;
+      var cs = getComputedStyle(n); if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && n.scrollWidth > n.clientWidth + 4) return true;
+    }
+    return false;
+  }
+  document.addEventListener('touchstart', function (e) {
+    vale = e.touches.length === 1 && !document.body.classList.contains('mapaGrande') && !document.body.classList.contains('mdFull') && !document.body.classList.contains('lienzo') && !PERS && !bloquea(e.target);
+    if (!vale) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!vale) return; vale = false;
+    var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.45 || Date.now() - st > 700) return;
+    var bs = Array.prototype.slice.call(document.querySelectorAll('.tabbar button[data-tab]')).map(function (b) { return b.getAttribute('data-tab'); });
+    var actual = TAB === 'descanso' || TAB === 'cartilla' ? 'salud' : (TAB === 'rutas' ? 'mapa' : TAB), i = bs.indexOf(actual);
+    if (i < 0) return;
+    var j = i + (dx < 0 ? 1 : -1); if (j < 0 || j >= bs.length) return;
+    irTab(bs[j]);
+    document.body.classList.remove('desIzq', 'desDer'); void document.body.offsetWidth;
+    document.body.classList.add(dx < 0 ? 'desIzq' : 'desDer');
+    setTimeout(function () { document.body.classList.remove('desIzq', 'desDer'); }, 300);
+  }, { passive: true });
 })();
 
 function irTab(t, mantener) {
