@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "60"
+const VERSION_APP = "61"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -10837,6 +10837,7 @@ function mensajeLimite(e) {
 // ------------------------- ACTUALIZACIÓN SOLA DESDE GITHUB -------------------------
 // Mira un archivo pequeñito (version.txt) en github.com/pixotoo80/PASEOS-PERROS- y, si hay versión nueva,
 // se baja el script entero y se sustituye a sí mismo. Con la app abierta se vuelve a abrir ya actualizada.
+let ACT_P = null
 const GH_RAW = "https://raw.githubusercontent.com/pixotoo80/PASEOS-PERROS-/main/"
 async function autoActualizar() {
   try {
@@ -10915,6 +10916,7 @@ async function principal() {
         try { if (copiaVieja()) await espejoICloud() } catch (e) {}
         const tk2 = await login(), l2 = await perrosCache(tk2); await revisarCollares(await estadoCollares(tk2, l2), l2)
       } catch (e) {}
+      try { const v = await autoActualizar(); if (v) traza("Actualización por detrás: versión " + v) } catch (e) {}
       Script.setShortcutOutput("Paseos de Choco y Moa actualizados · " + horaCorta(Date.now()))
     } catch (e) {
       Script.setShortcutOutput("Sin actualizar: " + (e.limite ? mensajeLimite(e) : e.message))
@@ -11040,6 +11042,8 @@ async function principal() {
   // Si el panel se cierra mientras se le habla, el iPhone puede no contestar nunca y el script se quedaba vivo por detrás:
   // la siguiente vez que lo abrías, se atascaba. Ahora, cerrado el panel, se deja de esperar al momento.
   const js = async c => { if (!abierto) return null; try { return await Promise.race([wv.evaluateJavaScript(c, false), cerrado.then(() => null)]) } catch (e) { return null } }
+  // v61: la búsqueda de versión nueva en GitHub empieza nada más abrir (antes a los pocos segundos, y si cerrabas rápido no llegaba a bajarse)
+  ACT_P = esperar(1500).then(() => autoActualizar()).catch(() => null)
   // v50: antes de leer el historial (que bloquea un rato) se deja pintar la pantalla de carga.
   // Si no, el iPhone presentaba la ventana pero no le daba tiempo a dibujar nada: se veía todo negro
   // con el círculo de carga hasta que terminaba de leer (y si tardaba mucho, parecía colgada).
@@ -11756,7 +11760,8 @@ async function principal() {
   if (hayPanel) esperar(1500).then(() => { if (abierto) sincronizar(false) })
   else sincronizar(false)
   // Por detrás, sin hacer esperar: si en GitHub hay versión nueva se baja y se usa la próxima vez que abras la app
-  esperar(4000).then(() => autoActualizar()).then(v => { traza("Actualización: " + (v ? "bajada la versión " + v : "ya está al día")); if (v && abierto && hayPanel) js("toast(" + JSON.stringify("⬇️ Versión " + v + " descargada: se usará la próxima vez que abras la app") + ")") }).catch(() => {})
+  // v61: la descarga empezó al abrir (ACT_P); aquí solo se avisa cuando termina
+  if (ACT_P) ACT_P.then(v => { traza("Actualización: " + (v ? "bajada la versión " + v : "ya está al día")); if (v && abierto && hayPanel) js("toast(" + JSON.stringify("⬇️ Versión " + v + " descargada: se usará la próxima vez que abras la app") + ")") }).catch(() => {})
   let reanudado = false
   let ultLatido = 0, ultPulso = Date.now(), fallosPulso = 0, recargando = false
   // v51: si sales a la pantalla de inicio sin cerrar con la X (y sin paseo en directo), al minuto la app se cierra sola:
@@ -11835,6 +11840,8 @@ async function principal() {
   // Al cerrar el panel se corta todo lo pendiente: lo ya calculado queda guardado y lo demás se termina la próxima vez
   CANCELADO = true
   try { const x = leerJSON(F_INST, null); if (x && x.id === INSTANCIA) { x.t = 0; x.cerrada = INSTANCIA; guardarJSON(F_INST, x) } } catch (e) {}
+  // v61: si se estaba bajando una versión nueva, se espera a que termine (como mucho 40 s) antes de cerrar del todo
+  if (ACT_P) { try { await Promise.race([ACT_P, esperar(40000)]) } catch (e) {} }
   if (cierreFondo) { try { const s = leerJSON(F_SYNC, {}) || {}; s.rapidos = 0; s.arrancando = 0; guardarJSON(F_SYNC, s) } catch (e) {} Script.complete(); return }
   await cerrado
 }
