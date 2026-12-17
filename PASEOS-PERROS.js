@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "54"
+const VERSION_APP = "55"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3506,6 +3506,14 @@ html,body{background:var(--bg);color:var(--txt)}
 // Sin efecto cristal (desenfoque). Es lo que más memoria gráfica gasta en el iPhone: con muchos a la vez
 // (cabecera, barra, directo, etiquetas del mapa…) la pantalla se quedaba en negro. Los fondos ya son casi opacos.
 const CSS_MAPADIA = `/* v53: tiempo donde estás + radar */
+.tyBusca{display:flex;gap:8px;margin-bottom:10px}
+.tyBusca input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:14px;padding:11px 13px;font-size:16px;font-family:inherit}
+.tyBusca button,.tyRec{border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:14px;padding:0 13px;font-weight:700;font-size:13.5px;font-family:inherit}
+#tyRes{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+#tyRes button{display:flex;flex-direction:column;align-items:flex-start;border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:14px;padding:10px 13px;font-family:inherit;text-align:left}
+#tyRes button b{font-size:15px}#tyRes button small{font-size:12px;color:var(--sub)}
+#tyRecientes{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:8px}#tyRecientes:empty{display:none}
+.tyRec{flex:none;padding:7px 12px;border-radius:999px;font-size:12.5px}
 #tabTiempo #tyCard{order:-2}#tabTiempo #tyRadarCard{order:-1}
 .tyCab{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}
 .tyGrande{display:flex;align-items:center;gap:14px}
@@ -3528,7 +3536,7 @@ const CSS_MAPADIA = `/* v53: tiempo donde estás + radar */
 .tyH span{font-size:11px;color:var(--sub);font-weight:700}.tyH em{font-style:normal;font-size:20px}.tyH b{font-size:15px}
 .tyH small,.tyD small{font-size:10.5px;color:var(--dim);font-weight:700}.tyH small.si,.tyD small.si{color:#6FA8FF}
 .tyDias{margin-top:12px;display:flex;flex-direction:column}
-.tyD{display:grid;grid-template-columns:44px 30px 50px 32px 1fr 32px;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.tyD{display:grid;grid-template-columns:56px 28px 48px 30px 1fr 32px;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
 .tyD:first-child{border-top:0}.tyD span{font-weight:700}.tyD em{font-style:normal;font-size:19px;text-align:center}
 .tyD i{font-style:normal;color:var(--sub);text-align:right}.tyD b{text-align:right}
 .tyRango{position:relative;height:6px;border-radius:3px;background:var(--card2)}
@@ -9363,19 +9371,22 @@ var WMO = { 0: ['☀️', 'Despejado'], 1: ['🌤', 'Casi despejado'], 2: ['⛅'
 function wmo(c) { return WMO[c] || ['🌡', '']; }
 window.ponerYoLugar = function (n) { TY.lugar = n || ''; if ($('tyLugar') && TY.lugar) $('tyLugar').textContent = '📍 ' + TY.lugar; return 'ok'; };
 function abrirTiempoYo() {
-  if (!YO) {
+  pintarRecientesTY();
+  if (!YO && !TY.sitio) {
     $('tyLugar').textContent = '📍 Buscando dónde estás…';
     if (Date.now() - TY.pedido > 10000) { TY.pedido = Date.now(); COLA.push({ tipo: 'ahora' }); }
     clearTimeout(TY.esp); TY.esp = setTimeout(function () { if (TAB === 'tiempo') abrirTiempoYo(); }, 2500);
   } else {
-    if (TY.lugar) $('tyLugar').textContent = '📍 ' + TY.lugar;
-    if (!TY.datos || Date.now() - TY.t > 15 * 60000 || (TY.datos && Math.abs(TY.datos.latitude - YO.lat) + Math.abs(TY.datos.longitude - YO.lon) > 0.05)) cargarTiempoYo(); else pintarTiempoYo();
+    if (TY.lugar && !TY.sitio) $('tyLugar').textContent = '📍 ' + TY.lugar;
+    var dest = TY.sitio || YO;
+    if (!TY.datos || Date.now() - TY.t > 15 * 60000 || (TY.datos && Math.abs(TY.datos.latitude - dest.lat) + Math.abs(TY.datos.longitude - dest.lon) > 0.05)) cargarTiempoYo(); else pintarTiempoYo();
   }
   iniciarRadar();
 }
 function cargarTiempoYo() {
-  var la = YO.lat.toFixed(3), lo = YO.lon.toFixed(3);
-  fetch('https://api.open-meteo.com/v1/forecast?latitude=' + la + '&longitude=' + lo + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,is_day&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&minutely_15=precipitation&forecast_days=7&timezone=auto')
+  var dest = TY.sitio || YO; if (!dest) return;
+  var la = dest.lat.toFixed(3), lo = dest.lon.toFixed(3);
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=' + la + '&longitude=' + lo + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,is_day&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&minutely_15=precipitation&forecast_days=' + (TY.sitio ? 16 : 7) + '&timezone=auto')
     .then(function (r) { return r.json(); })
     .then(function (j) { if (!j || !j.current) throw new Error('sin datos'); TY.datos = j; TY.t = Date.now(); pintarTiempoYo(); })
     .catch(function () { $('tyAhora').innerHTML = '<div class="dim">No he podido bajar el tiempo. Comprueba la conexión y vuelve a entrar.</div>'; });
@@ -9407,15 +9418,52 @@ function pintarTiempoYo() {
   // 7 días
   var d = j.daily, mn = Math.min.apply(null, d.temperature_2m_min), mx = Math.max.apply(null, d.temperature_2m_max), dd = '';
   for (var z = 0; z < d.time.length; z++) {
-    var dw = wmo(d.weather_code[z]), nom = z === 0 ? 'Hoy' : parse(d.time[z]).toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
+    var dw = wmo(d.weather_code[z]), nom = z === 0 ? 'Hoy' : parse(d.time[z]).toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '') + (d.time.length > 7 ? ' ' + (+d.time[z].slice(8, 10)) : '');
     var a = (d.temperature_2m_min[z] - mn) / ((mx - mn) || 1) * 100, b = (d.temperature_2m_max[z] - mn) / ((mx - mn) || 1) * 100;
     dd += '<div class="tyD"><span>' + nom.charAt(0).toUpperCase() + nom.slice(1) + '</span><em>' + dw[0] + '</em><small' + (d.precipitation_probability_max[z] >= 40 ? ' class="si"' : '') + '>' + (d.precipitation_probability_max[z] != null ? '💧' + d.precipitation_probability_max[z] + '%' : '') + '</small><i>' + Math.round(d.temperature_2m_min[z]) + '°</i><div class="tyRango"><s style="left:' + a.toFixed(0) + '%;right:' + (100 - b).toFixed(0) + '%"></s></div><b>' + Math.round(d.temperature_2m_max[z]) + '°</b></div>';
   }
   $('tyDias').innerHTML = dd;
   $('tyFuente').textContent = 'Open-Meteo · actualizado a las ' + new Date(TY.t).toTimeString().slice(0, 5);
+  if (TY.mapa && TY.sitio) { if (!TY.sitM) TY.sitM = L.circleMarker([TY.sitio.lat, TY.sitio.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#F2B33D', fillOpacity: 1, interactive: false }).addTo(TY.mapa); else TY.sitM.setLatLng([TY.sitio.lat, TY.sitio.lon]); }
+  else if (TY.sitM) { TY.mapa.removeLayer(TY.sitM); TY.sitM = null; }
   if (TY.mapa && YO) { if (!TY.yoM) TY.yoM = L.circleMarker([YO.lat, YO.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#3B82F6', fillOpacity: 1, interactive: false }).addTo(TY.mapa); else TY.yoM.setLatLng([YO.lat, YO.lon]); }
 }
 // Radar de precipitación (RainViewer): las 2 últimas horas y la previsión inmediata, en bucle
+
+// v55: buscador de sitios (Open-Meteo, gratis): el tiempo de otra zona, hasta 16 días, por si vas a viajar
+var tBuscaTY = null;
+function irSitioTY(x) {
+  TY.sitio = x; TY.datos = null;
+  $('tyTitulo').textContent = x ? 'Tiempo en ' + x.n : 'Donde estás';
+  $('tyLugar').textContent = x ? '🧳 ' + [x.n, x.r].filter(Boolean).join(', ') + ' · próximos 16 días' : (TY.lugar ? '📍 ' + TY.lugar : '📍 Buscando dónde estás…');
+  $('tyYo').style.display = x ? '' : 'none'; $('tyRes').innerHTML = ''; $('tyQ').value = '';
+  $('tyAhora').innerHTML = '<div class="dim">Cargando el tiempo…</div>'; $('tyLluvia').innerHTML = ''; $('tyHoras').innerHTML = ''; $('tyDias').innerHTML = '';
+  if (x) {
+    var u = D.usr = D.usr || {}, l = (u.sitiosTiempo || []).filter(function (z) { return z.n !== x.n || Math.abs(z.lat - x.lat) > 0.01; });
+    l.unshift({ n: x.n, r: x.r || '', lat: x.lat, lon: x.lon }); u.sitiosTiempo = l.slice(0, 6); COLA.push({ tipo: 'usr', cambios: { sitiosTiempo: u.sitiosTiempo } });
+  }
+  var c = x || YO; if (TY.mapa && c) TY.mapa.setView([c.lat, c.lon], 8);
+  abrirTiempoYo();
+}
+function pintarRecientesTY() {
+  var l = ((D.usr || {}).sitiosTiempo) || [];
+  $('tyRecientes').innerHTML = l.map(function (z, i) { return '<button class="tyRec" data-i="' + i + '">🧳 ' + esc(z.n) + '</button>'; }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('#tyRecientes .tyRec'), function (b) { b.onclick = function () { irSitioTY(l[+b.getAttribute('data-i')]); }; });
+}
+$('tyYo').onclick = function () { irSitioTY(null); };
+$('tyQ').oninput = function () {
+  var q = $('tyQ').value.trim(); clearTimeout(tBuscaTY);
+  if (q.length < 2) { $('tyRes').innerHTML = ''; return; }
+  tBuscaTY = setTimeout(function () {
+    fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=es&format=json&name=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (j) {
+      if ($('tyQ').value.trim() !== q) return;
+      var l = (j && j.results) || [];
+      $('tyRes').innerHTML = l.length ? l.map(function (z, i) { return '<button data-i="' + i + '"><b>' + esc(z.name) + '</b><small>' + esc([z.admin2, z.admin1, z.country].filter(Boolean).join(', ')) + '</small></button>'; }).join('') : '<div class="dim" style="padding:4px 2px">No encuentro ese sitio</div>';
+      Array.prototype.forEach.call(document.querySelectorAll('#tyRes button'), function (b) { b.onclick = function () { var z = l[+b.getAttribute('data-i')]; try { $('tyQ').blur(); } catch (e) {} irSitioTY({ n: z.name, r: [z.admin1, z.country].filter(Boolean).join(', '), lat: z.latitude, lon: z.longitude }); }; });
+    }).catch(function () { $('tyRes').innerHTML = '<div class="dim" style="padding:4px 2px">Sin conexión para buscar</div>'; });
+  }, 350);
+};
+$('tyQ').onkeydown = function (e) { if (e.key === 'Enter') { var b = document.querySelector('#tyRes button'); if (b) b.click(); } };
 function iniciarRadar() {
   if (typeof L === 'undefined') return;
   if (!TY.mapa) {
@@ -9425,7 +9473,7 @@ function iniciarRadar() {
     TY.mapa.setView(YO ? [YO.lat, YO.lon] : [43.46, -3.81], 8);
     TY.mapa.attributionControl = true;
     $('tyPlay').onclick = function () { if (TY.play) pararRadar(); else animarRadar(); };
-    $('tyCentrar').onclick = function () { if (YO) TY.mapa.setView([YO.lat, YO.lon], 8); };
+    $('tyCentrar').onclick = function () { var c = TY.sitio || YO; if (c) TY.mapa.setView([c.lat, c.lon], 8); };
   } else if (YO && !TY.centrado) { TY.mapa.setView([YO.lat, YO.lon], 8); }
   if (YO) TY.centrado = true;
   setTimeout(function () { if (TY.mapa) TY.mapa.invalidateSize(); }, 80);
@@ -10432,7 +10480,7 @@ ${cabeceraLibs(libs)}
 <div class="chips soloPaseos" id="chips"></div>
 <div class="ctrl soloPaseos" id="ctrl"></div>
 <div id="tabHoy"></div>
-<div id="tabTiempo"><div class="card tyCard" id="tyCard"><div class="tyCab"><h2 style="margin:0">Donde estás</h2><span class="sub" id="tyLugar">📍 Buscando dónde estás…</span></div><div id="tyAhora"><div class="dim">Cargando el tiempo…</div></div><div id="tyLluvia"></div><div class="tyHoras" id="tyHoras"></div><div class="tyDias" id="tyDias"></div><div class="tyFuente" id="tyFuente"></div></div>
+<div id="tabTiempo"><div class="card tyCard" id="tyCard"><div class="tyBusca"><input id="tyQ" type="search" placeholder="🔎 Buscar otro sitio (para un viaje…)" autocomplete="off" enterkeyhint="search"><button id="tyYo" style="display:none">📍 Aquí</button></div><div id="tyRes"></div><div id="tyRecientes"></div><div class="tyCab"><h2 style="margin:0" id="tyTitulo">Donde estás</h2><span class="sub" id="tyLugar">📍 Buscando dónde estás…</span></div><div id="tyAhora"><div class="dim">Cargando el tiempo…</div></div><div id="tyLluvia"></div><div class="tyHoras" id="tyHoras"></div><div class="tyDias" id="tyDias"></div><div class="tyFuente" id="tyFuente"></div></div>
 <div class="card tyCard" id="tyRadarCard"><h2>Radar de lluvia <span class="sub">últimas 2 horas y lo que viene</span></h2><div id="tyRadarW"><div id="tyRadar"></div><div id="tyRadT">Cargando radar…</div><button id="tyPlay">▶</button><button id="tyCentrar">◎</button><div class="tyBarraW"><div id="tyBarraR"></div></div></div><div class="tyLeyR"><span>Débil</span><i></i><span>Fuerte</span></div></div><div class="card" id="tiempoVacio" style="order:98"><div class="dim" style="line-height:1.5">Aquí verás el tiempo donde están los perros, las mejores horas para pasear y los avisos de temporada (procesionaria y garrapatas). Si está vacío, toca ↻ para actualizar.</div></div></div>
 <div id="repaso" class="guia"><button class="guiaSaltar" id="repX">Cerrar</button><div class="repN" id="repasoN"></div><div class="repT" id="repTit"></div><div id="repMapa"></div><div class="guiaS" id="repasoS"></div></div>
 <div id="guia" class="guia"><button class="guiaSaltar" id="guiaSaltar">Saltar</button><div class="guiaS" id="guiaS"></div><div class="guiaPts" id="guiaPts"></div><button class="guiaSig" id="guiaSig">Siguiente</button></div>
