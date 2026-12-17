@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "65"
+const VERSION_APP = "66"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -270,6 +270,17 @@ const F_PDATOS = fm.joinPath(DIR, "panel_datos.js")
 const F_INST = fm.joinPath(DIR, "instancia.json")
 const INSTANCIA = Date.now() + "-" + Math.floor(Math.random() * 1e6)
 const altDe = q => q ? (q.altitude != null ? q.altitude : (q.alt != null ? q.alt : null)) : null
+// v66: desnivel de un paseo (metros que sube y baja). La altura del GPS baila: se suaviza (mediana de 5)
+// y solo cuenta un cambio cuando pasa de 4 m, para no sumar ruido estando parado
+function desnivelDe(pts) {
+  const a = []
+  for (const q of pts || []) { const v = altDe(q); if (v != null && isFinite(v) && (q.pos_uncertainty == null || q.pos_uncertainty <= 60) && (!q.sensor_used || /GPS|KNOWN/i.test(q.sensor_used))) a.push(v) }
+  if (a.length < 5) return {}
+  const m = a.map((_, i) => { const w = a.slice(Math.max(0, i - 2), i + 3).sort((x, y) => x - y); return w[w.length >> 1] })
+  let ref = m[0], sube = 0, baja = 0, min = m[0], max = m[0]
+  for (const v of m) { const d = v - ref; if (d >= 4) { sube += d; ref = v } else if (d <= -4) { baja -= d; ref = v } min = Math.min(min, v); max = Math.max(max, v) }
+  return { sube: Math.round(sube), baja: Math.round(baja), altMin: Math.round(min), altMax: Math.round(max) }
+}
 
 function leerJSON(f, defecto) { try { if (fm.fileExists(f)) return JSON.parse(fm.readString(f)) } catch (e) {} return defecto }
 function guardarJSON(f, v) { try { fm.writeString(f, JSON.stringify(v)) } catch (e) {} }
@@ -378,7 +389,7 @@ function aplicarEdic(datos, lista) {
 function leerUsr() {
   const u = leerJSON(F_USR, {}) || {}
   u.objetivo = u.objetivo || {}; u.cartilla = u.cartilla || {}; u.notif = u.notif || {}; u.yo = u.yo || {}
-  u.avisos = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false }, u.avisos || {})
+  u.avisos = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, lluvia: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false }, u.avisos || {})
   return u
 }
 function guardarUsr(u) { guardarJSON(F_USR, u) }
@@ -759,7 +770,7 @@ async function revisarCollares(collares, perros) {
   try {
     const c = (collares || []).find(x => x.pos)
     const ll = c ? [c.pos.lat, c.pos.lon] : (casas[0] ? [casas[0].lat, casas[0].lon] : null)
-    if (ll) { await tiempoEn(ll[0], ll[1]); await revisarCalor() }
+    if (ll) { await tiempoEn(ll[0], ll[1]); await revisarCalor(); try { await revisarLluvia() } catch (e) {} }
   } catch (e) {}
   return empiezan
 }
@@ -802,6 +813,44 @@ function resumenCalor(T, umbral) {
   if (!calor.length) return { max, calor: false }
   const primeraMala = +calor[0].h.slice(11, 13), ultimaMala = +calor[calor.length - 1].h.slice(11, 13)
   return { max, calor: true, antes: primeraMala, despues: ultimaMala + 1, ahoraH }
+}
+
+// v66: aviso de lluvia antes del paseo de siempre. Se miran las horas a las que soléis salir (últimas 4 semanas)
+// y, si la previsión da lluvia a esa hora (dentro de las próximas 3 h), se avisa con tiempo y se propone otra hora seca
+function horasHabituales(u) {
+  if (u.horasHab && Date.now() - u.horasHab.t < 3 * 86400000) return u.horasHab.h
+  const g = leerGuardado(); if (!g || !g.paseos) return []
+  const desde = isoDia(new Date(Date.now() - 28 * 86400000)), dias = {}
+  for (const x of g.paseos) { if (x.estado !== "ok" || x.dia < desde) continue; const h = new Date(x.inicio * 1000).getHours(); (dias[h] = dias[h] || {})[x.dia] = 1 }
+  const h = Object.keys(dias).map(Number).filter(k => Object.keys(dias[k]).length >= 8).sort((a, b) => a - b)
+  // horas seguidas cuentan como una sola salida (la primera)
+  const res = h.filter((k, i) => i === 0 || h[i - 1] !== k - 1)
+  u.horasHab = { t: Date.now(), h: res }; guardarUsr(u)
+  return res
+}
+async function revisarLluvia() {
+  const u = leerUsr(); if (u.avisos.lluvia === false) return
+  const T = leerJSON(F_TIEMPO, null); if (!T || !T.horas || Date.now() - T.t > 3 * 3600000) return
+  const ahora = new Date(), hoy = isoDia(ahora), hab = horasHabituales(u)
+  for (const h of hab) {
+    const t = new Date(ahora); t.setHours(h, 0, 0, 0)
+    const falta = (t - ahora) / 60000
+    if (falta < 30 || falta > 180) continue
+    const clave = "lluvia_" + hoy + "_" + h; if (u.notif[clave]) continue
+    const hh = hoy + "T" + String(h).padStart(2, "0") + ":00"
+    const a = T.horas.find(x => x.h === hh), b = T.horas.find(x => x.h === hoy + "T" + String(h + 1).padStart(2, "0") + ":00")
+    const p = Math.max(a && a.lluvia != null ? a.lluvia : 0, b && b.lluvia != null ? b.lluvia : 0)
+    if (p < 60) continue
+    // la hora seca más cercana (antes o después, entre las 7 y las 22)
+    let seca = null
+    for (let d = 1; d <= 6 && !seca; d++) for (const k of [h - d, h + d]) {
+      if (k < 7 || k > 22 || seca) continue
+      const kk = T.horas.find(x => x.h === hoy + "T" + String(k).padStart(2, "0") + ":00")
+      if (kk && kk.lluvia != null && kk.lluvia < 30 && (k > ahora.getHours())) seca = k
+    }
+    u.notif[clave] = Date.now(); guardarUsr(u)
+    await avisar("lluvia_" + h, "🌧 Va a llover hacia las " + h + ":00", "Es cuando soléis sacar a Choco y Moa (" + p + " % de probabilidad). " + (seca != null ? "A las " + seca + ":00 se espera seco: " + (seca < h ? "mejor salir antes." : "mejor esperar un poco.") : "No hay un hueco seco cerca: chubasquero."))
+  }
 }
 async function revisarCalor() {
   const u = leerUsr(), hoy = isoDia(new Date()), hh = new Date().getHours()
@@ -1766,6 +1815,7 @@ function procesarCadena(k, tramos, maxRuta) {
         motivo, fuerte, n: p.puntos.length,
         carr: Math.round(carr), nCarr, carrMax: Math.round(carrMax), carrKm: +carrKm.toFixed(3),
         ruta: reducirRuta(p.puntos, maxRuta || 300),
+        ...desnivelDe(p.puntos),
         vr: velRuta(p.puntos, maxRuta || 300),
         par: paradasDe(p.puntos),
       })
@@ -3187,7 +3237,7 @@ body{background:radial-gradient(700px 380px at 100% -120px,rgba(70,212,131,.10),
 /* Resumen semana/mes */
 .hero{background:radial-gradient(380px 220px at 100% 0%,rgba(70,212,131,.14),transparent 70%),linear-gradient(180deg,#FFFFFF,#FFFFFF);border:1px solid var(--line2);border-radius:26px}
 .hero .big{font-size:50px;letter-spacing:-2.2px}
-.kpis{gap:8px}
+.kpis{gap:8px}.kpis:has(.kpi:nth-child(4)){grid-template-columns:repeat(4,1fr)}.kpis:has(.kpi:nth-child(4)) .kpi .v{font-size:19px}
 .kpi{background:linear-gradient(180deg,rgba(16,24,32,.03),transparent),var(--card);border-radius:18px;padding:11px 12px}
 .kpi .l{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--dim)}
 .kpi .l .i{width:13px;height:13px;color:var(--sub)}
@@ -3552,6 +3602,21 @@ const CSS_MAPADIA = `/* v53: tiempo donde estás + radar */
 #tyBarraR{height:100%;background:#4D8DFF;transition:width .3s}
 .tyLeyR{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:var(--sub);font-weight:600}
 .tyLeyR i{flex:1;height:7px;border-radius:4px;background:linear-gradient(90deg,#9ee3ff,#29a8f2,#1b6fe0,#f5d742,#f59a23,#e5352b,#c428c4)}
+/* v66: Ir a por él */
+#sgVista{position:fixed;inset:0;z-index:2800;background:#111}
+#sgMapa{position:absolute;inset:0}
+.sgCab{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);z-index:500;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:20px;background:rgba(10,14,12,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.sgCab>div{flex:1;display:flex;flex-direction:column}.sgCab b{font-size:20px;font-weight:800;letter-spacing:-.02em}.sgCab small{font-size:12.5px;color:#B8C4BC;margin-top:2px}
+.sgFle{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:#0b120d;font-size:22px;transition:transform .4s ease;flex:none}
+#sgX{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:17px}
+.sgAviso{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 92px);z-index:500;display:none;align-items:center;gap:10px;padding:11px 12px;border-radius:16px;background:#F2B33D;color:#1b1300;font-weight:700;font-size:13.5px}
+.sgAviso.on{display:flex}.sgAviso button{margin-left:auto;border:0;border-radius:11px;padding:8px 11px;background:#1b1300;color:#fff;font-weight:800;font-family:inherit;white-space:nowrap}
+.sgCentrar{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:500;border:0;border-radius:14px;padding:10px 13px;background:rgba(10,14,12,.8);color:#fff;font-weight:700;font-family:inherit}
+.sgPie{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:500;display:flex;gap:8px}
+.sgPie button{flex:1;border:0;border-radius:16px;padding:15px 6px;background:rgba(10,14,12,.82);color:#fff;font-weight:800;font-size:14.5px;font-family:inherit;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.sgPie .sgNav{background:var(--acc);color:#0b120d;flex:1.3}
+#navSel .navSg{border-color:var(--acc)}
+#kpis.k4{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}#kpis.k4 .kpi .v{font-size:18px}#kpis.k4 .kpi .l{font-size:9.5px}
 /* v64: versión discreta arriba en Más */
 .verTop{text-align:right;font-size:11.5px;font-weight:700;color:var(--dim);margin:2px 4px 8px;letter-spacing:.03em}
 .verTop.nueva{color:var(--acc)}
@@ -4706,7 +4771,12 @@ function pintarKpis(r, ok) {
   h += '<div class="kpi"><div class="l">' + ico('route') + 'Paseos</div><div class="v">' + ok.length + '</div></div>';
   h += '<div class="kpi"><div class="l">' + ico('clock') + 'En marcha</div><div class="v">' + dur(sumaT(ok)) + '</div></div>';
   h += '<div class="kpi"><div class="l">' + ico('avg') + 'Media/día</div><div class="v">' + fmt(media) + '<small>km</small></div></div>';
+  // v66: desnivel (por perro se toma el que más subió, para no sumar dos veces la misma cuesta cuando van juntos)
+  var conA = ok.filter(function (x) { return x.sube != null; });
+  if (conA.length) { var porP = {}; conA.forEach(function (x) { porP[x.perro] = (porP[x.perro] || 0) + x.sube; }); var sb = Math.max.apply(null, Object.keys(porP).map(function (k) { return porP[k]; }));
+    h += '<div class="kpi"><div class="l">⛰ Desnivel</div><div class="v">' + (sb >= 10000 ? fmt(sb / 1000, 1) + '<small>km</small>' : Math.round(sb) + '<small>m</small>') + '</div></div>'; }
   $('kpis').innerHTML = h;
+  $('kpis').classList.toggle('k4', !!conA.length);
 }
 
 // Vista de día: los km del día arriba del todo y una tarjeta por perro. Tocarla deja solo su ruta en el mapa.
@@ -7580,22 +7650,28 @@ var NAVS = [
   { k: 'waze', n: 'Waze', i: '🚙', u: function (la, lo) { return 'waze://?ll=' + la + ',' + lo + '&navigate=yes'; } },
   { k: 'pie', n: 'A pie (Mapas de Apple)', i: '🚶', u: function (la, lo) { return 'maps://?daddr=' + la + ',' + lo + '&dirflg=w'; } }
 ];
-function elegirNavegador(la, lo, nom, t) {
-  var ult = ((D.usr || {}).navApp) || 'google', l = NAVS.slice().sort(function (a, b) { return (b.k === ult) - (a.k === ult); });
+function elegirNavegador(la, lo, nom, t, desdeSeguir, app) {
+  var ult = app || ((D.usr || {}).navApp) || 'google', l = NAVS.slice().sort(function (a, b) { return (b.k === ult) - (a.k === ult); });
+  var idP = null; for (var k in PERROS) if (nomC(PERROS[k]) === nom) idP = k;
   var hace = t ? Math.round((Date.now() / 1000 - t) / 60) : null;
   var w = document.getElementById('navSel'); if (w) w.remove();
   w = document.createElement('div'); w.id = 'navSel';
   w.innerHTML = '<div class="navFondo"></div><div class="navHoja"><div class="navAsa"></div><h3>🧭 Ir hasta ' + esc(nom) + '</h3><p>' + (hace == null ? 'Última posición del collar' : (hace < 2 ? 'Posición de ahora mismo' : 'Posición de hace ' + (hace < 60 ? hace + ' min' : Math.round(hace / 60) + ' h'))) + ' · navegación guiada como en el coche</p>'
+    + (!desdeSeguir && idP ? '<button data-sg="1" class="navSg"><span>🎯</span>Ir a por él aquí<em>en directo en la app</em></button>' : '')
     + l.map(function (n) { return '<button data-k="' + n.k + '"><span>' + n.i + '</span>' + n.n + (n.k === ult ? '<em>La última que usaste</em>' : '') + '</button>'; }).join('')
     + '<button class="navNo">Cancelar</button></div>';
   document.body.appendChild(w);
   setTimeout(function () { w.classList.add('on'); }, 10);
   var cerrar = function () { w.classList.remove('on'); setTimeout(function () { w.remove(); }, 250); };
   w.querySelector('.navFondo').onclick = cerrar; w.querySelector('.navNo').onclick = cerrar;
+  var bSg = w.querySelector('[data-sg]'); if (bSg) bSg.onclick = function () { cerrar(); abrirSeguir(idP, la, lo, t); };
   Array.prototype.forEach.call(w.querySelectorAll('[data-k]'), function (b) { b.onclick = function () {
     var n = NAVS.filter(function (z) { return z.k === b.getAttribute('data-k'); })[0];
     D.usr = D.usr || {}; D.usr.navApp = n.k; COLA.push({ tipo: 'usr', cambios: { navApp: n.k } });
     abrirUrl(n.u((+la).toFixed(6), (+lo).toFixed(6))); cerrar();
+    // v66: al irte a Google Maps (u otra), la app sigue vigilando al perro y te avisa si se mueve más de 200 m
+    if (!SG && idP) abrirSeguir(idP, la, lo, t);
+    if (SG) { SG.dest = [+la, +lo]; SG.app = n.k; COLA.push({ tipo: 'seguirDest', lat: +la, lon: +lo, app: n.k }); var a = $('sgAviso'); if (a) a.classList.remove('on'); }
     toast('Abriendo ' + n.n + '…');
   }; });
 }
@@ -8047,6 +8123,7 @@ function terminarVivo() {
     var res = ((VIVO.datos || {}).perros || []).filter(function (x) { return PERROS[x.id]; }).map(function (x) { return nomC(PERROS[x.id]) + ' ' + String((x.km || 0).toFixed(1)).replace('.', ',') + ' kilómetros'; });
     var min = Math.round((Date.now() - VIVO.inicio) / 60000);
     hablar('Paseo terminado. ' + min + ' minutos.' + (res.length ? ' ' + nombresJuntos(res) + '.' : ''));
+    VIVO.resumenPend = Date.now(); // v66: cuando lleguen los datos finales, resumen completo en voz
   } catch (e) {}
   COLA.push({ tipo: 'vivo', on: false });
   VIVO.activo = false; VIVO.fin = Date.now();
@@ -8067,6 +8144,7 @@ window.ponerVivo = function (d) {
     if (x.ultimo && (!VIVO.ult[x.id] || x.ultimo.t > VIVO.ult[x.id].t)) VIVO.ult[x.id] = { id: x.id, lat: x.ultimo.lat, lon: x.ultimo.lon, t: x.ultimo.t, alt: x.ultimo.alt };
   });
   if (!VIVO.activo) $('vSub').textContent = 'Resumen del paseo. Ya cuenta también en el historial.';
+  if (!VIVO.activo && VIVO.resumenPend && Date.now() - VIVO.resumenPend < 90000) { VIVO.resumenPend = 0; try { resumenVoz(d); } catch (e) {} }
   if (VIVO.activo) {
     var avV = ((D.usr || {}).avisos) || {}, umD = avV.distancia == null ? 150 : +avV.distancia;
     if (umD > 0 && YO && Date.now() - (YO.t || 0) < 60000) {
@@ -8448,7 +8526,7 @@ function filaPaseo(x, cont) {
   e.innerHTML = '<div class="av" style="background:color-mix(in srgb,' + colAv + ' 18%,transparent);color:' + colAv + '">' + icono + '</div>' +
     '<div class="m"><div class="t">' + p.nombre + tag + '</div>' +
     '<div class="d">' + (S.tipo === 'dia' ? '' : fechaCorta(x.dia) + ' · ') + hora(x.inicio) + '–' + hora(x.fin) + ' · ' + t + '</div>' +
-    '<div class="d">Media ' + fmt(x.velMedia) + ' · máx ' + fmt(x.velMax, 0) + ' km/h</div>' +
+    '<div class="d">Media ' + fmt(x.velMedia) + ' · máx ' + fmt(x.velMax, 0) + ' km/h' + (x.sube != null ? ' · ⛰ ↑' + x.sube + ' ↓' + x.baja + ' m' : '') + '</div>' +
     (x.estado !== 'ok' && x.motivo && !x.manual ? '<div class="d porque">Por qué: ' + esc(x.motivo.replace(/^Cerebro: /, '')) + '</div>' : '') + btn + '</div>' +
     '<div class="k">' + fmt(x.km, 2) + '<small>km</small></div>';
   e.onclick = function () { seleccionar(x); };
@@ -9368,12 +9446,12 @@ function pintarDiaMD(animar) {
   $('mdTit').textContent = fd.charAt(0).toUpperCase() + fd.slice(1);
   // Leyenda / filtro por perro con sus km del día
   var lg = '<button class="mdChip' + (MD.perro === 'todos' ? ' on' : '') + '" data-p="todos">Todos · ' + fmt(sumaKm(todosDia), 1) + ' km</button>';
-  D.perros.forEach(function (q) { var k = sumaKm(todosDia.filter(function (x) { return x.perro === q.id; })); lg += '<button class="mdChip' + (MD.perro === q.id ? ' on' : '') + '" data-p="' + q.id + '"><em style="background:' + mdColor(q.id) + '"></em>' + esc(q.nombre) + ' · ' + fmt(k, 1) + ' km</button>'; });
+  D.perros.forEach(function (q) { var k = sumaKm(todosDia.filter(function (x) { return x.perro === q.id; })); var sb = todosDia.filter(function (x) { return x.perro === q.id && x.sube != null; }).reduce(function (a, x) { return a + x.sube; }, 0); lg += '<button class="mdChip' + (MD.perro === q.id ? ' on' : '') + '" data-p="' + q.id + '"><em style="background:' + mdColor(q.id) + '"></em>' + esc(q.nombre) + ' · ' + fmt(k, 1) + ' km' + (sb ? ' · ↑' + sb + ' m' : '') + '</button>'; });
   $('mdLeyenda').innerHTML = lg;
   Array.prototype.forEach.call(document.querySelectorAll('#mdLeyenda .mdChip'), function (b) { b.onclick = function () { MD.perro = b.getAttribute('data-p'); pintarDiaMD(true); encuadrarMD(); }; });
   // Lista de paseos del día
   var li = '';
-  ok.forEach(function (x, i) { li += '<button class="mdPas" data-i="' + i + '"><em style="background:' + mdColor(x.perro) + '"></em><span><b>' + hora(x.inicio) + ' – ' + hora(x.fin) + '</b><small>' + esc(mdNombre(x.perro)) + ' · ' + dur(tiempoDe(x)) + '</small></span><strong>' + fmt(x.km, 2) + ' km</strong></button>'; });
+  ok.forEach(function (x, i) { li += '<button class="mdPas" data-i="' + i + '"><em style="background:' + mdColor(x.perro) + '"></em><span><b>' + hora(x.inicio) + ' – ' + hora(x.fin) + '</b><small>' + esc(mdNombre(x.perro)) + ' · ' + dur(tiempoDe(x)) + (x.sube != null ? ' · ⛰ ↑' + x.sube + ' m' : '') + '</small></span><strong>' + fmt(x.km, 2) + ' km</strong></button>'; });
   $('mdLista').innerHTML = li || '<div class="dim" style="padding:6px 2px">Sin paseos este día. Elige otro en el calendario.</div>';
   Array.prototype.forEach.call(document.querySelectorAll('#mdLista .mdPas'), function (b) { b.onclick = function () { var x = ok[+b.getAttribute('data-i')]; resaltarMD(x); }; });
   var nc = paseosDiaMD(true).length; $('mdCoche').textContent = (MD.coche ? '🚗 Ocultar coche' : '🚗 Ver coche') + (nc ? ' (' + nc + ')' : '');
@@ -9608,6 +9686,97 @@ function pintarVerTop(nueva) {
 }
 window.verNueva = function (v) { pintarVerTop(v); return 'ok'; };
 try { pintarVerTop(); } catch (e) {}
+
+// v66: modo «Ir a por él»: mapa a pantalla completa contigo y el perro en directo (posición cada 5 s)
+var SG = null;
+function abrirSeguir(id, la, lo, t) {
+  cerrarSeguir(true);
+  var p = PERROS[id]; if (!p) return;
+  SG = { id: id, pos: { lat: +la, lon: +lo, t: t || 0 }, rastro: [[+la, +lo]], libre: false, mapa: null, dest: null };
+  COLA.push({ tipo: 'seguir', id: id, on: true, nom: nomC(p) });
+  try { activarBrujula(); } catch (e) {}
+  var w = document.createElement('div'); w.id = 'sgVista';
+  w.innerHTML = '<div id="sgMapa"></div>'
+    + '<div class="sgCab"><span class="sgFle" id="sgFle">▲</span><div><b id="sgDist">–</b><small id="sgSub">Buscando a ' + esc(nomC(p)) + '…</small></div><button id="sgX" aria-label="Salir">✕</button></div>'
+    + '<div class="sgAviso" id="sgAviso"></div>'
+    + '<button class="sgCentrar" id="sgCentrar" style="display:none">◎ Centrar</button>'
+    + '<div class="sgPie"><button data-cmd="led" data-id="' + id + '">💡 Luz</button><button data-cmd="buzzer" data-id="' + id + '">🔔 Pitido</button><button id="sgNav" class="sgNav">🧭 Navegar</button></div>';
+  document.body.appendChild(w);
+  $('sgX').onclick = function () { cerrarSeguir(); };
+  $('sgNav').onclick = function () { elegirNavegador(SG.pos.lat, SG.pos.lon, nomC(p), SG.pos.t, true); };
+  $('sgCentrar').onclick = function () { SG.libre = false; $('sgCentrar').style.display = 'none'; encuadrarSG(); };
+  if (typeof L !== 'undefined') {
+    SG.mapa = L.map('sgMapa', { zoomControl: false, attributionControl: false });
+    nuevaCapa('mapa').addTo(SG.mapa);
+    SG.linea = L.polyline([], { color: '#fff', weight: 3, opacity: 0.9, dashArray: '2 8', interactive: false }).addTo(SG.mapa);
+    SG.tr = L.polyline(SG.rastro, { color: p.color, weight: 5, opacity: 0.7, lineCap: 'round', interactive: false }).addTo(SG.mapa);
+    SG.mP = L.circleMarker([SG.pos.lat, SG.pos.lon], { radius: 11, color: '#fff', weight: 3, fillColor: p.color, fillOpacity: 1, interactive: false }).addTo(SG.mapa);
+    SG.mapa.setView([SG.pos.lat, SG.pos.lon], 16);
+    SG.mapa.on('dragstart', function () { SG.libre = true; $('sgCentrar').style.display = ''; });
+    setTimeout(function () { SG.mapa.invalidateSize(); encuadrarSG(); }, 120);
+  }
+  SG.reloj = setInterval(pintarSG, 1000); pintarSG();
+}
+function encuadrarSG() {
+  if (!SG || !SG.mapa || SG.libre) return;
+  var b = [[SG.pos.lat, SG.pos.lon]]; if (YO) b.push([YO.lat, YO.lon]);
+  if (b.length > 1 && distM(b[0], b[1]) > 40) SG.mapa.fitBounds(b, { padding: [90, 60], maxZoom: 17 }); else SG.mapa.setView(b[0], 17);
+}
+function pintarSG() {
+  if (!SG) return;
+  var p = PERROS[SG.id], d = YO ? distM([YO.lat, YO.lon], [SG.pos.lat, SG.pos.lon]) : null, rb = YO ? rumboEntre([YO.lat, YO.lon], [SG.pos.lat, SG.pos.lon]) : null;
+  var hace = SG.pos.t ? Math.max(0, Math.round(Date.now() / 1000 - SG.pos.t)) : null;
+  $('sgDist').textContent = d == null ? nomC(p) : (d < 1000 ? Math.round(d / 5) * 5 + ' m' : fmt(d / 1000, 1) + ' km') + ' hasta ' + nomC(p);
+  $('sgSub').textContent = (YO ? '' : 'Sin tu ubicación · ') + (hace == null ? 'Esperando posición…' : 'Posición de hace ' + (hace < 90 ? hace + ' s' : Math.round(hace / 60) + ' min'));
+  var f = $('sgFle'); if (rb != null) { f.style.opacity = 1; f.style.transform = 'rotate(' + Math.round(HEAD_TEL != null ? rb - HEAD_TEL : rb) + 'deg)'; } else f.style.opacity = .25;
+  if (SG.mapa) {
+    if (YO) { if (!SG.mY) SG.mY = L.circleMarker([YO.lat, YO.lon], { radius: 9, color: '#fff', weight: 3, fillColor: '#3B82F6', fillOpacity: 1, interactive: false }).addTo(SG.mapa); else SG.mY.setLatLng([YO.lat, YO.lon]); SG.linea.setLatLngs([[YO.lat, YO.lon], [SG.pos.lat, SG.pos.lon]]); }
+  }
+}
+window.ponerSeguir = function (q) {
+  if (!SG || q.id !== SG.id) return 'ok';
+  if (q.t && SG.pos.t && q.t <= SG.pos.t) return 'ok';
+  SG.pos = { lat: q.lat, lon: q.lon, t: q.t };
+  var u = SG.rastro[SG.rastro.length - 1]; if (!u || distM(u, [q.lat, q.lon]) > 5) SG.rastro.push([q.lat, q.lon]); if (SG.rastro.length > 200) SG.rastro.shift();
+  if (SG.mapa) { SG.mP.setLatLng([q.lat, q.lon]); SG.tr.setLatLngs(SG.rastro); encuadrarSG(); }
+  if (SG.dest && distM(SG.dest, [q.lat, q.lon]) > 200) seguirMovido(distM(SG.dest, [q.lat, q.lon]));
+  pintarSG(); return 'ok';
+};
+window.seguirMovido = function (d) {
+  if (!SG) return 'ok';
+  var a = $('sgAviso'); a.innerHTML = '🐾 ' + esc(nomC(PERROS[SG.id])) + ' se ha movido ' + Math.round(d / 10) * 10 + ' m de donde te lleva la ruta <button id="sgRe">Recalcular</button>'; a.classList.add('on');
+  $('sgRe').onclick = function () { a.classList.remove('on'); elegirNavegador(SG.pos.lat, SG.pos.lon, nomC(PERROS[SG.id]), SG.pos.t, true, SG.app); };
+  return 'ok';
+};
+window.seguirAviso = function (t) { if (SG) toast(t); return 'ok'; };
+function cerrarSeguir(silencio) {
+  if (!SG) return;
+  clearInterval(SG.reloj); COLA.push({ tipo: 'seguir', on: false });
+  try { if (SG.mapa) SG.mapa.remove(); } catch (e) {}
+  var w = $('sgVista'); if (w) w.remove(); SG = null;
+}
+// Con el directo puesto, las posiciones rápidas también mueven este mapa
+(function () { var pp = window.ponerPos; if (typeof pp !== 'function') return; window.ponerPos = function (l) { var r = pp.apply(this, arguments); try { if (SG) (l || []).forEach(function (q) { if (q.id === SG.id) ponerSeguir({ id: q.id, lat: q.latR != null ? q.latR : q.lat, lon: q.lonR != null ? q.lonR : q.lon, t: q.t }); }); } catch (e) {} return r; }; })();
+
+// v66: resumen en voz al terminar el directo, con los datos finales: km, ritmo, velocidad máxima y desnivel de cada perro
+function resumenVoz(d) {
+  var n = function (v, k) { return String((+v).toFixed(k == null ? 1 : k)).replace('.', ','); };
+  var l = (d.perros || []).filter(function (x) { return PERROS[x.id] && x.km > 0.05; });
+  if (!l.length) return;
+  l.sort(function (a, b) { return b.km - a.km; });
+  var partes = l.map(function (x) {
+    var A = (VIVO.alt2 || {})[x.id], t = nomC(PERROS[x.id]) + ' ha hecho ' + n(x.km) + ' kilómetros';
+    if (x.velMedia > 0) t += ' a ' + n(x.velMedia) + ' por hora de media';
+    if (x.velMax >= 10) t += ', con una punta de ' + Math.round(x.velMax) + ' kilómetros por hora';
+    if (A && A.sube >= 15) t += ' y ha subido ' + Math.round(A.sube / 5) * 5 + ' metros';
+    return t;
+  });
+  var txt = 'Resumen. ' + partes.join('. ') + '.';
+  if (l.length > 1 && l[0].km - l[1].km > 0.5) txt += ' Hoy ' + nomC(PERROS[l[0].id]) + ' ha andado más.';
+  var mov = Math.max.apply(null, l.map(function (x) { return x.mov || 0; }));
+  if (mov > 120) txt += ' En marcha ' + Math.round(mov / 60) + ' minutos.';
+  hablar(txt);
+}
 
 // v59: personalizar: ocultar las tarjetas que no te interesan (lápiz de arriba). Se ocultan en todas las pestañas donde salgan.
 var PERS = false;
@@ -9996,6 +10165,7 @@ function pintarAjustes() {
     sw('domingo', 'Resumen del domingo', 'Cada domingo a las 21:00, su semana. Si tocas el aviso, te la lee en voz alta') +
     '<div class="ajSec">🌦 Tiempo</div>' +
     sw('calor', 'Aviso de calor', 'Por la mañana, si va a hacer calor, con las mejores horas para pasear') +
+    sw('lluvia', 'Aviso de lluvia', 'Si va a llover a la hora a la que soléis salir, con tiempo y con la hora seca más cercana') +
     '<div class="ajHoras">' + [25, 27, 30].map(function (t) { return '<button data-calor="' + t + '"' + ((a.umbralCalor || 27) === t ? ' class="on"' : '') + '>desde ' + t + ' °C</button>'; }).join('') + '</div>' +
     '<div class="ajSec">🎧 Paseo en directo</div>' +
     sw('misKm', 'Ver mis km en el directo', 'Solo como referencia tuya. Nunca se usan para los km de los perros (en La Roda tú vas en la furgoneta y ellos corren fuera)') +
@@ -11106,6 +11276,7 @@ async function principal() {
   const js = async c => { if (!abierto) return null; try { return await Promise.race([wv.evaluateJavaScript(c, false), cerrado.then(() => null)]) } catch (e) { return null } }
   // v61: la búsqueda de versión nueva en GitHub empieza nada más abrir (antes a los pocos segundos, y si cerrabas rápido no llegaba a bajarse)
   ACT_P = esperar(1500).then(() => autoActualizar()).catch(() => null)
+  const jsT = c => Promise.race([js(c), esperar(3000).then(() => null)]) // v66: con la app por detrás, la pantalla puede no contestar
   // v50: antes de leer el historial (que bloquea un rato) se deja pintar la pantalla de carga.
   // Si no, el iPhone presentaba la ventana pero no le daba tiempo a dibujar nada: se veía todo negro
   // con el círculo de carga hasta que terminaba de leer (y si tardaba mucho, parecía colgada).
@@ -11312,6 +11483,12 @@ async function principal() {
       else if (m.tipo === "aviso") { try { await avisar(m.id, m.titulo, m.texto) } catch (e) {} }
       else if (m.tipo === "hablar") { try { Speech.speak(String(m.txt || "")) } catch (e) {} }
       else if (m.tipo === "cmd") await comandoCollar(m)
+      else if (m.tipo === "seguirDest") { if (seguirP) { seguirP.dest = [m.lat, m.lon]; seguirP.app = m.app || "google" } }
+      else if (m.tipo === "seguir") {
+        // v66: modo «Ir a por él»: posición de ese collar cada 5 s y la tuya, con el modo en vivo del collar encendido
+        seguirP = m.on ? { id: m.id, live: 0, nom: m.nom || "el perro", dest: null, avisado: 0 } : null; ultSeguir = 0
+        traza(m.on ? "Ir a por él: empieza" : "Ir a por él: termina")
+      }
       else if (m.tipo === "exportar") await exportarInforme(m)
       else if (m.tipo === "medalla") { for (const x of (m.lista || []).slice(0, 5)) await avisar("med_" + Date.now() + Math.random(), "🏅 " + x.titulo, x.texto) }
       else if (m.tipo === "foto") await guardarFoto(m)
@@ -11635,13 +11812,13 @@ async function principal() {
       if (precisa) Location.setAccuracyToBest(); else Location.setAccuracyToTenMeters()
       const l = await Promise.race([Location.current(), esperar(precisa ? 8000 : 6000).then(() => { throw new Error("tiempo") })])
       if (l) ultYo = { lat: +l.latitude.toFixed(5), lon: +l.longitude.toFixed(5), t: Date.now() }
-      if (abierto && hayPanel && l) await js("ponerYo(" + JSON.stringify({ lat: l.latitude, lon: l.longitude, prec: l.horizontalAccuracy, t: Date.now() }) + ")")
+      if (abierto && hayPanel && l) await jsT("ponerYo(" + JSON.stringify({ lat: l.latitude, lon: l.longitude, prec: l.horizontalAccuracy, t: Date.now() }) + ")")
       // v53: nombre del sitio donde estás (para la pestaña Tiempo); se busca como mucho cada 10 min o si te has movido
       if (l && abierto && hayPanel && (!lugarYo || Date.now() - lugarYo.t > 600000 || distanciaKm([lugarYo.lat, lugarYo.lon], [l.latitude, l.longitude]) > 2)) {
         try { const g = await Promise.race([Location.reverseGeocode(l.latitude, l.longitude, "es_ES"), esperar(5000).then(() => null)]), q = g && g[0]; if (q) { lugarYo = { lat: l.latitude, lon: l.longitude, t: Date.now(), n: [q.locality || q.subLocality || q.name, q.administrativeArea].filter(Boolean).join(", ") } } } catch (e) {}
       }
-      if (lugarYo && abierto && hayPanel) await js("typeof ponerYoLugar==='function'&&ponerYoLugar(" + JSON.stringify(lugarYo.n) + ")")
-    } catch (e) { if (abierto && hayPanel) await js("yoError(" + JSON.stringify("No puedo ver dónde estás. Ajustes › Privacidad › Localización › Scriptable: «Al usar la app» y «Ubicación exacta».") + ")") }
+      if (lugarYo && abierto && hayPanel) await jsT("typeof ponerYoLugar==='function'&&ponerYoLugar(" + JSON.stringify(lugarYo.n) + ")")
+    } catch (e) { if (abierto && hayPanel) await jsT("yoError(" + JSON.stringify("No puedo ver dónde estás. Ajustes › Privacidad › Localización › Scriptable: «Al usar la app» y «Ubicación exacta».") + ")") }
   }
 
   // Estado de los collares y ubicación actual (cada 2 min con el panel abierto)
@@ -11684,6 +11861,30 @@ async function principal() {
   }
 
   // Paseo en directo: activa el seguimiento en vivo de Tractive y manda distancia y velocidad cada ~12 s
+  let seguirP = null, ultSeguir = 0, seguirEnCurso = false
+  async function seguirTick() {
+    if (!seguirP || seguirEnCurso) return
+    seguirEnCurso = true
+    try {
+      const tk = await login(), lista = await perrosCache(tk), p = lista.find(q => q.id === seguirP.id)
+      if (p && Date.now() - seguirP.live > 240000) { seguirP.live = Date.now(); vivoComando(tk, [p], true).catch(() => {}) }
+      const q = p ? await get("/device_pos_report/" + p.id, tk, true) : null
+      // Si te fuiste a Google Maps (u otra) y el perro se ha movido más de 200 m de donde te lleva, aviso para recalcular
+      if (q && Array.isArray(q.latlong) && seguirP.dest && Date.now() - seguirP.avisado > 180000) {
+        const d = distanciaKm(seguirP.dest, q.latlong) * 1000
+        if (d > 200) {
+          seguirP.avisado = Date.now()
+          const la = q.latlong[0].toFixed(6), lo = q.latlong[1].toFixed(6)
+          const url = seguirP.app === "apple" ? "maps://?daddr=" + la + "," + lo + "&dirflg=d" : seguirP.app === "waze" ? "waze://?ll=" + la + "," + lo + "&navigate=yes" : seguirP.app === "pie" ? "maps://?daddr=" + la + "," + lo + "&dirflg=w" : "comgooglemaps://?daddr=" + la + "," + lo + "&directionsmode=driving"
+          try { const n = new Notification(); n.identifier = "pp_seguir"; n.title = "🐾 " + seguirP.nom + " se ha movido " + Math.round(d / 10) * 10 + " m"; n.body = "Toca para recalcular la ruta hasta donde está ahora"; n.sound = "default"; n.openURL = url; await n.schedule() } catch (e) {}
+          if (abierto) await Promise.race([js("typeof seguirMovido==='function'&&seguirMovido(" + Math.round(d) + ")"), esperar(3000)])
+        }
+      }
+      if (q && Array.isArray(q.latlong) && abierto) await Promise.race([js("typeof ponerSeguir==='function'&&ponerSeguir(" + JSON.stringify({ id: p.id, lat: q.latlong[0], lon: q.latlong[1], t: q.time, prec: q.pos_uncertainty }) + ")"), esperar(3000)])
+      if (!ubicEnCurso) { ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) }
+    } catch (e) { if (e.limite) { ultSeguir = Date.now() + 25000; if (abierto) await js("typeof seguirAviso==='function'&&seguirAviso('Tractive pide ir más despacio: espero unos segundos')") } if (e.auth) Keychain.remove(KC + "token") }
+    finally { seguirEnCurso = false }
+  }
   let vivo = null, ultVivo = 0, ultRapido = 0, vivoEnCurso = false, pausaVivo = 0, fallosVivo = 0, ubicEnCurso = false
   const puedeVivo = () => vivo && !vivoEnCurso && Date.now() >= pausaVivo
   // Diagnóstico del directo: lo que va pasando, para verlo en el panel
@@ -11863,7 +12064,9 @@ async function principal() {
       guardarJSON(F_INST, { id: INSTANCIA, t: Date.now() })
     }
     if (!abierto || !hayPanel) continue
-    if (vivo || VIVO_ON) tOculta = 0
+    // v66: «Ir a por él» sigue preguntando aunque estés en Google Maps (mientras el iPhone deje a Scriptable funcionar por detrás)
+    if (seguirP && !vivo && Date.now() - ultSeguir > (tOculta ? 10000 : 5000)) { ultSeguir = Date.now(); seguirTick() }
+    if (vivo || VIVO_ON || seguirP) tOculta = 0
     else if (Date.now() - ultOculta > 3000) {
       ultOculta = Date.now()
       const oc = await Promise.race([js("document.hidden?'1':'0'"), esperar(3000).then(() => "?")])
