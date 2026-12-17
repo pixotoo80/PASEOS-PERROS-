@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "61"
+const VERSION_APP = "62"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -9690,7 +9690,17 @@ function aplicarOrdenTabs() {
 
 // v60: deslizar el dedo a izquierda o derecha por la pantalla para pasar de una pestaña a otra
 (function () {
-  var sx = 0, sy = 0, st = 0, vale = false;
+  var sx = 0, sy = 0, st = 0, vale = false, borde = false;
+  // v62: desde el borde de la pantalla (los 32 px de cada lado) se cambia de pestaña siempre, aunque haya un mapa debajo
+  function enMenu(el) { for (var n = el; n && n !== document.body; n = n.parentNode) { if (n.id === 'navSel' || n.id === 'sheet' || n.id === 'guia' || n.id === 'wrap' || n.id === 'persBanner' || (n.classList && n.classList.contains('tabbar'))) return true; } return false; }
+  function esMapa(el) { for (var n = el; n && n !== document.body; n = n.parentNode) if (n.classList && n.classList.contains('leaflet-container')) return true; return false; }
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1) return;
+    var x = e.touches[0].clientX;
+    borde = (x < 32 || x > window.innerWidth - 32) && !enMenu(e.target) && !PERS;
+    if (borde && esMapa(e.target)) e.stopPropagation(); // el mapa no se mueve con ese gesto
+  }, { capture: true, passive: true });
+  document.addEventListener('touchmove', function (e) { if (borde && esMapa(e.target)) e.stopPropagation(); }, { capture: true, passive: true });
   function bloquea(el) {
     for (var n = el; n && n !== document.body; n = n.parentNode) {
       if (!n.classList) continue;
@@ -9701,13 +9711,13 @@ function aplicarOrdenTabs() {
     return false;
   }
   document.addEventListener('touchstart', function (e) {
-    vale = e.touches.length === 1 && !document.body.classList.contains('mapaGrande') && !document.body.classList.contains('mdFull') && !document.body.classList.contains('lienzo') && !PERS && !bloquea(e.target);
+    vale = e.touches.length === 1 && (borde || (!document.body.classList.contains('mapaGrande') && !document.body.classList.contains('mdFull') && !document.body.classList.contains('lienzo') && !PERS && !bloquea(e.target)));
     if (!vale) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
   }, { passive: true });
   document.addEventListener('touchend', function (e) {
     if (!vale) return; vale = false;
     var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.45 || Date.now() - st > 700) return;
+    if (Math.abs(dx) < (borde ? 45 : 60) || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - st > 900) return;
     var bs = Array.prototype.slice.call(document.querySelectorAll('.tabbar button[data-tab]')).map(function (b) { return b.getAttribute('data-tab'); });
     var actual = TAB === 'descanso' || TAB === 'cartilla' ? 'salud' : (TAB === 'rutas' ? 'mapa' : TAB), i = bs.indexOf(actual);
     if (i < 0) return;
