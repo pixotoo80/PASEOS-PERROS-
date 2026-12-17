@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "51"
+const VERSION_APP = "52"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5586,11 +5586,19 @@ window.ofrecerPaseo = function (l) {
   var n = (l || []).map(function (x) { return x.charAt(0) + x.slice(1).toLowerCase(); });
   $('ofreceT').textContent = '🐾 ' + (n.length > 1 ? n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1] + ' se han puesto en marcha' : (n[0] || 'Los perros') + ' se ha puesto en marcha');
   $('ofrece').classList.add('on');
-  clearTimeout(window._tOfrece); window._tOfrece = setTimeout(function () { $('ofrece').classList.remove('on'); }, 5 * 60000);
+  // v52: el directo empieza solo a los 15 s (salvo que toques «No»): ya se ha visto que andan, no que van en coche
+  var base = $('ofreceT').textContent, seg = 15;
+  clearInterval(window._iOfrece); clearTimeout(window._tOfrece);
+  $('ofreceT').textContent = base + ' · empiezo el directo en ' + seg + ' s';
+  window._iOfrece = setInterval(function () {
+    if (VIVO && VIVO.activo) { clearInterval(window._iOfrece); $('ofrece').classList.remove('on'); return; }
+    if (--seg <= 0) { clearInterval(window._iOfrece); $('ofreceSi').onclick(); return; }
+    $('ofreceT').textContent = base + ' · empiezo el directo en ' + seg + ' s';
+  }, 1000);
   return 'ok';
 };
-$('ofreceSi').onclick = function () { $('ofrece').classList.remove('on'); irTab('directo'); if (!VIVO || !VIVO.activo) abrirVivo(); };
-$('ofreceNo').onclick = function () { $('ofrece').classList.remove('on'); };
+$('ofreceSi').onclick = function () { clearInterval(window._iOfrece); $('ofrece').classList.remove('on'); irTab('directo'); if (!VIVO || !VIVO.activo) abrirVivo(); };
+$('ofreceNo').onclick = function () { clearInterval(window._iOfrece); $('ofrece').classList.remove('on'); toast('Vale, no empiezo el directo'); };
 
 // ---------- Rutas que repetís y aún no están guardadas ----------
 function rutasSugeridas() {
