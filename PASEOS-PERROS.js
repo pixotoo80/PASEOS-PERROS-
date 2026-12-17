@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "63"
+const VERSION_APP = "64"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3552,12 +3552,9 @@ const CSS_MAPADIA = `/* v53: tiempo donde estás + radar */
 #tyBarraR{height:100%;background:#4D8DFF;transition:width .3s}
 .tyLeyR{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:var(--sub);font-weight:600}
 .tyLeyR i{flex:1;height:7px;border-radius:4px;background:linear-gradient(90deg,#9ee3ff,#29a8f2,#1b6fe0,#f5d742,#f59a23,#e5352b,#c428c4)}
-/* v63: versión arriba en Más */
-.verTop{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 12px;margin:4px 0 12px;border-radius:18px;background:var(--card);border:1px solid var(--line);text-align:center}
-.verTop .verN{font-size:11.5px;font-weight:700;color:var(--sub);letter-spacing:.04em}
-.verTop b{font-size:24px;font-weight:800;letter-spacing:-.02em}
-.verTop small{font-size:12.5px;color:var(--sub)}
-.verTop.nueva{border-color:var(--acc)}.verTop.nueva small{color:var(--acc);font-weight:700}
+/* v64: versión discreta arriba en Más */
+.verTop{text-align:right;font-size:11.5px;font-weight:700;color:var(--dim);margin:2px 4px 8px;letter-spacing:.03em}
+.verTop.nueva{color:var(--acc)}
 /* v59: personalizar (ocultar tarjetas) */
 body:not(.personaliza) .card.cOculta{display:none!important}
 body.personaliza .card.cOculta{opacity:.45;filter:grayscale(.6)}
@@ -9607,7 +9604,7 @@ function pintarVerTop(nueva) {
   else if (a.a === v && a.desde && a.t) { txt = 'Actualizada sola desde la ' + a.desde + ' · ' + new Date(a.t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' ' + new Date(a.t).toTimeString().slice(0, 5); }
   else txt = 'Al día';
   el.className = 'verTop ' + est;
-  el.innerHTML = '<span class="verN">🐾 PASEOS PERROS</span><b>Versión ' + esc(v) + '</b><small>' + txt + '</small>';
+  el.textContent = 'V' + v + (est === 'nueva' ? ' · V' + (nueva || a.a) + ' lista al reabrir' : '');
 }
 window.verNueva = function (v) { pintarVerTop(v); return 'ok'; };
 try { pintarVerTop(); } catch (e) {}
