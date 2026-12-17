@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "53"
+const VERSION_APP = "54"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -2041,10 +2041,11 @@ async function vivoComando(tok, lista, on) {
   }))
   return est
 }
-async function vivoDatos(tok, lista, inicio, rastro) {
+async function vivoDatos(tok, lista, inicio, rastro, sinPedir) {
   const res = []
   // Se piden las posiciones de los dos collares a la vez
-  const todasPts = await Promise.all(lista.map(p => posiciones(tok, p.id, inicio - 60000, Date.now(), true).then(l => l.filter(puntoValido)).catch(e => { if (e.auth || e.limite) throw e; return [] })))
+  // v54: con «sinPedir» no se pregunta a Tractive: se cuenta con lo ya recogido (así se puede recalcular cada pocos segundos sin gastar peticiones)
+  const todasPts = sinPedir ? lista.map(() => []) : await Promise.all(lista.map(p => posiciones(tok, p.id, inicio - 60000, Date.now(), true).then(l => l.filter(puntoValido)).catch(e => { if (e.auth || e.limite) throw e; return [] })))
   for (let ip = 0; ip < lista.length; ip++) {
     const p = lista[ip]
     let pts = todasPts[ip]
@@ -2054,6 +2055,8 @@ async function vivoDatos(tok, lista, inicio, rastro) {
     const vistos = {}; for (const q of pts) vistos[q.time] = 1
     for (const q of r) if (!vistos[q.time]) pts.push(q)
     pts.sort((a, b) => a.time - b.time)
+    // v54: lo bajado del historial se guarda en el rastro, para que los recálculos rápidos lo sigan contando
+    if (rastro && !sinPedir && pts.length) rastro[p.id] = pts.slice()
     const actual = r.length ? r[r.length - 1] : null
     const todos = pts.length >= 2 ? analizar(pts, 800) : [], ok = todos.filter(t => t.estado === "ok")
     let km = ok.reduce((a, t) => a + t.km, 0), mov = ok.reduce((a, t) => a + t.mov, 0), maxO = 0
@@ -5671,6 +5674,7 @@ window.ofrecerPaseo = function (l) {
   var n = (l || []).map(function (x) { return x.charAt(0) + x.slice(1).toLowerCase(); });
   $('ofreceT').textContent = '🐾 ' + (n.length > 1 ? n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1] + ' se han puesto en marcha' : (n[0] || 'Los perros') + ' se ha puesto en marcha');
   $('ofrece').classList.add('on');
+  COLA.push({ tipo: 'vivoPre' }); // v54: se despiertan ya los collares, para que al empezar el directo ya manden posiciones
   // v52: el directo empieza solo a los 15 s (salvo que toques «No»): ya se ha visto que andan, no que van en coche
   var base = $('ofreceT').textContent, seg = 15;
   clearInterval(window._iOfrece); clearTimeout(window._tOfrece);
@@ -11419,10 +11423,12 @@ async function principal() {
         vivo.liveOn = Date.now()
       }
     }
-    if (!ubicEnCurso) { ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // en paralelo: antes cada recogida esperaba hasta 8 s al GPS del móvil
+    if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // en paralelo: antes cada recogida esperaba hasta 8 s al GPS del móvil
     try {
       const tk = await login(), lista = await perrosCache(tk)
-      const d = await vivoDatos(tk, lista, vivo.inicio, vivo.rastro)
+      const pedir = final || Date.now() - (vivo.ultPedido || 0) > 20000
+      const d = await vivoDatos(tk, lista, vivo.inicio, vivo.rastro, !pedir)
+      if (pedir) vivo.ultPedido = Date.now()
       vivo.ultD = d
       if (abierto) await js("ponerVivo(" + JSON.stringify({ perros: d }) + ")")
       if (Date.now() - ultDirectoEscrito > 25000) {
@@ -11563,8 +11569,10 @@ async function principal() {
     if (!vivo && !sincronizando && Date.now() - ultIntentoSync > 60000 && !bloqueado() && (!guardado || Date.now() - guardado.generado > AJUSTES.minutosEntreSync * 60000)) { ultIntentoSync = Date.now(); sincronizar(false) }
     // Directo: posición de cada collar cada 8 s y km/velocidad del recorrido cada 20 s (los dos collares a la vez)
     // Los 3 primeros minutos del directo, el recorrido se recoge cada 12 s (luego cada 20 s): empieza a contar antes
-    if (vivo && Date.now() - ultVivo > (Date.now() - vivo.inicio < 180000 ? 12000 : 20000)) tickVivo()
-    else if (vivo && Date.now() - ultRapido > 8000) rapidoVivo()
+    // v54: los km se recalculan cada 6 s con lo recogido (a Tractive se le pide el recorrido cada 20 s), y la posición
+    // de cada collar se pide cada 5 s los 3 primeros minutos (luego cada 7 s): empieza a contar mucho antes
+    if (vivo && Date.now() - ultVivo > 6000) tickVivo()
+    else if (vivo && Date.now() - ultRapido > (Date.now() - vivo.inicio < 180000 ? 5000 : 7000)) rapidoVivo()
   }
   // Al cerrar con el directo puesto se avisa a Tractive, pero como mucho 6 s: si no, el script se quedaba colgado por detrás
   if (vivo) { try { await Promise.race([(async () => { const tk = await login(); await vivoComando(tk, await perrosCache(tk), false) })(), esperar(6000)]) } catch (e) {} }
