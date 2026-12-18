@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "77"
+const VERSION_APP = "78"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -171,7 +171,7 @@ async function turno(prio) {
   if (!prio) pausaSiDirecto()
   // Dos carriles con su propio límite por minuto: el directo y los botones (luz, sonido…) no esperan a que
   // termine la actualización de fondo (antes contaban juntos y al empezar el paseo había que esperar casi un minuto)
-  const H = prio ? HIST_PRIO : HIST_PET, lim = prio ? 30 : (VIVO_ON ? 4 : 50)
+  const H = prio ? HIST_PRIO : HIST_PET, lim = prio ? Math.round(30 / ritmo()) : (VIVO_ON ? 4 : Math.round(50 / ritmo()))
   for (let k = 0; k < 60; k++) {
     const ahora = Date.now()
     while (H.length && H[0] < ahora - 60000) H.shift()
@@ -334,6 +334,13 @@ function aligerar(datos) {
 // Si Tractive dice cuánto esperar (Retry-After), se le hace caso. Los fallos de hace más de 1 h no cuentan.
 const MAX_BLOQUEO_MS = 10 * 60000
 let TENSO_C = null
+// v78: RITMO APRENDIDO. La app aprende cuántas peticiones aguanta Tractive con tu cuenta: cada vez que corta,
+// apunta que hay que ir un 25 % más despacio (hasta 3 veces más lento); cada media hora de directo sin cortes,
+// vuelve a acelerar un 10 % (nunca más rápido que lo normal). Se guarda en el iPhone y se recuerda para siempre.
+const F_RITMO = fm.joinPath(DIR, "ritmo.json")
+let RITMO_C = null
+function ritmo() { if (RITMO_C && Date.now() - RITMO_C.t < 30000) return RITMO_C.f; let f = 1; try { f = (leerJSON(F_RITMO, {}) || {}).f || 1 } catch (e) {} f = Math.min(3, Math.max(1, f)); RITMO_C = { t: Date.now(), f }; return f }
+function ritmoCambiar(x, por) { try { const o = leerJSON(F_RITMO, {}) || {}; const a = Math.min(3, Math.max(1, o.f || 1)); o.f = +Math.min(3, Math.max(1, a * x)).toFixed(3); o.t = Date.now(); o.h = (o.h || []).concat([{ t: Date.now(), f: o.f, por }]).slice(-30); guardarJSON(F_RITMO, o); RITMO_C = null; if (o.f !== a) traza("Ritmo aprendido: " + a.toFixed(2) + " → " + o.f.toFixed(2) + " (" + por + ")") } catch (e) {} }
 function tractiveTenso() { if (TENSO_C && Date.now() - TENSO_C.t < 10000) return TENSO_C.v; let v = false; try { const s = leerJSON(F_SYNC, {}); v = !!(s.t429 && Date.now() - s.t429 < 20 * 60000) } catch (e) {} TENSO_C = { t: Date.now(), v }; return v }
 function bloqueado() {
   const s = leerJSON(F_SYNC, {})
@@ -347,6 +354,7 @@ function anotarLimite(e) {
   s.fallos = (s.fallos || 0) + 1
   const min = [1, 2, 5, 10][Math.min(s.fallos, 4) - 1]
   s.tFallo = Date.now(); s.t429 = Date.now(); TENSO_C = null; s.retryAfter = e.espera || 0
+  ritmoCambiar(1.1, "Tractive cortó al actualizar")
   s.bloqueadoHasta = Date.now() + Math.max(min * 60000, (e.espera || 0) * 1000)
   guardarJSON(F_SYNC, s)
   return s.bloqueadoHasta
@@ -12336,10 +12344,11 @@ async function principal() {
   // Tras un 429 se espera cada vez más (30 s, 1, 2, 4 y hasta 5 min): si se reintenta siempre a los 30 s, Tractive no levanta nunca el bloqueo
   async function limiteVivo(e) {
     fallosVivo++
-    try { const s0 = leerJSON(F_SYNC, {}) || {}; s0.t429 = Date.now(); guardarJSON(F_SYNC, s0); TENSO_C = null } catch (x) {} // v75: el resto del directo va más despacio un rato
+    try { const s0 = leerJSON(F_SYNC, {}) || {}; s0.t429 = Date.now(); guardarJSON(F_SYNC, s0); TENSO_C = null } catch (x) {}
+    ritmoCambiar(1.25, "Tractive cortó en el directo") // v75: el resto del directo va más despacio un rato
     const ms = Math.min(300000, 30000 * Math.pow(2, Math.min(fallosVivo, 5) - 1))
     pausaVivo = Date.now() + Math.max(ms, (e.espera || 0) * 1000)
-    if (vivo) vivo.tras429 = true // v77: al volver se prueba primero solo la posición; el modo en vivo se renueva a su hora (antes se reenviaba de golpe y Tractive volvía a cortar)
+    if (vivo) { vivo.tras429 = true; vivo.ritmoT = 0 } // v77: al volver se prueba primero solo la posición; el modo en vivo se renueva a su hora (antes se reenviaba de golpe y Tractive volvía a cortar)
     if (abierto) await js("vivoAviso(" + JSON.stringify("⏳ Tractive pide ir más despacio · vuelvo a probar a las " + horaCorta(pausaVivo) + " (intento " + fallosVivo + ")") + ")")
   }
   // Cada ~4 s: solo la última posición de cada collar, para ir dibujando el recorrido como un GPS
@@ -12360,6 +12369,7 @@ async function principal() {
       }
       if (abierto && out.length) await js("ponerPos(" + JSON.stringify(out) + ")")
       diagV.tPos = Date.now(); fallosVivo = 0; vivo.tras429 = false
+      if (!vivo.ritmoT) vivo.ritmoT = Date.now(); if (Date.now() - vivo.ritmoT > 1800000) { vivo.ritmoT = Date.now(); if (!tractiveTenso()) ritmoCambiar(0.9, "media hora sin cortes") }
       // Si los collares llevan 90 s sin mandar posiciones nuevas, se les vuelve a pedir el modo en vivo
       // (antes solo una vez al principio; si se les caía a mitad del paseo, ya no se recuperaba)
       for (const o of out) vivo.ultNueva = Math.max(vivo.ultNueva || 0, o.t * 1000)
@@ -12393,7 +12403,7 @@ async function principal() {
     if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // en paralelo: antes cada recogida esperaba hasta 8 s al GPS del móvil
     try {
       const tk = await login(), lista = await perrosCache(tk)
-      const pedir = final || (!vivo.tras429 && Date.now() - (vivo.ultPedido || 0) > (tractiveTenso() ? 90000 : 50000)) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
+      const pedir = final || (!vivo.tras429 && Date.now() - (vivo.ultPedido || 0) > (tractiveTenso() ? 90000 : 50000) * ritmo()) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
       const d = await vivoDatos(tk, lista, vivo.inicio, vivo.rastro, !pedir)
       if (pedir) vivo.ultPedido = Date.now()
       vivo.ultD = d
@@ -12546,7 +12556,7 @@ async function principal() {
     // v70: si Tractive ha pedido esperar hace poco (429), se le pregunta más despacio para no volver a quedar bloqueados minutos
     if (vivo && !ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // v77
     if (vivo && Date.now() - ultVivo > 6000) tickVivo()
-    else if (vivo && Date.now() - ultRapido > (tractiveTenso() ? 15000 : (Date.now() - vivo.inicio < 180000 ? 8000 : 10000))) rapidoVivo() // v75: antes 6-8 s (10 s con límite): Tractive cortaba a menudo
+    else if (vivo && Date.now() - ultRapido > (tractiveTenso() ? 15000 : (Date.now() - vivo.inicio < 180000 ? 8000 : 10000)) * ritmo()) rapidoVivo() // v75: antes 6-8 s (10 s con límite): Tractive cortaba a menudo
   }
   // Al cerrar con el directo puesto se avisa a Tractive, pero como mucho 6 s: si no, el script se quedaba colgado por detrás
   if (vivo) { try { await Promise.race([(async () => { const tk = await login(); await vivoComando(tk, await perrosCache(tk), false) })(), esperar(6000)]) } catch (e) {} }
