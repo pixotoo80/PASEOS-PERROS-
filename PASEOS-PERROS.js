@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "98"
+const VERSION_APP = "99"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5106,7 +5106,7 @@ function pintarPerrosDia(r) {
   });
 }
 
-// ---------- ¿De dónde salen los km? Cada trayecto del día, en orden, con lo que suma y lo que no ----------
+// ---------- ¿De dónde salen los km? Cada trayecto del día, de lo último a lo primero, con lo que suma y lo que no ----------
 // Si Choco y Moa iban juntos se ve en una sola fila, y con un toque se corrige para los dos a la vez.
 var KD_COCHE = false;
 function pintarKmDe(r) {
@@ -5127,6 +5127,7 @@ function pintarKmDe(r) {
     if (g) { g.l.push(x); g.ini = Math.min(g.ini, x.inicio); g.fin = Math.max(g.fin, x.fin); }
     else grupos.push({ l: [x], ini: x.inicio, fin: x.fin });
   });
+  grupos.reverse(); // v99: de lo último a lo primero (como «Así ha ido el día»); los grupos se hacen en orden de hora
   var si = l.filter(function (x) { return x.estado === 'ok'; }), no = l.filter(function (x) { return x.estado !== 'ok'; });
   var porPerro = function (lst) { var o = {}; lst.forEach(function (x) { o[x.perro] = (o[x.perro] || 0) + x.km; }); return D.perros.filter(function (p) { return o[p.id]; }).map(function (p) { return nomC(p) + ' ' + fmt(o[p.id]); }).join(' · ') || '—'; };
   var yo = ((D.usr || {}).yo || {})[r.ia];
@@ -8717,7 +8718,7 @@ function editarTrayecto(x) {
 function kmEdit() { return EDIT.x.km * Math.max(0, kmDe(EDIT.pts) - (EDIT.salto || 0)) / EDIT.base; }
 // Elegir qué trayecto del día editar
 $('edDiaBtn').onclick = function () {
-  var r = rango('dia', S.off), l = paseosEn(r, true).concat(paseosEn(r, false)).filter(function (x) { return x.estado !== 'borrado' && x.ruta && x.ruta.length > 1; }).sort(function (a, b) { return a.inicio - b.inicio; });
+  var r = rango('dia', S.off), l = paseosEn(r, true).concat(paseosEn(r, false)).filter(function (x) { return x.estado !== 'borrado' && x.ruta && x.ruta.length > 1; }).sort(function (a, b) { return b.inicio - a.inicio; }); // v99: lo último arriba
   if (!l.length) return;
   if (l.length === 1) { editarTrayecto(l[0]); return; }
   var f = $('editForm');
@@ -8888,7 +8889,7 @@ function filaPaseo(x, cont) {
 
 function pintarListas(r, ok) {
   var l = $('lista'); l.innerHTML = '';
-  var orden = ok.slice().sort(function (a, b) { return a.inicio - b.inicio; });
+  var orden = ok.slice().sort(function (a, b) { return b.inicio - a.inicio; }); // v99: de lo último a lo primero
   if (!orden.length) l.innerHTML = '<div class="vacio">' + ico('paw') + 'Sin paseos este día</div>';
   var lim = S.verTodos ? orden.length : 40;
   orden.slice(0, lim).forEach(function (x) { filaPaseo(x, l); });
