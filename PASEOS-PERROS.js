@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "103"
+const VERSION_APP = "104"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -8623,14 +8623,50 @@ window.ponerVivo = function (d) {
       if (prim.length) hablar(nombresJuntos(prim) + (prim.length > 1 ? ' han empezado a andar' : ' ha empezado a andar'));
       if (sig.length) hablar(nombresJuntos(sig) + (sig.length > 1 ? ' vuelven a moverse' : ' vuelve a moverse'));
     }
-    VIVO.voz = VIVO.voz || {};
-    (d.perros || []).forEach(function (x) {
-      var p = PERROS[x.id], n = Math.floor(x.km || 0);
-      if (p && n >= 1 && n > (VIVO.voz[x.id] || 0)) { VIVO.voz[x.id] = n; hablar(nomC(p) + ' lleva ' + n + (n === 1 ? ' kilómetro' : ' kilómetros') + (x.velMedia ? ', a ' + Math.round(x.velMedia) + ' por hora' : '')); }
-    });
+    try { vozKm(d); } catch (e) {}
   }
   pintarVivo(); reloj();
 };
+// v104: la voz de cada kilómetro (petición del usuario: «me gusta que vaya narrando las medias y las distancias de uno y otro, mejóralo»).
+// Antes cada perro decía su frase por separado («Choco lleva 2 kilómetros, a 6 por hora» y enseguida lo mismo de Moa).
+// Ahora, cuando el que va delante pasa un kilómetro, UNA frase con los dos: km, media y ritmo del último tramo de cada uno, y
+// quién va delante y por cuánto. Y si uno adelanta al otro con ventaja clara, se avisa. Como en el Duelo, menos de un 5 %
+// (o de 100 m) es ir igualados: no se cantan diferencias que son del GPS.
+function nVoz(v, k) { return String((+v).toFixed(k == null ? 1 : k)).replace('.', ',').replace(/,0$/, ''); }
+function difKmVoz(dif) { return dif < 1 ? Math.round(dif * 100) * 10 + ' metros' : nVoz(dif) + ' kilómetros'; }
+function vozDelante(l) {
+  // l ordenada de más a menos km; devuelve el que va delante con ventaja clara, o null si van igualados
+  if (l.length < 2) return null;
+  var dif = l[0].km - l[1].km;
+  return dif > Math.max(0.1, 0.05 * l[0].km) ? { x: l[0], y: l[1], dif: dif } : null;
+}
+function vozKm(d) {
+  var V = VIVO.voz = VIVO.voz || {}, ahora = Date.now();
+  var l = (d.perros || []).filter(function (x) { return PERROS[x.id] && x.km > 0; }).sort(function (a, b) { return b.km - a.km; });
+  if (!l.length) return;
+  var n = Math.floor(l[0].km);
+  if (n >= 1 && n > (V.n || 0)) {
+    V.n = n; V.tr = V.tr || {};
+    var partes = l.map(function (x) {
+      var t = nomC(PERROS[x.id]) + ' ' + nVoz(x.km) + (nVoz(x.km) === '1' ? ' kilómetro' : ' kilómetros');
+      if (x.velMedia > 0) t += ', media ' + nVoz(x.velMedia);
+      var a = V.tr[x.id] || { km: 0, t: VIVO.inicio }, dk = x.km - a.km, dh = (ahora - a.t) / 3600000;
+      if (a.km > 0 && dk >= 0.3 && dh > 0 && dk / dh < 40) t += ', último tramo a ' + nVoz(dk / dh) + ' por hora';
+      V.tr[x.id] = { km: x.km, t: ahora };
+      return t;
+    });
+    var txt = 'Kilómetro ' + n + '. ' + partes.join('. ') + '.';
+    if (l.length > 1) { var del = vozDelante(l); txt += del ? ' Va delante ' + nomC(PERROS[del.x.id]) + ' por ' + difKmVoz(del.dif) + '.' : ' Van igualados.'; if (del) V.lider = del.x.id; }
+    hablar(txt); V.tAdel = ahora;
+    return;
+  }
+  // Adelantamientos: solo con ventaja clara y como mucho uno cada 3 minutos (y no justo después de la frase del kilómetro)
+  var del2 = vozDelante(l);
+  if (del2 && l[0].km >= 0.3) {
+    if (V.lider && V.lider !== del2.x.id && ahora - (V.tAdel || 0) > 180000) { hablar('¡' + nomC(PERROS[del2.x.id]) + ' adelanta a ' + nomC(PERROS[del2.y.id]) + '! Le saca ' + difKmVoz(del2.dif) + '.'); V.tAdel = ahora; }
+    V.lider = del2.x.id;
+  }
+}
 window.vivoAviso = function (t) { $('vSub').textContent = t; };
 // v77: lo que has andado tú según el GPS del iPhone (sale sobre todo cuando Tractive no deja preguntar)
 window.vivoRespaldo = function (o) {
@@ -10298,7 +10334,7 @@ function resumenVoz(d) {
     return t;
   });
   var txt = 'Resumen. ' + partes.join('. ') + '.';
-  if (l.length > 1 && l[0].km - l[1].km > 0.5) txt += ' Hoy ' + nomC(PERROS[l[0].id]) + ' ha andado más.';
+  if (l.length > 1) { var delR = vozDelante(l); txt += delR ? ' Ha andado más ' + nomC(PERROS[delR.x.id]) + ', ' + difKmVoz(delR.dif) + ' más.' : ' Han andado lo mismo, igualados.'; } // v104: misma regla que el Duelo
   var mov = Math.max.apply(null, l.map(function (x) { return x.mov || 0; }));
   if (mov > 120) txt += ' En marcha ' + Math.round(mov / 60) + ' minutos.';
   hablar(txt);
@@ -10842,7 +10878,7 @@ function pintarAjustes() {
     '<div class="ajHoras">' + [25, 27, 30].map(function (t) { return '<button data-calor="' + t + '"' + ((a.umbralCalor || 27) === t ? ' class="on"' : '') + '>desde ' + t + ' °C</button>'; }).join('') + '</div>' +
     '<div class="ajSec">🎧 Paseo en directo</div>' +
     sw('misKm', 'Ver mis km en el directo', 'Solo como referencia tuya. Nunca se usan para los km de los perros (en La Roda tú vas en la furgoneta y ellos corren fuera)') +
-    sw('voz', 'Voz en el directo', 'El iPhone habla al empezar, cuando se ponen en marcha o se paran, cada kilómetro y al terminar') +
+    sw('voz', 'Voz en el directo', 'El iPhone habla al empezar, cuando se ponen en marcha o se paran, cada kilómetro (km, media y ritmo de cada uno y quién va delante), cuando uno adelanta al otro y al terminar') +
     '<div class="ajFila"><span><b>Aviso si se alejan de ti</b><em>En el directo, el iPhone te dice a qué distancia está y hacia dónde</em></span></div><div class="ajHoras">' + [[0, 'No'], [100, '100 m'], [150, '150 m'], [250, '250 m'], [400, '400 m']].map(function (t) { return '<button data-dist="' + t[0] + '"' + (+a.distancia === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>' +
     '<div class="ajSec">👨‍👩 Familia y tareas</div>' +
     sw('tareas', 'Recordatorio de tareas', 'Si a su hora nadie ha marcado la comida, la pastilla o el paseo') +
