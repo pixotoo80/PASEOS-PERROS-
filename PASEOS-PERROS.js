@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "101"
+const VERSION_APP = "102"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -257,6 +257,7 @@ const F_CORR = fm.joinPath(DIR, "correcciones.json")
 const F_EDIC = fm.joinPath(DIR, "ediciones.json")
 // v85: cada corrección tuya (sin ubicaciones) para que la revisión automática aprenda de ellas
 const F_APRENDE = fm.joinPath(DIR, "aprende.json")
+const F_MEDIDAS = fm.joinPath(DIR, "medidas_directo.json") // v102: km de cada paseo en directo frente a los que saldrían sin directo (sin ubicaciones)
 const F_PREV = fm.joinPath(DIR, "script_anterior.js")    // la versión anterior del script, por si la nueva fallara
 const F_ACT = fm.joinPath(DIR, "actualizacion.json")     // de qué versión a cuál se actualizó sola
 const F_USR = fm.joinPath(DIR, "usuario.json")       // tus ajustes: objetivos, avisos, cartilla, tus km…
@@ -1250,9 +1251,58 @@ async function semanaAnalizada(tok, perro, inicio) {
   for (const p of pts) if (t0 == null || p.time < t0) t0 = p.time
   const paseos = analizar(pts, AJUSTES.puntosRutaReciente)
     .map(t => ({ perro: perro.id, dia: isoDia(new Date(t.inicio * 1000)), ...t }))
+  try { medirSinDirecto(perro, pts, paseos) } catch (e) {}
   const r = { v: vSem, rr: REGLAS_RECIENTES, n: pts.length, t0, paseos }
   if (cerrada) { try { fm.writeString(f, JSON.stringify(r)) } catch (e) {} }
   return r
+}
+
+// v102: MEDIR cuántos km se pierden sin directo (petición del usuario: «súper exacta»). Cada paseo en directo (una posición cada
+// pocos segundos) se vuelve a calcular quedándose solo con una posición cada 1, 2 y 4 min, como manda el collar sin directo.
+// Así se sabe, con los recorridos reales de los perros, qué parte de los km se pierde por las rectas entre posiciones.
+// SOLO MIDE: no cambia ningún km. Se guarda sin ubicaciones en medidas_directo.json y va en el informe «Aprendizaje».
+function medirSinDirecto(perro, pts, paseos) {
+  const ahora = Date.now() / 1000, lim = ahora - 30 * 86400
+  const ok = paseos.filter(x => x.estado === "ok" && x.inicio >= lim && x.fin <= ahora - 1800 && x.fin - x.inicio >= 480 && x.km >= 0.3)
+  if (!ok.length) return
+  const med = leerJSON(F_MEDIDAS, []) || []
+  let cambio = false
+  const dirAntes = RANGOS_DIR
+  try {
+    for (const x of ok) {
+      if (med.some(m => m.perro === perro.id && m.ini < x.fin && m.ini + m.min * 60 > x.inicio)) continue // ya medido
+      const sub = pts.filter(p => p.time >= x.inicio && p.time <= x.fin)
+      if (sub.length < 40) continue
+      const dts = []; for (let i = 1; i < sub.length; i++) dts.push(sub[i].time - sub[i - 1].time)
+      dts.sort((a, b) => a - b)
+      const seg = dts[Math.floor(dts.length / 2)]
+      if (seg > 12) continue // no iba en directo
+      const r = { perro: perro.id, dia: x.dia, ini: x.inicio, min: Math.round((x.fin - x.inicio) / 60), n: sub.length, seg, km: +x.km.toFixed(3), t: Date.now() }
+      for (const T of [60, 120, 240]) {
+        const s = [sub[0]]
+        for (const p of sub) if (p.time - s[s.length - 1].time >= T) s.push(p)
+        if (s[s.length - 1] !== sub[sub.length - 1]) s.push(sub[sub.length - 1])
+        let km = 0
+        try { km = analizar(s, 30, true).filter(t => t.estado === "ok").reduce((a, t) => a + t.km, 0) } catch (e) {}
+        r["k" + T] = +km.toFixed(3)
+      }
+      med.push(r); cambio = true
+    }
+  } finally { RANGOS_DIR = dirAntes }
+  if (cambio) guardarJSON(F_MEDIDAS, med.sort((a, b) => a.ini - b.ini).slice(-80))
+}
+// Texto para el informe: cada paseo medido y, en total, qué parte de los km se queda sin directo
+function medidasGH() { try { return medidasGH0() } catch (e) { return "" } }
+function medidasGH0() {
+  const med = (leerJSON(F_MEDIDAS, []) || []).filter(m => m.km > 0)
+  if (!med.length) return "\n\n### Medida: km con directo y sin directo\n\nTodavía no hay paseos en directo de más de 8 min para medir."
+  const pc = (k) => { const a = med.reduce((s, m) => s + m.km, 0), b = med.reduce((s, m) => s + (m[k] || 0), 0); return a > 0 ? Math.round(b / a * 100) : 0 }
+  const lista = ((leerJSON(F_PERROS, {}) || {}).lista) || [], nom = id => { const p = lista.find(p => p.id === id); return p ? nomBonito(p.nombre) : id }
+  const hh = t => { const d = new Date(t * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") }
+  return "\n\n### Medida: km con directo y sin directo\n\nCada paseo en directo, recalculado con una posición cada 1, 2 o 4 min (como sin directo). " + med.length + " paseos medidos. " +
+    "En total, sin directo se contarían el **" + pc("k60") + " %** (cada 1 min), el **" + pc("k120") + " %** (cada 2 min) y el **" + pc("k240") + " %** (cada 4 min) de los km.\n\n" +
+    "| Día | Perro | Hora | Min | Posiciones | Seg. entre posiciones | km con directo | cada 1 min | cada 2 min | cada 4 min |\n|---|---|---|---|---|---|---|---|---|---|\n" +
+    med.slice(-25).map(m => "| " + m.dia + " | " + nom(m.perro) + " | " + hh(m.ini) + " | " + m.min + " | " + m.n + " | " + m.seg + " | " + m.km.toFixed(2) + " | " + (m.k60 || 0).toFixed(2) + " | " + (m.k120 || 0).toFixed(2) + " | " + (m.k240 || 0).toFixed(2) + " |").join("\n")
 }
 
 // Va hacia atrás semana a semana hasta que deja de haber datos (o hasta "historialDesde")
@@ -1563,10 +1613,10 @@ function anclarParadas(raw, pts) {
   return out
 }
 // Devuelve los tramos del día: paseos válidos, tramos en coche y paseos de más de 10 km
-function analizar(puntos, maxRuta) {
+function analizar(puntos, maxRuta, sinDir) {
   const A = AJUSTES
   try { RANGOS_BICI = rangosBiciCache() } catch (e) { RANGOS_BICI = [] }
-  try { RANGOS_DIR = rangosDirCache() } catch (e) { RANGOS_DIR = [] }
+  try { RANGOS_DIR = sinDir ? [] : rangosDirCache() } catch (e) { RANGOS_DIR = [] } // v102: sinDir = como si no hubiera directo (para medir)
   const pts = puntos
     .filter(puntoValido)
     .filter(p => p.pos_uncertainty == null || p.pos_uncertainty <= A.maxIncertidumbreM)
@@ -11658,7 +11708,7 @@ function resumenDiasGH() {
     if (tray.length) det = "\n\n### Trayectos de hoy\n\n| Perro | Inicio–fin | Min | Min en marcha | km | Estado | km sin contar | Posiciones | Seg. entre posiciones | Directo | Motivo |\n|---|---|---|---|---|---|---|---|---|---|---|\n" +
       tray.map(x => { const dur = Math.max(0, x.fin - x.inicio); return "| " + (nom[x.perro] || x.perro) + " | " + hh(x.inicio) + "–" + hh(x.fin) + " | " + Math.round(dur / 60) + " | " + Math.round((x.mov || 0) / 60) + " | " + (+x.km || 0).toFixed(2) + " | " + x.estado + (x.manual ? " (a mano)" : "") + " | " + (x.kmNo || 0) + " | " + (x.n || 0) + " | " + (x.n > 1 ? Math.round(dur / x.n) : "") + " | " + (enDirecto(x.inicio) || enDirecto(x.fin) ? "sí" : "no") + " | " + errLimpio(x.motivo || "").replace(/\|/g, "/") + " |" }).join("\n")
     return "\n\n### Resumen de los últimos días\n\n| Día | Perro | Paseos | km que cuentan | km en coche | km largos/borrados | km sin contar (GPS o >30 km/h) | Posiciones en paseos | Seg. entre posiciones | Min en marcha | Motivos de coche |\n|---|---|---|---|---|---|---|---|---|---|---|\n" +
-      l.map(f => "| " + f.dia + " | " + f.perro + " | " + f.n + " | " + f.ok.toFixed(2) + (maxDia[f.dia] >= 2 && f.ok < maxDia[f.dia] / 2 ? " ⚠️" : "") + " | " + f.coche.toFixed(2) + " | " + f.otros.toFixed(2) + " | " + f.no.toFixed(2) + " | " + f.pts + " | " + (f.pts > 1 ? Math.round(f.seg / f.pts) : "") + " | " + Math.round(f.mov / 60) + " | " + Object.keys(f.motivos).map(m => errLimpio(m)).join(" · ").replace(/\|/g, "/") + " |").join("\n") + det
+      l.map(f => "| " + f.dia + " | " + f.perro + " | " + f.n + " | " + f.ok.toFixed(2) + (maxDia[f.dia] >= 2 && f.ok < maxDia[f.dia] / 2 ? " ⚠️" : "") + " | " + f.coche.toFixed(2) + " | " + f.otros.toFixed(2) + " | " + f.no.toFixed(2) + " | " + f.pts + " | " + (f.pts > 1 ? Math.round(f.seg / f.pts) : "") + " | " + Math.round(f.mov / 60) + " | " + Object.keys(f.motivos).map(m => errLimpio(m)).join(" · ").replace(/\|/g, "/") + " |").join("\n") + det + medidasGH()
   } catch (e) { return "" }
 }
 async function enviarAprendeGH(forzar) {
