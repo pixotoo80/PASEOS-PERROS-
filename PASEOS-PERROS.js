@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "106"
+const VERSION_APP = "107"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1290,6 +1290,13 @@ function medirSinDirecto(perro, pts, paseos) {
     }
   } finally { RANGOS_DIR = dirAntes }
   if (cambio) guardarJSON(F_MEDIDAS, med.sort((a, b) => a.ini - b.ini).slice(-80))
+}
+// v107: para el panel: qué parte de los km se conserva con una posición cada 1, 2 y 4 min (solo si hay al menos 10 paseos medidos)
+function resumenMedidas() {
+  const med = (leerJSON(F_MEDIDAS, []) || []).filter(m => m.km > 0)
+  if (med.length < 10) return { n: med.length }
+  const a = med.reduce((s, m) => s + m.km, 0), r = k => +(med.reduce((s, m) => s + (m[k] || 0), 0) / a).toFixed(3)
+  return { n: med.length, r60: r("k60"), r120: r("k120"), r240: r("k240") }
 }
 // Texto para el informe: cada paseo medido y, en total, qué parte de los km se queda sin directo
 function medidasGH() { try { return medidasGH0() } catch (e) { return "" } }
@@ -3220,6 +3227,10 @@ body.dia #mapa{height:52vh}
 .dbar{position:relative;height:14px;border-radius:7px;background:rgba(16,24,32,.05);overflow:hidden}.dbar i{position:absolute;top:0;bottom:0}
 .dtot{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 0 6px;font-size:12px;color:var(--sub)}.dtot span{display:flex;align-items:center;gap:5px}.dtot i{width:8px;height:8px;border-radius:2px}.dtot b{color:var(--txt)}
 .dlist{margin-bottom:14px}
+.dDet{margin:2px 0 14px}.dDet>summary{list-style:none;cursor:pointer;font-size:13px;font-weight:700;color:var(--acc,#1EC8B8);padding:6px 0}.dDet>summary::-webkit-details-marker{display:none}.dDet[open]>summary{margin-bottom:4px}
+.ajGrp{border-top:1px solid var(--line);margin-top:4px}.ajGrp>summary{list-style:none;cursor:pointer;padding:14px 2px;font-size:14px;font-weight:800;display:flex;justify-content:space-between;align-items:center}.ajGrp>summary::-webkit-details-marker{display:none}.ajGrp>summary:after{content:'›';font-size:20px;color:var(--dim);transition:transform .2s;transform:rotate(90deg)}.ajGrp[open]>summary:after{transform:rotate(-90deg)}.ajGrp[open]{padding-bottom:8px}
+.secAv{font-size:12px;font-weight:800;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin:22px 4px 8px}
+.hEst{margin-top:3px;font-size:11.5px;color:var(--sub);font-weight:600}
 .dmom{display:flex;align-items:center;gap:10px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:9px 2px;text-align:left;color:var(--txt)}
 .dico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:16px;flex:none}
 .dmom div{flex:1;min-width:0}.dmom b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dmom span{display:block;font-size:12px;color:var(--sub);margin-top:1px}
@@ -4259,6 +4270,10 @@ body.dia #mapa{height:52vh}
 .dbar{position:relative;height:14px;border-radius:7px;background:rgba(255,255,255,.05);overflow:hidden}.dbar i{position:absolute;top:0;bottom:0}
 .dtot{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 0 6px;font-size:12px;color:var(--sub)}.dtot span{display:flex;align-items:center;gap:5px}.dtot i{width:8px;height:8px;border-radius:2px}.dtot b{color:var(--txt)}
 .dlist{margin-bottom:14px}
+.dDet{margin:2px 0 14px}.dDet>summary{list-style:none;cursor:pointer;font-size:13px;font-weight:700;color:var(--acc,#1EC8B8);padding:6px 0}.dDet>summary::-webkit-details-marker{display:none}.dDet[open]>summary{margin-bottom:4px}
+.ajGrp{border-top:1px solid var(--line);margin-top:4px}.ajGrp>summary{list-style:none;cursor:pointer;padding:14px 2px;font-size:14px;font-weight:800;display:flex;justify-content:space-between;align-items:center}.ajGrp>summary::-webkit-details-marker{display:none}.ajGrp>summary:after{content:'›';font-size:20px;color:var(--dim);transition:transform .2s;transform:rotate(90deg)}.ajGrp[open]>summary:after{transform:rotate(-90deg)}.ajGrp[open]{padding-bottom:8px}
+.secAv{font-size:12px;font-weight:800;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin:22px 4px 8px}
+.hEst{margin-top:3px;font-size:11.5px;color:var(--sub);font-weight:600}
 .dmom{display:flex;align-items:center;gap:10px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:9px 2px;text-align:left;color:var(--txt)}
 .dico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:16px;flex:none}
 .dmom div{flex:1;min-width:0}.dmom b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dmom span{display:block;font-size:12px;color:var(--sub);margin-top:1px}
@@ -5148,6 +5163,17 @@ function anillos(lista) {
   });
   return '<div class="rings">' + h + '</svg></div>';
 }
+// v107: km estimados de un paseo sin directo: se divide por la parte que se conserva según los segundos entre posiciones (medido con
+// tus paseos en directo, ver medirSinDirecto). Solo con 10 paseos medidos o más y cifras razonables; NO cambia los km que cuentan.
+function factorEst(seg) {
+  var M = D.medKm; if (!M || !(M.n >= 10) || !M.r60) return 1;
+  var P = [[15, 1], [60, M.r60], [120, M.r120], [240, M.r240]];
+  if (P.some(function (q) { return !(q[1] >= 0.4 && q[1] <= 1); })) return 1;
+  if (seg <= 15) return 1; if (seg >= 240) return M.r240;
+  for (var i = 1; i < P.length; i++) if (seg <= P[i][0]) { var a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (seg - a[0]) / (b[0] - a[0]); }
+  return 1;
+}
+function kmEstimado(l) { return l.reduce(function (s, x) { var seg = x.n > 1 ? (x.fin - x.inicio) / x.n : 999; return s + x.km / factorEst(seg); }, 0); }
 function pintarPerrosDia(r) {
   var c = $('perrosDia');
   if (S.tipo !== 'dia') { c.innerHTML = ''; return; }
@@ -5156,6 +5182,7 @@ function pintarPerrosDia(r) {
   var ri = D.perros.slice(0, 3).map(function (p) { var k = kmDia(p.id, r.ia), m = metaPerro(p.id, r.ia); return { id: p.id, color: p.color, nombre: p.nombre, k: k, m: m, f: k / m }; });
   var h = '<div class="hoyHero" data-mapa="todos">' + anillos(ri) + '<div><div class="l">' + et + ' <span style="color:var(--dim)">›</span></div><div class="big">' + fmt(km) + '<small>km</small></div>' +
     '<div class="sub">' + (todos.length ? todos.length + (todos.length === 1 ? ' paseo' : ' paseos') + ' · ' + dur(sumaT(todos)) + ' en marcha' : 'Sin paseos todavía') + '</div>' +
+    (function () { var e = kmEstimado(todos); return e > km * 1.02 + 0.05 ? '<div class="hEst">≈ ' + fmt(e) + ' km estimados con lo que el collar no ve sin directo</div>' : ''; })() +
     '<div class="rleg">' + ri.map(function (a) { return '<span data-mapa="' + a.id + '"><i style="background:' + a.color + '"></i>' + a.nombre + '<b style="margin-left:auto">' + Math.round(a.f * 100) + ' %</b></span>'; }).join('') + '<span class="rlegN" style="font-size:10.5px;color:var(--dim);font-weight:600">' + (D.perros.some(function (p) { return objetivoDe(p.id); }) ? 'de su objetivo diario' : 'de su media diaria (30 días) · pon un objetivo en Más › Objetivos y avisos') + '</span></div></div></div><div class="pdg">';
   D.perros.forEach(function (p) {
     var l = paseosEn(r, true, p.id), sd = saludDia(p.id, r.ia);
@@ -7504,6 +7531,8 @@ document.addEventListener('click', function (e) {
   try { localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); } catch (er) {}
   c.classList.toggle('pleg', !!PLEG[c.id]);
 });
+// v107: más compacta (petición del usuario): las tarjetas secundarias empiezan plegadas (solo el título); con un toque se abren y se recuerda
+(function () { try { if (!localStorage.getItem('pp_pleg_v107')) { ['cargaCard', 'rutaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'temaCard', 'stravaCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v107', '1'); } } catch (e) {} })();
 setTimeout(aplicarPleg, 0);
 // ---------- ¿Es de noche? (para el mapa del directo) ----------
 function esNocheP() {
@@ -7951,6 +7980,15 @@ function ponerTema(t) { ['bosque', 'lobo', 'atardecer'].forEach(function (k) { d
 ponerTema(((D.usr || {}).tema) || '');
 try { aplicarObjAuto(); } catch (e) {}
 
+// v107: más pura (petición del usuario): los títulos de las tarjetas, sin emojis (un solo estilo de icono, el de la barra)
+function sinEmoji(t) { return String(t || '').replace(/^[\s\u200d\ufe0f\u20e3\p{Extended_Pictographic}\p{Regional_Indicator}]+/u, '').trim(); }
+function limpiarTitulos() {
+  Array.prototype.forEach.call(document.querySelectorAll('.card > h2'), function (h) {
+    var n = h.firstChild; if (n && n.nodeType === 3) { var t = sinEmoji(n.nodeValue); if (t !== n.nodeValue.trim()) n.nodeValue = t + ' '; }
+  });
+}
+try { limpiarTitulos(); } catch (e) {}
+var DIA_AB = {};
 function pintarDiario(r) {
   var c = $('diario');
   if (S.tipo !== 'dia') { c.innerHTML = ''; return; }
@@ -7963,18 +8001,22 @@ function pintarDiario(r) {
     h += '<div class="dbar">' + l.map(function (s) { if (s.tipo === 'coche') return ''; return '<i style="left:' + ((s.ini - d0) / 864).toFixed(2) + '%;width:' + Math.max(0.4, (s.fin - s.ini) / 864).toFixed(2) + '%;background:' + TIPOS_DIA[s.tipo][2] + '"></i>'; }).join('') + '</div><div class="horasL"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>';
     h += '<div class="dtot">' + ['paseo', 'quieto', 'lugar', 'casa', 'noche'].filter(function (k) { return tot[k]; }).map(function (k) { return '<span><i style="background:' + TIPOS_DIA[k][2] + '"></i>' + (k === 'lugar' ? 'En lugares' : (k === 'quieto' ? 'Quietos fuera' : TIPOS_DIA[k][1])) + ' <b>' + dur(tot[k]) + '</b></span>'; }).join('') + '</div>';
     // momentos (lo de más de 10 min), de lo último a lo primero
+    // v107: la lista de momentos va plegada (antes la tarjeta medía casi dos pantallas)
+    var nMom = l.filter(function (s) { return s.tipo !== 'coche'; }).length;
+    h += '<details class="dDet" data-dp="' + p.id + '"' + (DIA_AB[p.id] ? ' open' : '') + '><summary>Ver los ' + nMom + (nMom === 1 ? ' momento' : ' momentos') + ' del día ›</summary>';
     h += '<div class="dlist">' + l.slice().reverse().map(function (s, i) {
       if (s.tipo === 'coche') return ''; // v56: lo de coche solo en el desplegable «Coche»
       var tp = TIPOS_DIA[s.tipo], ahora = s.fin >= Date.now() / 1000 - 120;
       var nom = s.tipo === 'paseo' ? 'Paseo · ' + fmt(s.km, 2) + ' km' : s.tipo === 'coche' ? 'En coche' + (s.km ? ' · ' + fmt(s.km, 1) + ' km' : '') : (s.sitio ? (s.tipo === 'casa' ? 'En casa' : esc(s.sitio)) : (s.tipo === 'noche' ? 'Durmiendo / noche' : 'Quietos'));
       return '<button class="dmom" data-i="' + (l.length - 1 - i) + '" data-p="' + p.id + '"><span class="dico" style="background:color-mix(in srgb,' + tp[2] + ' 18%,transparent)">' + tp[0] + '</span><div><b>' + nom + (ahora && s.tipo !== 'paseo' && s.tipo !== 'coche' ? ' <em class="dnow">ahora</em>' : '') + '</b><span>' + hora(s.ini) + '–' + (ahora ? 'ahora' : hora(s.fin)) + ' · ' + dur(s.fin - s.ini) + (s.tipo === 'quieto' && !s.sitio && s.ll ? ' · buscando el sitio…' : '') + '</span>' + miniaturas(claveMom(p.id, s)) + '</div><span class="fAdd" data-foto="' + claveMom(p.id, s) + '">📷</span></button>';
-    }).join('') + '</div>';
+    }).join('') + '</div></details>';
   });
   $('diaSub').textContent = 'sin directo';
   h = '<div class="libroTxt">📖 ' + esc(textoDia(r.ia)) + '</div>' + h;
   c.innerHTML = h + '<div class="pie" style="text-align:left;margin-top:8px">Sale de las posiciones que mandan los collares aunque no actives el directo. Los ratos quietos de más de 10 min se apuntan con el sitio (el iPhone busca qué hay allí: un bar, una calle…).</div>';
   Array.prototype.forEach.call(c.querySelectorAll('[data-foto]'), function (b) { b.onclick = function (e) { e.stopPropagation(); pedirFoto(b.getAttribute('data-foto')); }; });
   Array.prototype.forEach.call(c.querySelectorAll('[data-ver]'), function (b) { b.onclick = function (e) { e.stopPropagation(); verFoto(b.getAttribute('data-clave'), b.getAttribute('data-ver')); }; });
+  Array.prototype.forEach.call(c.querySelectorAll('.dDet'), function (d) { d.addEventListener('toggle', function () { DIA_AB[d.getAttribute('data-dp')] = d.open; }); });
   Array.prototype.forEach.call(c.querySelectorAll('.dmom'), function (b) {
     b.onclick = function () {
       var s = lineaDia(b.getAttribute('data-p'), r.ia)[+b.getAttribute('data-i')];
@@ -8596,6 +8638,17 @@ window.ponerVivo = function (d) {
       });
     }
     vigilarPaseo(d);
+    // v107: con poca batería el collar manda menos posiciones y cuenta menos km (Choco al 9 % el 18/12): se avisa una vez al 20 % y otra al 10 %
+    try {
+      VIVO.batAv = VIVO.batAv || {};
+      ((AHORA && AHORA.collares) || []).forEach(function (c) {
+        var p = PERROS[c.id], v = c.bateria; if (!p || v == null) return;
+        var nivel = v <= 10 ? 10 : (v <= 20 ? 20 : 0); if (!nivel || (VIVO.batAv[c.id] && VIVO.batAv[c.id] <= nivel)) return;
+        VIVO.batAv[c.id] = nivel;
+        hablar('Ojo: el collar de ' + nomC(p) + ' está al ' + v + ' por ciento. Con poca batería manda menos posiciones y puede contar menos kilómetros.');
+        toast('🔋 Collar de ' + nomC(p) + ' al ' + v + ' %: puede contar menos km');
+      });
+    } catch (e) {}
     var minsV = (Date.now() - VIVO.inicio) / 60000, sensV = sensAhora();
     if (!VIVO.agua && ((minsV >= 40 && sensV != null && sensV >= 22) || minsV >= 75)) {
       VIVO.agua = 1;
@@ -10924,6 +10977,23 @@ function pintarAjustes() {
     COLA.push({ tipo: 'usr', cambios: { objetivo: AJ.objetivo, avisos: AJ.avisos, telefono: D.usr.telefono } });
     toast('Guardando…'); var y = window.scrollY; todo(); window.scrollTo(0, y);
   };
+  try { agruparAjustes(); } catch (e) {}
+}
+// v107: «Objetivos y avisos» medía unas 5 pantallas: cada apartado (los títulos .ajSec) se pliega; se recuerda cuál tienes abierto
+var AJ_AB = {};
+function agruparAjustes() {
+  var c = $('aj'); if (!c) return;
+  var grp = null;
+  Array.prototype.slice.call(c.children).forEach(function (e) {
+    if (e.classList && e.classList.contains('ajSec')) {
+      var t = sinEmoji(e.textContent), g = document.createElement('details'), sm = document.createElement('summary');
+      g.className = 'ajGrp'; if (AJ_AB[t]) g.open = true; sm.textContent = t; g.appendChild(sm);
+      g.addEventListener('toggle', function () { AJ_AB[t] = g.open; });
+      c.insertBefore(g, e); c.removeChild(e); grp = g; return;
+    }
+    if (e.id === 'ajGuardar' || (e.querySelector && e.querySelector('#ajGuardar'))) { grp = null; return; } // «Guardar» siempre a la vista
+    if (grp) grp.appendChild(e);
+  });
 }
 window.usrGuardado = function () { toast('✅ Guardado. La primera vez el iPhone te pedirá permiso para los avisos'); return 'ok'; };
 
@@ -11483,7 +11553,10 @@ $('dSig').onclick = function () { if (SOFF > 0) { SOFF--; pintarDescanso(); } };
   var des = $('tabDescanso'), salud = $('crudo') ? $('crudo').parentNode : null;
   if (des && salud && $('desc2')) des.insertBefore(salud, $('desc2').nextSibling);
   var mas = $('tabCollares'), col = $('ahora2') ? $('ahora2').parentNode : null, diag = $('diag') ? $('diag').parentNode : null;
-  [col, $('familiaCard'), $('emCard'), $('lugCard'), $('ajCard'), $('histCard'), diag].forEach(function (e) { if (e && mas) mas.appendChild(e); });
+  // v107: primero lo de cada día; lo técnico (Strava, comprobación de datos, registro de errores) al final, en «Avanzado»
+  [col, $('familiaCard'), $('emCard'), $('lugCard'), $('ajCard'), $('temaCard'), $('histCard')].forEach(function (e) { if (e && mas) mas.appendChild(e); });
+  if (mas) { var av = document.createElement('div'); av.className = 'secAv'; av.textContent = 'Avanzado'; mas.appendChild(av); }
+  [$('stravaCard'), diag, $('errCard')].forEach(function (e) { if (e && mas) mas.appendChild(e); });
   if ($('lugCard')) $('lugCard').style.display = '';
 })();
 // ---------- Aspecto: temas de color, forma y letra (se guarda y se aplica al abrir) ----------
@@ -11590,6 +11663,7 @@ function datosPanel(datos) {
 }
 function escribirDatosPanel(datos) {
   datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, [])
+  try { datos.medKm = resumenMedidas() } catch (e) {}
   datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); try { datos.strava = stravaEstado() } catch (e) {}
   fm.writeString(F_PDATOS, "window.DATOS=" + JSON.stringify(datos).replace(/</g, "\\u003c") + ";")
 }
@@ -11622,6 +11696,7 @@ async function cargarPanel(wv, datos, libs, base) {
 
 function htmlPanel(datos, libs) {
   if (datos) { datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []) }
+  if (datos) { try { datos.medKm = resumenMedidas() } catch (e) {} }
   if (datos) { datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); try { datos.strava = stravaEstado() } catch (e) {} }
   const scriptDatos = libs === "archivos" ? '<script src="panel_datos.js"></script>'
     : "<script>window.DATOS=" + JSON.stringify(datos).replace(/</g, "\\u003c") + ";</script>"
