@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "83"
+const VERSION_APP = "84"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1710,7 +1710,7 @@ function procesarCadena(k, tramos, maxRuta) {
       let j = i, kmR = 0
       while (j < saltos.length && saltos[j].v >= A.velRachaRecta) { kmR += saltos[j].d; j++ }
       if (saltos.slice(i, j).some(s => s.bici)) { i = j; continue }
-      if (kmR >= A.kmRachaRecta && distanciaKm(k[i].latlong, k[j].latlong) / kmR >= 0.8) for (let x = i; x < j; x++) { saltos[x].coche = true; saltos[x].pocos = true }
+      if (kmR >= A.kmRachaRecta && distanciaKm(k[i].latlong, k[j].latlong) / kmR >= 0.8) for (let x = i; x < j; x++) { saltos[x].coche = true; saltos[x].pocos = true; saltos[x].kmRacha = kmR }
       i = j
     }
 
@@ -1749,9 +1749,11 @@ function procesarCadena(k, tramos, maxRuta) {
       if (s.zonaNo) return
       if (manualDir && manualDir[i] && manualDir[i + 1] && !(manualBici && manualBici[i] && manualBici[i + 1])) {
         // v71: en el directo se aguanta hasta 38 km/h: un sprint de podenco o un salto del GPS no convierte el paseo en coche
-        // v82: pero no se perdonan los saltos largos con pocas posiciones a velocidad de coche (≥15 km/h): en el directo Tractive
-        // corta a menudo y un viaje en coche queda en pocos puntos separados (así se coló Paseo de la Roda → Figueras como paseo)
-        if (s.coche && s.v <= A.velCocheSeguro + 8 && !(s.pocos && s.v >= 15)) { s.coche = false; s.atasco = false; s.pocos = false; tocaBici = true }
+        // v84: pero no se perdona lo que ningún perro hace: con pocas posiciones, a ≥15 km/h, un salto de 1 km o más entre dos puntos
+        // o 2 km o más casi en línea recta. Los sprints de 25–30 km/h en La Roda o en pistas de monte son cortos y siguen contando.
+        // (En el directo Tractive corta a menudo y un viaje en coche queda en pocos puntos separados: así se coló Paseo de la Roda → Figueras)
+        const cocheClaro = s.pocos && s.v >= 15 && (s.d >= 1 || (s.kmRacha || 0) >= 2)
+        if (s.coche && s.v <= A.velCocheSeguro + 8 && !cocheClaro) { s.coche = false; s.atasco = false; s.pocos = false; tocaBici = true }
         return
       }
       if (manualBici && manualBici[i] && manualBici[i + 1]) {
