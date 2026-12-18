@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "89"
+const VERSION_APP = "90"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -2017,7 +2017,10 @@ async function marcarCarreteras(paseos, maxNuevos, progreso) {
       if (!p.en && x.km * f < 0.05) continue
       const y = Object.assign({}, x, {
         inicio: Math.round(x.inicio + dur * p.a0 / tot), fin: Math.round(x.inicio + dur * (p.a0 + p.d) / tot),
-        km: +(x.km * f).toFixed(3), mov: Math.round((x.mov || 0) * f), ruta: r.slice(p.i0, p.i1 + 1), cc2: 1
+        km: +(x.km * f).toFixed(3), mov: Math.round((x.mov || 0) * f), ruta: r.slice(p.i0, p.i1 + 1), cc2: 1,
+        // v90: cada trozo lleva su parte de los km sin contar (antes cada trozo llevaba el total y el informe los sumaba de más)
+        // y sus velocidades (antes se quedaba con las de todo el paseo y el trozo perdía los colores de ritmo)
+        kmNo: +((x.kmNo || 0) * f).toFixed(2), vr: x.vr && x.vr.length === r.length ? x.vr.slice(p.i0, p.i1 + 1) : undefined
       })
       if (p.en) { y.estado = "coche"; y.estado0 = "coche"; y.carretera = 1; y.motivo = "Autovía / nacional"; y.fuerte = 1 }
       nuevos.push(y)
