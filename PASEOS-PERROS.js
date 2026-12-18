@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "107"
+const VERSION_APP = "108"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -671,7 +671,38 @@ function textoSemana(datos) {
     if (l.length) partes.push("Paseos de cada uno: " + l.map(n => n + " " + por[n]).join(", ") + ".")
   } catch (e) {}
   try { const r = textoRutasSemana(datos, d0, d1); if (r) partes.push(r) } catch (e) {}
+  try { const r = textoDueloSemana(datos, lunes, d1, nom); if (r) partes.push(r) } catch (e) {}
   return "La semana de " + datos.perros.map(nom).join(" y ") + ". " + partes.join(" ")
+}
+// v108: el Duelo de la semana en el resumen del domingo. Mismas reglas que la tarjeta Duelo del panel (dueloDia y retoSemana):
+// si cambian allí, hay que cambiarlas aquí. Cada perro con sus propios km: nunca se igualan ni se reparten.
+function textoDueloSemana(datos, lunes, d1, nom) {
+  if (datos.perros.length !== 2) return ""
+  const [A, B] = datos.perros, idx = {}
+  for (const x of datos.paseos) if (x.estado === "ok") (idx[x.dia + "|" + x.perro] = idx[x.dia + "|" + x.perro] || []).push(x)
+  const km = l => l.reduce((a, x) => a + x.km, 0), tm = l => l.reduce((a, x) => a + (x.mov != null ? x.mov : x.fin - x.inicio), 0)
+  const carr = l => l.reduce((a, x) => a + (x.carr || 0), 0), pun = l => l.reduce((m, x) => Math.max(m, x.velMax || 0), 0)
+  const gana = (va, vb, min) => Math.abs(va - vb) > Math.max(min, 0.05 * Math.max(va, vb)) ? (va > vb ? 0 : 1) : -1
+  const PR = [[km, 0.1], [tm, 120], [carr, 10], [pun, 1]], g = [0, 0], dias7 = []
+  let e = 0
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(lunes); d.setDate(d.getDate() + i); const k = isoDia(d); if (k > d1) break; dias7.push(k)
+    const la = idx[k + "|" + A.id] || [], lb = idx[k + "|" + B.id] || []
+    if (!(km(la) > 0) || !(km(lb) > 0)) continue
+    const pts = [0, 0]; for (const [fn, min] of PR) { const w = gana(fn(la), fn(lb), min); if (w >= 0) pts[w]++ }
+    if (pts[0] === pts[1]) e++; else g[pts[0] > pts[1] ? 0 : 1]++
+  }
+  const partes = []
+  if (g[0] + g[1] + e) {
+    const q = g[0] === g[1] ? "empatados" : "gana " + nom(g[0] > g[1] ? A : B)
+    partes.push("Duelo de la semana: " + nom(A) + " " + g[0] + ", " + nom(B) + " " + g[1] + (e ? ", " + e + (e === 1 ? " empate" : " empates") : "") + "; " + q + ".")
+  }
+  const RETOS = [["Más kilómetros en la semana", km, 0.3], ["El paseo más largo", l => l.reduce((m, x) => Math.max(m, x.km), 0), 0.1], ["Más tiempo en marcha", tm, 300],
+    ["Más carreras", carr, 20], ["La punta más alta", pun, 1], ["Más días con 3 kilómetros o más", l => { const d = {}; for (const x of l) d[x.dia] = (d[x.dia] || 0) + x.km; return Object.keys(d).filter(k => d[k] >= 3).length }, 0.5]]
+  const n = Math.floor((Date.UTC(lunes.getFullYear(), lunes.getMonth(), lunes.getDate()) / 86400000 + 3) / 7), R = RETOS[((n % RETOS.length) + RETOS.length) % RETOS.length]
+  const la = [].concat(...dias7.map(k => idx[k + "|" + A.id] || [])), lb = [].concat(...dias7.map(k => idx[k + "|" + B.id] || []))
+  if (la.length || lb.length) { const w = gana(R[1](la), R[1](lb), R[2]); partes.push("Reto de la semana, " + R[0].toLowerCase() + ": " + (w < 0 ? "empate." : "lo gana " + nom(w === 0 ? A : B) + ".")) }
+  return partes.join(" ")
 }
 async function programarDomingo(datos) {
   try {
@@ -737,18 +768,20 @@ async function revisarCollares(collares, perros) {
     }
     guardarJSON(F_BAT, BH)
   } catch (e) {}
-  // ¿Se han puesto en marcha? Se compara con la última posición conocida: entre 1,5 y 14 km/h y al menos 150 m
+  // ¿Se han puesto en marcha? Se compara con la última posición conocida: entre 1,5 y 30 km/h y al menos 150 m.
+  // v108: hasta 30 km/h porque corren a 25-30 por caminos; de 14 a 30 también puede ser el coche, así que entonces se pregunta sin empezar solo
   const empiezan = []
+  empiezan.dudoso = false
   for (const c of collares || []) {
     const a = (prev.pos || {})[c.id]
     if (!c.pos || !a) { est.mov[c.id] = !!(prev.mov || {})[c.id]; continue }
     const dt = c.pos.t - a[2], d = distanciaKm([a[0], a[1]], [c.pos.lat, c.pos.lon]), v = dt > 0 ? d / (dt / 3600) : 0
-    const mueve = dt >= 60 && dt <= 1800 && d >= 0.15 && v >= 1.5 && v <= 14
+    const mueve = dt >= 60 && dt <= 1800 && d >= 0.15 && v >= 1.5 && v <= 30
     const salioAhorro = (prev.ahorro || {})[c.id] && !c.ahorro
     if (dt > 0) est.mov[c.id] = mueve; else est.mov[c.id] = !!(prev.mov || {})[c.id]
     if ((mueve || salioAhorro) && !(prev.mov || {})[c.id] && (!u.notif["act_" + c.id] || ahora - u.notif["act_" + c.id] > 90 * 60000)) {
       u.notif["act_" + c.id] = ahora
-      const p = (perros || []).find(q => q.id === c.id); if (p) empiezan.push(p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase())
+      const p = (perros || []).find(q => q.id === c.id); if (p) { empiezan.push(p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase()); if (mueve && v > 14) empiezan.dudoso = true }
     }
   }
   guardarJSON(F_ESTADO, est)
@@ -3158,6 +3191,21 @@ body.dia #mapa{height:52vh}
 .hEd.on{background:#F2B33D;transform:scale(1.3)}
 .edKm{font-size:24px;font-weight:800;letter-spacing:-.5px;margin:8px 0 6px}.edKm small{font-size:12px;color:var(--sub);font-weight:600;margin-left:6px}
 .edBtns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.edBtns button{flex:1 1 30%;border:1px solid var(--line2);background:var(--bg);border-radius:10px;padding:9px 4px;font-size:12px;font-weight:700;color:var(--txt);white-space:nowrap}
+.ficha{position:fixed;inset:0;z-index:3200;background:var(--bg,#111);overflow-y:auto;-webkit-overflow-scrolling:touch;display:none;padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 30px)}
+.ficha.on{display:block}
+.ficha .fCab{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ficha .fCab h1{flex:1;margin:0;font-size:24px}
+.ficha .fCab button{border:0;border-radius:999px;padding:8px 14px;font-weight:700;background:rgba(127,127,127,.2);color:inherit}
+.ficha .fGr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.ficha .fGr div{background:rgba(127,127,127,.12);border-radius:12px;padding:9px 8px;text-align:center}
+.ficha .fGr b{display:block;font-size:19px}
+.ficha .fGr span{font-size:11px;opacity:.7}
+.ficha h3{margin:16px 0 6px;font-size:15px}
+.ficha .fL{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid rgba(127,127,127,.18);font-size:14px}
+.ficha .fL span:last-child{text-align:right;font-weight:600}
+.ficha .fMed{font-size:22px;letter-spacing:2px}
+.ficha .fBtn{display:block;width:100%;margin-top:14px;border:0;border-radius:12px;padding:12px;font-weight:700;background:rgba(127,127,127,.2);color:inherit;font-size:15px}
+.pd .n .fi{font-size:11px;opacity:.6;margin-left:4px}
 .pdfOv{position:fixed;inset:0;z-index:3500;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:20px}
 .pdfOv.on{display:flex}
 .pdfCaja{width:100%;max-width:380px;background:var(--card2);border:1px solid var(--line2);border-radius:22px;padding:20px 18px;text-align:center}
@@ -3280,6 +3328,9 @@ body.tab-directo #vivo:not(.on) .dirInicio{display:block}
 .diP{display:flex;align-items:center;gap:2px;padding:5px 0;font-size:14px}.diP em{font-style:normal;color:var(--sub);font-size:12.5px;margin-left:8px}
 .diInfo{font-size:12.5px;color:var(--sub);margin-top:6px}
 .diAviso{font-size:13px;color:#8C653B;margin-top:8px;line-height:1.45}
+.tabbar button[data-tab="mapa"],.tabbar button[data-tab="tiempo"],.tabbar button[data-tab="llamar"]{display:none!important}
+#subSeg{margin:2px 0 6px}#subSeg:empty{display:none}
+.diEsc{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:8px;border:1px solid rgba(255,90,80,.45);border-radius:14px;padding:11px;font-weight:800;font-size:14.5px;color:#FF6A5C;background:rgba(255,90,80,.10)}
 .diGo{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;border:0;border-radius:16px;padding:15px;font-weight:800;font-size:17px;color:#FFFFFF;background:linear-gradient(135deg,#5BE596,#2FBF6E)}
 .diGo .i{width:18px;height:18px}
 .diPie{font-size:11.5px;color:var(--dim);margin-top:8px;text-align:center}
@@ -4201,6 +4252,21 @@ body.dia #mapa{height:52vh}
 .hEd.on{background:#F2B33D;transform:scale(1.3)}
 .edKm{font-size:24px;font-weight:800;letter-spacing:-.5px;margin:8px 0 6px}.edKm small{font-size:12px;color:var(--sub);font-weight:600;margin-left:6px}
 .edBtns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.edBtns button{flex:1 1 30%;border:1px solid var(--line2);background:var(--bg);border-radius:10px;padding:9px 4px;font-size:12px;font-weight:700;color:var(--txt);white-space:nowrap}
+.ficha{position:fixed;inset:0;z-index:3200;background:var(--bg,#111);overflow-y:auto;-webkit-overflow-scrolling:touch;display:none;padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 30px)}
+.ficha.on{display:block}
+.ficha .fCab{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ficha .fCab h1{flex:1;margin:0;font-size:24px}
+.ficha .fCab button{border:0;border-radius:999px;padding:8px 14px;font-weight:700;background:rgba(127,127,127,.2);color:inherit}
+.ficha .fGr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.ficha .fGr div{background:rgba(127,127,127,.12);border-radius:12px;padding:9px 8px;text-align:center}
+.ficha .fGr b{display:block;font-size:19px}
+.ficha .fGr span{font-size:11px;opacity:.7}
+.ficha h3{margin:16px 0 6px;font-size:15px}
+.ficha .fL{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid rgba(127,127,127,.18);font-size:14px}
+.ficha .fL span:last-child{text-align:right;font-weight:600}
+.ficha .fMed{font-size:22px;letter-spacing:2px}
+.ficha .fBtn{display:block;width:100%;margin-top:14px;border:0;border-radius:12px;padding:12px;font-weight:700;background:rgba(127,127,127,.2);color:inherit;font-size:15px}
+.pd .n .fi{font-size:11px;opacity:.6;margin-left:4px}
 .pdfOv{position:fixed;inset:0;z-index:3500;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:20px}
 .pdfOv.on{display:flex}
 .pdfCaja{width:100%;max-width:380px;background:var(--card2);border:1px solid var(--line2);border-radius:22px;padding:20px 18px;text-align:center}
@@ -4323,6 +4389,9 @@ body.tab-directo #vivo:not(.on) .dirInicio{display:block}
 .diP{display:flex;align-items:center;gap:2px;padding:5px 0;font-size:14px}.diP em{font-style:normal;color:var(--sub);font-size:12.5px;margin-left:8px}
 .diInfo{font-size:12.5px;color:var(--sub);margin-top:6px}
 .diAviso{font-size:13px;color:#FFB86B;margin-top:8px;line-height:1.45}
+.tabbar button[data-tab="mapa"],.tabbar button[data-tab="tiempo"],.tabbar button[data-tab="llamar"]{display:none!important}
+#subSeg{margin:2px 0 6px}#subSeg:empty{display:none}
+.diEsc{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:8px;border:1px solid rgba(255,90,80,.45);border-radius:14px;padding:11px;font-weight:800;font-size:14.5px;color:#FF6A5C;background:rgba(255,90,80,.10)}
 .diGo{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;border:0;border-radius:16px;padding:15px;font-weight:800;font-size:17px;color:#05140B;background:linear-gradient(135deg,#5BE596,#2FBF6E)}
 .diGo .i{width:18px;height:18px}
 .diPie{font-size:11.5px;color:var(--dim);margin-top:8px;text-align:center}
@@ -5189,7 +5258,7 @@ function pintarPerrosDia(r) {
     var serie = [], mx = 0.1, d0 = parse(r.ia);
     for (var i = 6; i >= 0; i--) { var k = kmDia(p.id, iso(sumarDias(d0, -i))); serie.push(k); mx = Math.max(mx, k); }
     h += '<button class="pd' + (S.perro === p.id ? ' on' : '') + '" style="--c:' + p.color + '" data-p="' + p.id + '">' +
-      '<div class="n"><span class="dot" style="background:' + p.color + '"></span>' + p.nombre + '</div>' +
+      '<div class="n" data-ficha="' + p.id + '"><span class="dot" style="background:' + p.color + '"></span>' + p.nombre + '<span class="fi">ficha ›</span></div>' +
       '<div class="v">' + fmt(sumaKm(l)) + '<small>km</small></div>' +
       '<div class="d">' + (l.length ? l.length + (l.length === 1 ? ' paseo' : ' paseos') + ' · ' + dur(sumaT(l)) : 'Sin paseos') + '</div>' +
       (objetivoDe(p.id) ? '<div class="z">🎯 ' + fmt(Math.min(sumaKm(l), objetivoDe(p.id))) + ' de ' + fmt(objetivoDe(p.id)) + ' km' + (S.off === 0 && rachaDe(p.id) > 1 ? ' · 🔥 ' + rachaDe(p.id) + ' días seguidos' : '') + '</div>' : '') +
@@ -5200,9 +5269,64 @@ function pintarPerrosDia(r) {
   });
   c.innerHTML = h + '</div>';
   Array.prototype.forEach.call(c.querySelectorAll('.pd'), function (b) {
-    b.onclick = function () { irMapaPerro(b.getAttribute('data-p')); };
+    b.onclick = function (ev) { if (ev && ev.target && ev.target.closest && ev.target.closest('[data-ficha]')) { abrirFicha(b.getAttribute('data-p')); return; } irMapaPerro(b.getAttribute('data-p')); };
   });
 }
+
+// ---------- Ficha de cada perro: todo lo suyo en una página (km, récords, Duelo, descanso y cartilla) ----------
+function abrirFicha(pid) {
+  var p = PERROS[pid]; if (!p) return;
+  var hoy = iso(HOY), lun = iso(lunes(HOY)), an = hoy.slice(0, 4), mes = hoy.slice(0, 7);
+  var l = D.paseos.filter(function (x) { return x.perro === pid && x.estado === 'ok'; });
+  var km = function (f) { return sumaKm(l.filter(f)); };
+  var porDia = {}; l.forEach(function (x) { porDia[x.dia] = (porDia[x.dia] || 0) + x.km; });
+  var largo = l.reduce(function (m, x) { return !m || x.km > m.km ? x : m; }, null);
+  var rapido = l.reduce(function (m, x) { return (x.velMax || 0) > ((m && m.velMax) || 0) ? x : m; }, null);
+  var mejorDia = Object.keys(porDia).reduce(function (m, d) { return !m || porDia[d] > porDia[m] ? d : m; }, null);
+  var fD = function (d) { var x = parse(d); return x.getDate() + '/' + (x.getMonth() + 1) + '/' + String(x.getFullYear()).slice(2); };
+  var fila = function (a, b) { return '<div class="fL"><span>' + a + '</span><span>' + b + '</span></div>'; };
+  var h = '<div class="fCab"><span class="dot" style="background:' + p.color + ';width:14px;height:14px;border-radius:50%;display:inline-block"></span><h1>' + esc(nomC(p)) + '</h1><button id="fichaX">Cerrar</button></div>';
+  h += '<div class="fGr"><div><b>' + fmt(km(function (x) { return x.dia === hoy; })) + '</b><span>km hoy</span></div>' +
+    '<div><b>' + fmt(km(function (x) { return x.dia >= lun; })) + '</b><span>km semana</span></div>' +
+    '<div><b>' + fmt(km(function (x) { return x.dia.slice(0, 4) === an; }), 0) + '</b><span>km ' + an + '</span></div></div>';
+  h += '<h3>Récords</h3>' +
+    (largo ? fila('Paseo más largo', fmt(largo.km) + ' km · ' + fD(largo.dia)) : '') +
+    (mejorDia ? fila('Mejor día', fmt(porDia[mejorDia]) + ' km · ' + fD(mejorDia)) : '') +
+    (rapido && rapido.velMax ? fila('Más rápido', Math.round(rapido.velMax) + ' km/h · ' + fD(rapido.dia)) : '') +
+    fila('Este mes', fmt(km(function (x) { return x.dia.slice(0, 7) === mes; })) + ' km') +
+    fila('Total contado', fmt(km(function () { return true; }), 0) + ' km en ' + l.length + (l.length === 1 ? ' paseo' : ' paseos')) +
+    (objetivoDe(pid) ? fila('Días seguidos con su objetivo', rachaDe(pid) > 0 ? nDias(rachaDe(pid)) : '—') : '');
+  try {
+    if (D.perros.length === 2) {
+      var i = D.perros[0].id === pid ? 0 : 1, dias = [];
+      for (var d = parse(an + '-01-01'); d <= HOY; d = sumarDias(d, 1)) dias.push(iso(d));
+      var M = dueloMarcador(dias), R = dueloRachas(dias), otro = D.perros[1 - i];
+      if (M.n) h += '<h3>Duelo contra ' + esc(nomC(otro)) + ' en ' + an + '</h3>' +
+        fila('Días ganados', M.g[i] + ' de ' + M.n + (M.e ? ' · ' + M.e + (M.e === 1 ? ' empate' : ' empates') : '')) +
+        fila('Racha ahora', R.act.g === i && R.act.n ? nDias(R.act.n) + ' ganando' : '—') +
+        fila('Su mejor racha', R.mejor[i] ? nDias(R.mejor[i]) : '—') +
+        (function () { var Y = retosAnio(); return Y.g[0] + Y.g[1] + Y.e ? fila('Retos de la semana ganados', Y.g[i] + ' de ' + (Y.g[0] + Y.g[1] + Y.e)) : ''; })();
+    }
+  } catch (e) {}
+  var sN = [], sC = [];
+  for (var k = 1; k <= 7; k++) { var sd = saludDia(pid, iso(sumarDias(HOY, -k))); if (sd && (sd.noche != null || sd.dia != null)) sN.push((sd.noche || 0) + (sd.dia || 0)); if (sd && sd.calma != null) sC.push(sd.calma); }
+  var med = function (a) { return a.reduce(function (x, y) { return x + y; }, 0) / a.length; };
+  if (sN.length || sC.length) h += '<h3>Descanso (media de los últimos 7 días)</h3>' + (sN.length ? fila('Dormido al día', fmtMin(med(sN))) : '') + (sC.length ? fila('Tranquilo al día', fmtMin(med(sC))) : '');
+  try {
+    var c = cartDe(pid), pesos = c.peso.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }), up = pesos[pesos.length - 1], pr = proximos(c);
+    h += '<h3>Cartilla</h3>' + (c.nac ? fila('Edad', edad(c.nac)) : '') + (up ? fila('Último peso', fmt(up.kg) + ' kg · ' + fD(up.d)) : fila('Peso', 'sin apuntar')) +
+      (pr.length ? fila('Lo próximo', esc(pr[0].que) + ' · ' + faltan(pr[0].fecha).t) : '');
+  } catch (e) {}
+  var g = {}; try { g = medallasDe(pid); } catch (e) {}
+  var ms = MEDALLAS.filter(function (m) { return g[m[0]]; });
+  if (ms.length) h += '<h3>Medallas (' + ms.length + ' de ' + MEDALLAS.length + ')</h3><div class="fMed">' + ms.map(function (m) { return '<span title="' + esc(m[2]) + '">' + m[1] + '</span>'; }).join('') + '</div>';
+  h += '<button class="fBtn" id="fichaMapa">Ver en el mapa</button><button class="fBtn" id="fichaCart">Abrir su cartilla</button>';
+  var f = $('ficha'); f.innerHTML = h; f.scrollTop = 0; f.classList.add('on');
+  $('fichaX').onclick = cerrarFicha;
+  $('fichaMapa').onclick = function () { cerrarFicha(); irMapaPerro(pid); };
+  $('fichaCart').onclick = function () { cerrarFicha(); CPERRO = pid; irTab('cartilla'); };
+}
+function cerrarFicha() { var f = $('ficha'); if (f) f.classList.remove('on'); }
 
 // ---------- ¿De dónde salen los km? Cada trayecto del día, de lo último a lo primero, con lo que suma y lo que no ----------
 // Si Choco y Moa iban juntos se ve en una sola fila, y con un toque se corrige para los dos a la vez.
@@ -5822,13 +5946,32 @@ function guardarFavorita(x) {
   guardarFavs(favs().concat([{ id: 'r' + Date.now(), nombre: nombre, km: x.km, ruta: r }]), '⭐ Guardada en Rutas favoritas (en la vista de Semana, Mes o Año)');
 }
 // ¿Este paseo es esa ruta? Que vaya por encima de ella en el 70 % y con una distancia parecida
+// v108: mismo resultado que antes, pero más rápido al abrir la app: la ruta de referencia se prepara una vez (en metros y por trozos
+// de 16 tramos con su caja) y se saltan los trozos que quedan a más de 40 m del punto; se para en cuanto el 70 % ya no es posible
+var ES_RUTA_C = typeof WeakMap === 'function' ? new WeakMap() : null;
+function esRutaPrep(f) {
+  var c = ES_RUTA_C && ES_RUTA_C.get(f.ruta); if (c) return c;
+  var lat0 = f.ruta[0][0], P = f.ruta.map(function (q) { return xyM(q, lat0); }), T = [];
+  for (var j = 1; j < P.length; j += 16) {
+    var k = Math.min(P.length - 1, j + 15), b = [Infinity, Infinity, -Infinity, -Infinity];
+    for (var m = j - 1; m <= k; m++) { b[0] = Math.min(b[0], P[m][0]); b[1] = Math.min(b[1], P[m][1]); b[2] = Math.max(b[2], P[m][0]); b[3] = Math.max(b[3], P[m][1]); }
+    T.push({ j: j, k: k, b: b });
+  }
+  c = { lat0: lat0, P: P, T: T }; if (ES_RUTA_C) ES_RUTA_C.set(f.ruta, c);
+  return c;
+}
 function esRuta(x, f) {
   if (!x.ruta || x.ruta.length < 2 || x.km < f.km * 0.6 || x.km > f.km * 1.6) return false;
-  var lat0 = f.ruta[0][0], P = f.ruta.map(function (q) { return xyM(q, lat0); }), paso = Math.max(1, Math.ceil(x.ruta.length / 25)), n = 0, si = 0;
+  var C = esRutaPrep(f), lat0 = C.lat0, P = C.P, paso = Math.max(1, Math.ceil(x.ruta.length / 25)), n = 0, si = 0, tot = Math.ceil(x.ruta.length / paso);
   for (var i = 0; i < x.ruta.length; i += paso) {
-    var p = xyM(x.ruta[i], lat0), mn = Infinity; n++;
-    for (var j = 1; j < P.length && mn > 40; j++) mn = Math.min(mn, distSegM(p, P[j - 1], P[j]));
-    if (mn <= 40) si++;
+    var p = xyM(x.ruta[i], lat0), cerca = false; n++;
+    for (var t = 0; t < C.T.length && !cerca; t++) {
+      var b = C.T[t].b, dx = Math.max(b[0] - p[0], 0, p[0] - b[2]), dy = Math.max(b[1] - p[1], 0, p[1] - b[3]);
+      if (dx > 40 || dy > 40 || dx * dx + dy * dy > 1600) continue;
+      for (var j = C.T[t].j; j <= C.T[t].k; j++) if (distSegM(p, P[j - 1], P[j]) <= 40) { cerca = true; break; }
+    }
+    if (cerca) si++;
+    else if (si + (tot - n) < 0.7 * tot) return false;
   }
   return n && si / n >= 0.7;
 }
@@ -6176,7 +6319,7 @@ function pintarRutaNueva() {
 // ---------- Versión (abajo del todo en Más) ----------
 try { var vEl = document.createElement('div'); vEl.className = 'verApp'; vEl.id = 'verApp'; vEl.textContent = 'PASEOS PERROS · versión ' + (D.app || '?'); $('tabCollares').appendChild(vEl); } catch (e) {}
 // ---------- «Se han puesto en marcha»: aviso dentro de la app para empezar el directo ----------
-window.ofrecerPaseo = function (l) {
+window.ofrecerPaseo = function (l, dudoso) {
   if (VIVO && VIVO.activo) return 'ok';
   var n = (l || []).map(function (x) { return x.charAt(0) + x.slice(1).toLowerCase(); });
   $('ofreceT').textContent = '🐾 ' + (n.length > 1 ? n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1] + ' se han puesto en marcha' : (n[0] || 'Los perros') + ' se ha puesto en marcha');
@@ -6185,6 +6328,7 @@ window.ofrecerPaseo = function (l) {
   // v52: el directo empieza solo a los 15 s (salvo que toques «No»): ya se ha visto que andan, no que van en coche
   var base = $('ofreceT').textContent, seg = 15;
   clearInterval(window._iOfrece); clearTimeout(window._tOfrece);
+  if (dudoso) { $('ofreceT').textContent = base + ' deprisa · ¿empiezo el directo? (si vais en coche, toca «No»)'; return 'ok'; } // v108: a más de 14 km/h puede ser el coche: no empieza solo
   $('ofreceT').textContent = base + ' · empiezo el directo en ' + seg + ' s';
   window._iOfrece = setInterval(function () {
     if (VIVO && VIVO.activo) { clearInterval(window._iOfrece); $('ofrece').classList.remove('on'); return; }
@@ -6961,6 +7105,47 @@ var DUELO_PRUEBAS = [
   ['💨', 'Carreras', function (l) { return l.reduce(function (a, x) { return a + (x.carr || 0); }, 0); }, function (v) { return v >= 60 ? Math.round(v / 60) + ' min' : Math.round(v) + ' s'; }, 10],
   ['⚡', 'Punta', function (l) { return l.reduce(function (m, x) { return Math.max(m, x.velMax || 0); }, 0); }, function (v) { return fmt(v, 0) + ' km/h'; }, 1]
 ];
+// ---------- Retos de la semana (v108): cada semana (de lunes a domingo) toca uno distinto, siempre el mismo para esa semana ----------
+var DUELO_RETOS = [
+  ['🐾', 'Más km en la semana', function (l) { return sumaKm(l); }, function (v) { return fmt(v) + ' km'; }, 0.3],
+  ['🏔', 'El paseo más largo', function (l) { return l.reduce(function (m, x) { return Math.max(m, x.km); }, 0); }, function (v) { return fmt(v) + ' km'; }, 0.1],
+  ['⏱', 'Más tiempo en marcha', function (l) { return sumaT(l); }, function (v) { return dur(v); }, 300],
+  ['💨', 'Más carreras', function (l) { return l.reduce(function (a, x) { return a + (x.carr || 0); }, 0); }, function (v) { return v >= 60 ? Math.round(v / 60) + ' min' : Math.round(v) + ' s'; }, 20],
+  ['⚡', 'La punta más alta', function (l) { return l.reduce(function (m, x) { return Math.max(m, x.velMax || 0); }, 0); }, function (v) { return fmt(v, 0) + ' km/h'; }, 1],
+  ['📅', 'Más días con 3 km o más', function (l) { var d = {}; l.forEach(function (x) { d[x.dia] = (d[x.dia] || 0) + x.km; }); return Object.keys(d).filter(function (k) { return d[k] >= 3; }).length; }, function (v) { return nDias(v); }, 0.5]
+];
+function retoSemana(lun) {
+  // lun = Date del lunes. El reto se elige por el número de semana: cambia cada lunes y no depende de nada más
+  var n = Math.floor((Date.UTC(lun.getFullYear(), lun.getMonth(), lun.getDate()) / 86400000 + 3) / 7);
+  var R = DUELO_RETOS[((n % DUELO_RETOS.length) + DUELO_RETOS.length) % DUELO_RETOS.length];
+  var A = D.perros[0], B = D.perros[1], m = dueloIndice(), la = [], lb = [];
+  for (var i = 0; i < 7; i++) { var d = iso(sumarDias(lun, i)); la = la.concat(m[d + '|' + A.id] || []); lb = lb.concat(m[d + '|' + B.id] || []); }
+  var va = R[2](la), vb = R[2](lb), g = -1;
+  if (!la.length && !lb.length) return { R: R, va: 0, vb: 0, g: -1, vacio: true };
+  if (Math.abs(va - vb) > Math.max(R[4], 0.05 * Math.max(va, vb))) g = va > vb ? 0 : 1;
+  return { R: R, va: va, vb: vb, g: g };
+}
+function retosAnio() {
+  // Retos ya cerrados (semanas terminadas) de este año: cuántos ha ganado cada uno
+  var out = { g: [0, 0], e: 0 }, an = HOY.getFullYear(), lunHoy = lunes(HOY);
+  for (var l = lunes(new Date(an, 0, 1)); l < lunHoy; l = sumarDias(l, 7)) {
+    if (sumarDias(l, 6).getFullYear() < an) continue; // la semana cuenta para el año en que acaba
+    var x = retoSemana(l); if (x.vacio) continue;
+    if (x.g < 0) out.e++; else out.g[x.g]++;
+  }
+  return out;
+}
+function htmlReto() {
+  var A = D.perros[0], B = D.perros[1], x = retoSemana(lunes(HOY)), quedan = 7 - ((HOY.getDay() + 6) % 7) - 1;
+  var h = '<div class="duT">🎯 <b>Reto de la semana:</b> ' + x.R[0] + ' ' + x.R[1] + '</div>';
+  if (x.vacio) h += '<div class="duT dim">Aún no han paseado esta semana.</div>';
+  else h += '<div class="duT">' + '<b style="color:' + A.color + '">' + esc(nomC(A)) + ' ' + x.R[3](x.va) + '</b> · <b style="color:' + B.color + '">' + esc(nomC(B)) + ' ' + x.R[3](x.vb) + '</b> · ' +
+    (x.g < 0 ? 'van empatados' : 'va ganando <b style="color:' + (x.g === 0 ? A.color : B.color) + '">' + esc(nomC(x.g === 0 ? A : B)) + '</b>') +
+    ' · <span class="dim">' + (quedan ? 'quedan ' + nDias(quedan) : 'se acaba hoy') + '</span></div>';
+  var Y = retosAnio();
+  if (Y.g[0] + Y.g[1] + Y.e) h += '<div class="duT dim">Retos ganados en ' + HOY.getFullYear() + ': ' + esc(nomC(A)) + ' ' + Y.g[0] + ' · ' + esc(nomC(B)) + ' ' + Y.g[1] + (Y.e ? ' · ' + Y.e + (Y.e === 1 ? ' empate' : ' empates') : '') + '</div>';
+  return h;
+}
 var DUELO_IDX = null;
 function dueloIndice() {
   // Se rehace si cambian los paseos o las correcciones (lo marcado a mano como coche no cuenta)
@@ -7023,6 +7208,7 @@ function pintarDuelo(r) {
       h += '<div class="cmp">' + x.pr.map(function (q) { return dueloFila(q.P[0], q.P[1], q.P[3](q.va), q.P[3](q.vb), q.g === 0 ? 'gana' : (q.g < 0 ? 'emp' : ''), q.g === 1 ? 'gana' : (q.g < 0 ? 'emp' : '')); }).join('') + '</div>';
     } else h += '<div class="dim" style="margin-bottom:6px">Hoy todavía no han salido los dos. En cuanto paseen, empieza el duelo.</div>';
     var anio = rango('anio', 0), Ms = dueloMarcador(rango('semana', 0).dias), Ma = dueloMarcador(anio.dias), R = dueloRachas(anio.dias);
+    try { h += htmlReto(); } catch (e) {}
     h += '<div class="duT">📅 Esta semana: ' + (Ms.n ? txtMarcador(Ms) : '<span class="dim">sin duelos todavía</span>') + '</div>';
     h += '<div class="duT">🏆 En ' + anio.a.getFullYear() + ': ' + (Ma.n ? txtMarcador(Ma) : '<span class="dim">sin duelos todavía</span>') + '</div>';
     if (R.act.g >= 0 && R.act.n >= 2) { var P = R.act.g === 0 ? A : B; h += '<div class="duT">🔥 <b style="color:' + P.color + '">' + esc(nomC(P)) + '</b> lleva ' + R.act.n + ' días seguidos ganando</div>'; }
@@ -7376,8 +7562,10 @@ function pintarDirInicio() {
   c.innerHTML = '<div class="diTit">Listos para salir</div>' + filas + '<div class="diInfo">' + info.join(' · ') + '</div>' +
     (avisos.length ? '<div class="diAviso">' + avisos.join('<br>') + '</div>' : '') +
     '<button class="diGo" id="diGo"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>Empezar paseo</button>' +
+    '<button class="diEsc" id="diEsc">🚨 ¿Se ha escapado? Luz, pitido y buscarlo</button>' +
     '<div class="diPie">Mientras dure, la pantalla no se apaga y el iPhone te va hablando. Puedes cambiar de pestaña: el paseo sigue.</div>';
   $('diGo').onclick = function () { abrirVivo(); };
+  $('diEsc').onclick = function () { irTab('llamar'); };
 }
 // ---------- Directo completo: cada perro y el tiempo ----------
 function velAhoraDe(id, x) {
@@ -7533,6 +7721,8 @@ document.addEventListener('click', function (e) {
 });
 // v107: más compacta (petición del usuario): las tarjetas secundarias empiezan plegadas (solo el título); con un toque se abren y se recuerda
 (function () { try { if (!localStorage.getItem('pp_pleg_v107')) { ['cargaCard', 'rutaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'temaCard', 'stravaCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v107', '1'); } } catch (e) {} })();
+// v108: lo mismo en Actividad (la semana ocupaba ~8 pantallas; «Retos y medallas» casi 2): lo secundario empieza plegado
+(function () { try { if (!localStorage.getItem('pp_pleg_v108')) { ['medCard', 'carrCard', 'explCard', 'olfCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v108', '1'); } } catch (e) {} })();
 setTimeout(aplicarPleg, 0);
 // ---------- ¿Es de noche? (para el mapa del directo) ----------
 function esNocheP() {
@@ -10692,6 +10882,17 @@ function aplicarOrdenTabs() {
   document.addEventListener('touchcancel', function () { if (modo === 2) { poner(0, 1, 'transform .2s'); setTimeout(limpiar, 220); } modo = 0; }, { capture: true, passive: true });
 })();
 
+// v108: más profesional (petición del usuario): abajo solo 5 pestañas (Hoy, Actividad, Directo, Salud, Más). Mapa, Tiempo y Llamar
+// siguen ahí, pero se abren desde su pantalla hermana con una barra pequeña bajo el título (como Descanso | Cartilla en Salud)
+var SUBSEG = [[['hoy', 'Hoy'], ['tiempo', 'Tiempo']], [['paseos', 'Actividad'], ['mapa', 'Mapa']], [['directo', 'Paseo'], ['llamar', 'Llamar']]];
+function pintarSubSeg(t) {
+  var c = $('subSeg');
+  if (!c) { var top = document.querySelector('.cab .top'); if (!top || !top.parentNode) return; c = document.createElement('div'); c.id = 'subSeg'; c.className = 'seg'; top.parentNode.insertBefore(c, top.nextSibling); }
+  var g = null; SUBSEG.forEach(function (x) { if (x.some(function (y) { return y[0] === t || (t === 'rutas' && y[0] === 'mapa'); })) g = x; });
+  if (!g || t === 'directo') { c.innerHTML = ''; return; } // el directo es el mapa a pantalla completa: ahí va el botón «¿Se ha escapado?»
+  c.innerHTML = g.map(function (y) { return '<button data-sub2="' + y[0] + '"' + (y[0] === t || (t === 'rutas' && y[0] === 'mapa') ? ' class="on"' : '') + '>' + y[1] + '</button>'; }).join('');
+  Array.prototype.forEach.call(c.querySelectorAll('button'), function (b) { b.onclick = function () { irTab(b.getAttribute('data-sub2')); }; });
+}
 function irTab(t, mantener) {
   if (t === 'salud') t = SALUD_SUB || 'descanso';
   if (t === 'descanso' || t === 'cartilla') SALUD_SUB = t;
@@ -10700,7 +10901,8 @@ function irTab(t, mantener) {
   TAB = t;
   document.body.classList.remove('tab-mapa', 'tab-hoy', 'tab-tiempo', 'tab-rutas', 'tab-paseos', 'tab-directo', 'tab-llamar', 'tab-descanso', 'tab-collares', 'tab-cartilla');
   document.body.classList.add('tab-' + t);
-  document.querySelectorAll('.tabbar button').forEach(function (b) { var dt = b.getAttribute('data-tab'); b.classList.toggle('on', dt === t || (dt === 'mapa' && t === 'rutas') || (dt === 'salud' && (t === 'descanso' || t === 'cartilla'))); });
+  document.querySelectorAll('.tabbar button').forEach(function (b) { var dt = b.getAttribute('data-tab'); b.classList.toggle('on', dt === t || (dt === 'mapa' && t === 'rutas') || (dt === 'salud' && (t === 'descanso' || t === 'cartilla')) || (dt === 'paseos' && (t === 'mapa' || t === 'rutas')) || (dt === 'hoy' && t === 'tiempo') || (dt === 'directo' && t === 'llamar')); });
+  try { pintarSubSeg(t); } catch (e) {}
   Array.prototype.forEach.call(document.querySelectorAll('#saludSeg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-sub') === t); });
   $('titulo').textContent = TITULOS[t];
   if (t === 'hoy') { S.tipo = 'dia'; S.off = 0; S.pila = []; todo(); if (AHORA) pintarAhora(); setTimeout(avisarRaros, 1500); }
@@ -10719,6 +10921,7 @@ function irTab(t, mantener) {
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('.tabbar button').forEach(function (b) { b.onclick = function () { irTab(b.getAttribute('data-tab')); }; });
+setTimeout(function () { try { pintarSubSeg(TAB); } catch (e) {} }, 0);
 
 // ---------- Descanso: sueño, actividad y movimiento por horas ----------
 // Minutos en marcha por hora del día según el GPS (todo menos lo que fue en coche)
@@ -11806,6 +12009,7 @@ body.mapaGrande .biciFab{display:none}
 <div class="toast" id="toast"></div>
 <input type="file" accept="image/*" id="fotoIn" style="display:none">
 <div class="fotoOv" id="fotoOv"><img id="fotoImg" alt=""><div class="fotoBtns"><button id="fotoDel">🗑 Borrar</button><button id="fotoCerrar">Cerrar</button></div></div>
+<div class="ficha" id="ficha"></div>
 <div class="pdfOv" id="pdfOv"><div class="pdfCaja"><div style="font-size:34px">📄</div><b id="pdfTit">Haciendo el informe…</b><div id="pdfPasos"></div><button id="pdfCerrar" style="display:none">Cerrar</button></div></div>
 <div class="hojaInf" id="infSheet"><div class="hojaCaja"><b id="infTit">Informe</b><div class="dim" id="infSub" style="margin-top:4px;line-height:1.4"></div>
 <div class="infL">Periodo</div><div class="chips infChips" id="infRap"></div>
@@ -12857,7 +13061,7 @@ async function principal() {
       const collares = await estadoCollares(tk, lista)
       let emp = []
       try { emp = (await revisarCollares(collares, lista)) || [] } catch (e) {}
-      if (emp.length && !vivo && abierto && hayPanel) await js("typeof ofrecerPaseo==='function'&&ofrecerPaseo(" + JSON.stringify(emp) + ")")
+      if (emp.length && !vivo && abierto && hayPanel) await js("typeof ofrecerPaseo==='function'&&ofrecerPaseo(" + JSON.stringify(emp) + "," + (emp.dudoso ? "true" : "false") + ")")
       if (abierto && hayPanel) await js("ponerAhora(" + JSON.stringify({ t: Date.now(), collares }) + ")")
       if (abierto && hayPanel) await js("ponerTiempo(" + JSON.stringify(leerJSON(F_TIEMPO, null)) + ")")
     } catch (e) { if (e.limite) anotarLimite(e); if (e.auth) Keychain.remove(KC + "token") }

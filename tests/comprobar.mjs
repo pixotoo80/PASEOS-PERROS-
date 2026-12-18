@@ -1,0 +1,129 @@
+// Comprobación automática de PASEOS-PERROS.js antes de subir una versión (ver REPARAR.md, paso 6).
+// Uso:  node tests/comprobar.mjs            (desde la carpeta del repositorio)
+// 1) Comprobaciones básicas: sintaxis del script y del panel (JS_PANEL), Script.complete() al final, tamaño, «TRACTIVE KM».
+// 2) Abre el panel con datos INVENTADOS (ninguna ubicación real) en un iPhone simulado (Playwright + Chromium) y mira:
+//    que no haya errores de JavaScript, que nada se salga del ancho en ninguna pestaña, que el Duelo salga en Hoy y en
+//    Actividad, y que la ficha de un perro se abra.
+// Si falta Playwright o no se pueden bajar Leaflet/Chart.js de npm, la parte 2 se salta y se avisa (no cuenta como fallo).
+// Sale con código 1 si algo falla.
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+
+const RAIZ = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
+const SCRIPT = path.join(RAIZ, 'PASEOS-PERROS.js')
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-comprobar-'))
+const fallos = [], avisos = []
+const mal = t => { fallos.push(t); console.log('❌ ' + t) }
+const bien = t => console.log('✅ ' + t)
+
+// ---------- 1) básicas ----------
+const src = fs.readFileSync(SCRIPT, 'utf8')
+function sintaxis(nombre, codigo) {
+  const f = path.join(TMP, nombre)
+  fs.writeFileSync(f, codigo)
+  try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); bien('sintaxis ' + nombre) }
+  catch (e) { mal('sintaxis ' + nombre + ': ' + String(e.stderr || e.message).split('\n').slice(0, 5).join(' ')) }
+}
+sintaxis('script.mjs', src)
+const iP = src.indexOf('JS_PANEL'), jP = src.indexOf('String.raw`', iP) + 'String.raw`'.length, kP = src.indexOf('`', jP)
+if (iP < 0 || jP < 11 || kP < 0) mal('no encuentro JS_PANEL'); else sintaxis('panel.js', src.slice(jP, kP))
+if (!/Script\.complete\(\)\s*$/.test(src.trim() + '\n')) mal('no acaba en Script.complete()'); else bien('acaba en Script.complete()')
+if (src.length <= 200000) mal('mide menos de 200000 caracteres'); else bien('tamaño ' + src.length)
+if (src.indexOf('TRACTIVE KM') < 0) mal('falta «TRACTIVE KM»'); else bien('contiene «TRACTIVE KM»')
+const vApp = (src.match(/const VERSION_APP = "(\d+)"/) || [])[1], vTxt = fs.readFileSync(path.join(RAIZ, 'version.txt'), 'utf8').trim()
+if (vApp !== vTxt) mal('VERSION_APP (' + vApp + ') no coincide con version.txt (' + vTxt + ')'); else bien('versión ' + vApp)
+try { JSON.parse(fs.readFileSync(path.join(RAIZ, 'arreglos.json'), 'utf8')); bien('arreglos.json válido') } catch (e) { mal('arreglos.json no es JSON válido') }
+
+// ---------- 2) el panel en un iPhone simulado ----------
+async function panel() {
+  let pw
+  try { pw = createRequire(import.meta.url)('playwright') } catch (e) { try { pw = createRequire(path.join(os.homedir(), 'x.js'))('playwright') } catch (e2) {} }
+  if (!pw) { try { pw = createRequire('/usr/lib/node_modules/')('playwright') } catch (e) {} }
+  if (!pw) { try { pw = createRequire(path.join(execFileSync('npm', ['root', '-g']).toString().trim(), 'x.js'))('playwright') } catch (e) {} }
+  if (!pw) { avisos.push('sin Playwright: no se ha probado el panel'); return }
+  // Leaflet y Chart.js de npm (como los que usa la app)
+  const libs = {}
+  try {
+    execFileSync('npm', ['pack', 'leaflet@1.9.4', 'chart.js@4', '--silent'], { cwd: TMP, stdio: 'pipe' })
+    for (const f of fs.readdirSync(TMP).filter(f => f.endsWith('.tgz'))) { const d = path.join(TMP, f.replace(/\.tgz$/, '')); fs.mkdirSync(d); execFileSync('tar', ['xzf', path.join(TMP, f), '-C', d]) }
+    const dir = n => path.join(TMP, fs.readdirSync(TMP).find(f => f.startsWith(n) && !f.endsWith('.tgz')), 'package', 'dist')
+    libs['lib_leaflet.css'] = fs.readFileSync(path.join(dir('leaflet'), 'leaflet.css'), 'utf8')
+    libs['lib_leaflet.js'] = fs.readFileSync(path.join(dir('leaflet'), 'leaflet.js'), 'utf8')
+    libs['lib_chart.js'] = fs.readFileSync(path.join(dir('chart.js'), 'chart.umd.min.js'), 'utf8')
+  } catch (e) { avisos.push('no se han podido bajar Leaflet/Chart.js: no se ha probado el panel'); return }
+  fs.writeFileSync(path.join(TMP, 'libs.json'), JSON.stringify(libs))
+
+  // Se ejecuta el script de verdad con Scriptable simulado y se para justo antes de arrancar, para generar el panel
+  const stub = `const _files={};
+const _fm={documentsDirectory:()=>"/d",libraryDirectory:()=>"/d",joinPath:(a,b)=>a+"/"+b,fileExists:f=>f in _files,readString:f=>_files[f],writeString:(f,v)=>{_files[f]=v},isDirectory:()=>true,createDirectory:()=>{},isFileStoredIniCloud:()=>false,isFileDownloaded:()=>true,listContents:()=>[],fileSize:()=>0,remove:f=>{delete _files[f]},downloadFileFromiCloud:async()=>{},modificationDate:()=>new Date(),copy:()=>{},move:()=>{}};
+globalThis.FileManager={local:()=>_fm,iCloud:()=>_fm};
+const _any=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>"":_any,apply:()=>_any,construct:()=>_any});
+for (const k of ["Keychain","Device","Request","Notification","Alert","WebView","Script","config","args","Timer","Location","Speech","Safari","ListWidget","Color","Font","Image","DrawContext","Size","Point","Rect","QuickLook","UITable","UITableRow","Pasteboard","URLScheme","Photos","Calendar","CalendarEvent","Reminder","Data","LinearGradient"]) if(!(k in globalThis)) globalThis[k]=_any;
+`
+  const prueba = `
+;(function(){
+  const fs=process.getBuiltinModule('fs'), libs=JSON.parse(fs.readFileSync(${JSON.stringify(path.join(TMP, 'libs.json'))},'utf8'));
+  const dias=[], paseos=[]; const hoy=new Date(); hoy.setHours(0,0,0,0);
+  let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647; return seed/2147483647;};
+  for(let i=60;i>=0;i--){const d=new Date(hoy); d.setDate(d.getDate()-i); const dia=isoDia(d); dias.push(dia);
+    for(const h of [8,13,19]){ if(i===0 && h>new Date().getHours()) continue; const ini=d.getTime()/1000+h*3600+rnd()*1800, min=20+rnd()*50;
+      for(const id of ['choco','moa']){ const km=+(min/60*(3.5+rnd()*2.5)).toFixed(3); const ruta=[]; let la=40.0, lo=-3.0; for(let k=0;k<40;k++){la+=(rnd()-0.4)*0.0008; lo+=(rnd()-0.45)*0.0009; ruta.push([+la.toFixed(5),+lo.toFixed(5)])}
+        paseos.push({perro:id,dia,inicio:Math.round(ini),fin:Math.round(ini+min*60),mov:Math.round(min*50),km,velMax:+(12+rnd()*16).toFixed(1),velMedia:+(km/(min*50/3600)).toFixed(1),estado:'ok',n:40,carr:Math.round(rnd()*120),nCarr:2,carrMax:20,ruta}); } } }
+  _files[F_USR]=JSON.stringify({avisos:{semanal:false,mensual:false}}); // sin PDF automáticos (en la prueba no hay iPhone que los haga y su pantalla se queda encima)
+  const datos={generado:Date.now(),rr:REGLAS_RECIENTES,version:VERSION_ANALISIS,ajustes:AJUSTES,perros:[{id:'choco',nombre:'CHOCO',color:'#E5484D'},{id:'moa',nombre:'MOA',color:'#3B82F6'}],dias,paseos,salud:{},saludMed:{},saludCrudo:{},lugares:[]};
+  fs.writeFileSync(${JSON.stringify(path.join(TMP, 'panel.html'))}, htmlPanel(datos, libs));
+  let sem=''; try { sem=textoSemana(datos); } catch(e) { sem='ERROR '+e.message; }
+  fs.writeFileSync(${JSON.stringify(path.join(TMP, 'semana.txt'))}, sem);
+  process.exit(0);
+})();
+`
+  const marca = 'let MODO_SEGURO = false\n', k = src.indexOf(marca)
+  if (k < 0) { mal('no encuentro «let MODO_SEGURO = false» para generar el panel'); return }
+  const gen = path.join(TMP, 'gen.mjs')
+  fs.writeFileSync(gen, stub + src.slice(0, k + marca.length) + prueba + src.slice(k + marca.length))
+  try { execFileSync(process.execPath, [gen], { stdio: 'pipe', timeout: 120000 }) } catch (e) { mal('no se ha podido generar el panel: ' + String(e.stderr || e.message).split('\n').slice(0, 6).join(' ')); return }
+  bien('panel generado')
+  // Resumen del domingo: debe llevar el Duelo de la semana (en la prueba los dos pasean cada día; un lunes de madrugada aún no hay nada)
+  const sem = fs.readFileSync(path.join(TMP, 'semana.txt'), 'utf8')
+  if (/^ERROR/.test(sem)) mal('el resumen del domingo falla: ' + sem)
+  else if (new Date().getDay() === 1 && new Date().getHours() < 9) bien('resumen del domingo (lunes temprano: sin duelo aún)')
+  else if (!/Duelo de la semana/.test(sem) || !/Reto de la semana/.test(sem)) mal('el resumen del domingo no trae el Duelo')
+  else bien('resumen del domingo con el Duelo')
+
+  const b = await pw.chromium.launch()
+  try {
+    const ctx = await b.newContext({ ...pw.devices['iPhone 13'], deviceScaleFactor: 1 })
+    const p = await ctx.newPage(), errs = []
+    p.on('pageerror', e => errs.push(e.message))
+    await ctx.route(/^https?:/, r => r.abort()) // sin internet: los mapas y el tiempo no se piden
+    await p.goto('file://' + path.join(TMP, 'panel.html')); await p.waitForTimeout(2000)
+    await p.evaluate(() => { const g = document.getElementById('guia'); if (g) g.classList.remove('on') })
+    const ancho = () => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    const tabs = await p.evaluate(() => [...document.querySelectorAll('.tabbar button[data-tab]')].filter(b => b.offsetParent).map(b => b.getAttribute('data-tab')))
+    if (tabs.length > 5) mal('hay ' + tabs.length + ' pestañas abajo (como mucho 5)'); else bien(tabs.length + ' pestañas abajo')
+    for (const t of ['hoy', 'tiempo', 'paseos', 'mapa', 'directo', 'llamar', 'salud', 'collares']) {
+      await p.evaluate(t => irTab(t), t); await p.waitForTimeout(900)
+      const a = await ancho(); if (a > 1) mal('pestaña ' + t + ': algo se sale ' + a + ' px por la derecha'); else bien('pestaña ' + t + ' cabe en el ancho')
+    }
+    await p.evaluate(() => irTab('hoy')); await p.waitForTimeout(800)
+    if (!(await p.evaluate(() => { const c = document.getElementById('dueloCard'); return !!(c && c.offsetParent) }))) mal('el Duelo no sale en Hoy'); else bien('Duelo en Hoy')
+    await p.evaluate(() => irTab('paseos')); await p.waitForTimeout(600)
+    await p.click('button[data-t="semana"]', { force: true }); await p.waitForTimeout(1000)
+    if (!(await p.evaluate(() => { const c = document.getElementById('duelo2Card'); return !!(c && c.offsetParent) }))) mal('el Duelo no sale en Actividad (semana)'); else bien('Duelo en Actividad')
+    if (await p.evaluate(() => typeof abrirFicha === 'function')) {
+      await p.evaluate(() => abrirFicha(D.perros[0].id)); await p.waitForTimeout(600)
+      if (!(await p.evaluate(() => { const f = document.getElementById('ficha'); return !!(f && f.classList.contains('on') && f.textContent.length > 50) }))) mal('la ficha del perro no se abre'); else bien('ficha del perro')
+      await p.evaluate(() => cerrarFicha())
+    }
+    if (errs.length) mal('errores de JavaScript en el panel: ' + errs.slice(0, 5).join(' | ')); else bien('sin errores de JavaScript')
+  } finally { await b.close() }
+}
+try { await panel() } catch (e) { mal('prueba del panel: ' + e.message) }
+
+for (const a of avisos) console.log('⚠️ ' + a)
+if (process.env.PP_DEJAR) console.log('Archivos de la prueba en ' + TMP); else try { fs.rmSync(TMP, { recursive: true, force: true }) } catch (e) {}
+console.log(fallos.length ? '\n' + fallos.length + ' fallo(s): NO SUBIR' : '\nTodo bien')
+process.exit(fallos.length ? 1 : 0)
