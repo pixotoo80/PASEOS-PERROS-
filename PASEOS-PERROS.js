@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "100"
+const VERSION_APP = "101"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1872,9 +1872,23 @@ function procesarCadena(k, tramos, maxRuta) {
       if (p.tipo === "coche") {
         estado = "coche"
         if (p.saltos.some(s => s.zonaNo)) motivo = "Zona sin paseos"
-        else if (p.saltos.some(s => s.pocos)) motivo = "Pocas posiciones y saltos largos"
-        else if (p.saltos.some(s => s.atasco)) motivo = "Atasco o semáforos junto al coche"
-        else { motivo = "Más de " + A.velSostenida + " km/h seguidos"; fuerte = 1 }
+        else {
+          // «fuerte» se decide igual que antes (solo cambia el texto del motivo)
+          if (!p.saltos.some(s => s.pocos) && !p.saltos.some(s => s.atasco)) fuerte = 1
+          // v101: el motivo es el que más km pesa en el trozo (antes bastaba un solo salto: un viaje en directo con 293 posiciones
+          // salía como «Pocas posiciones y saltos largos»), y cada regla con su propio texto (antes tres reglas compartían ese)
+          const pesos = {}
+          for (const s of p.saltos) {
+            if (!s.coche) continue
+            const k = s.aprendido ? "apr" : (s.pocos ? (s.kmRacha ? "recto" : "pocos") : (s.atasco ? "atasco" : "rapido"))
+            pesos[k] = (pesos[k] || 0) + s.d
+          }
+          const TXT = { apr: "Aprendido: pasa por un trozo que quitaste a mano", recto: "Va recto y deprisa, como por una carretera", pocos: "Pocas posiciones y saltos largos",
+            atasco: "Atasco o semáforos junto al coche", rapido: "Más de " + A.velSostenida + " km/h seguidos" }
+          let mejor = "", kmMejor = -1
+          for (const k of ["apr", "rapido", "recto", "pocos", "atasco"]) if (pesos[k] != null && pesos[k] > kmMejor) { mejor = k; kmMejor = pesos[k] }
+          motivo = TXT[mejor] || TXT.rapido
+        }
       }
       else if (biciTipo === 2) estado = km > A.maxKmBici ? "largo" : "ok"
       else if (enLugar) estado = km > A.maxKmPorPaseo ? "largo" : "ok"
