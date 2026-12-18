@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "79"
+const VERSION_APP = "80"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -166,6 +166,7 @@ const respirar = async () => {
 }
 const HIST_PET = [], HIST_PRIO = []
 let VIVO_ON = false
+let PAUSA_CMD = 0 // v80: al pulsar luz o sonido, el directo deja de preguntar unos segundos para que la orden pase la primera
 async function turno(prio) {
   if (CANCELADO) throw new Error("cancelado")
   if (!prio) pausaSiDirecto()
@@ -12216,10 +12217,11 @@ async function principal() {
     const nombre = ((leerJSON(F_PERROS, {}).lista || []).find(p => p.id === m.id) || {}).nombre || "el collar"
     const que = m.cmd === "led" ? "la luz" : "el sonido"
     const seguro = async (ruta, tk) => { try { return await get(ruta, tk, true) } catch (e) { if (e.auth || e.limite) throw e; return null } }
+    PAUSA_CMD = Date.now() + 20000
     try {
       const tk = await login()
       let aviso = ""
-      if (m.on) {
+      if (m.on && !VIVO_ON) { // v80: en el directo ya se sabe que los collares están conectados: no se gastan dos preguntas antes de la orden
         // Antes de mandar la orden se mira si el collar puede recibirla: Tractive responde «OK» aunque el collar no se entere
         const d = await seguro("/tracker/" + m.id, tk)
         const h = await seguro("/device_hw_report/" + m.id, tk)
@@ -12235,7 +12237,7 @@ async function principal() {
       }
       // v74: con prioridad y, si Tractive pide esperar, se reintenta (antes la luz se quedaba encendida si fallaba el «apagar»)
       let r = null
-      for (let i = 0; i < 3; i++) { try { r = await get("/tracker/" + m.id + "/command/" + ruta + "/" + (m.on ? "on" : "off"), tk, true); break } catch (e) { if (!e.limite || i === 2) throw e; await js("toast(" + JSON.stringify("Tractive pide esperar: lo intento otra vez en " + (i + 1) * 10 + " s") + ")"); await esperar((i + 1) * 10000) } }
+      for (let i = 0; i < 3; i++) { try { r = await get("/tracker/" + m.id + "/command/" + ruta + "/" + (m.on ? "on" : "off"), tk, true); break } catch (e) { if (!e.limite || i === 2) throw e; const sg = Math.min(30, Math.max((i + 1) * 8, e.espera || 0)); PAUSA_CMD = Date.now() + sg * 1000 + 15000; await js("toast(" + JSON.stringify("💡 Tractive va con retraso: lo intento otra vez en " + sg + " s, no hace falta volver a pulsar") + ")"); await esperar(sg * 1000) } }
       if (m.cmd === "led") lucesPoner(m.id, m.on, true)
       const pendiente = r && (r.pending === true || /PENDING/i.test(String(r.state || r.status || "")))
       if (!aviso && pendiente) aviso = (VIVO_ON ? "Orden enviada a " + nomBonito(nombre) + " · tarda unos segundos en llegar al collar" : "Orden enviada · el collar de " + nomBonito(nombre) + " la hará cuando se conecte") // v79
@@ -12337,7 +12339,7 @@ async function principal() {
     finally { seguirEnCurso = false }
   }
   let vivo = null, ultVivo = 0, ultRapido = 0, vivoEnCurso = false, pausaVivo = 0, fallosVivo = 0, ubicEnCurso = false
-  const puedeVivo = () => vivo && !vivoEnCurso && Date.now() >= pausaVivo
+  const puedeVivo = () => vivo && !vivoEnCurso && Date.now() >= pausaVivo && Date.now() >= PAUSA_CMD
   // Diagnóstico del directo: lo que va pasando, para verlo en el panel
   const diagV = { pos: {}, n: {}, err: "", tDatos: 0, tPos: 0 }
   async function mandarDiag() { if (abierto && vivo) await js("vivoDiag(" + JSON.stringify(Object.assign({}, diagV, { pausa: pausaVivo > Date.now() ? pausaVivo : 0, bloqueo: bloqueado() })) + ")") }
