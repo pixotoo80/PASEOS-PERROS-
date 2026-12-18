@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "84"
+const VERSION_APP = "85"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -252,6 +252,8 @@ const F_ULTIMO = fm.joinPath(DIR, "ultimo.json")
 const F_SYNC = fm.joinPath(DIR, "sync.json")
 const F_CORR = fm.joinPath(DIR, "correcciones.json")
 const F_EDIC = fm.joinPath(DIR, "ediciones.json")
+// v85: cada corrección tuya (sin ubicaciones) para que la revisión automática aprenda de ellas
+const F_APRENDE = fm.joinPath(DIR, "aprende.json")
 const F_PREV = fm.joinPath(DIR, "script_anterior.js")    // la versión anterior del script, por si la nueva fallara
 const F_ACT = fm.joinPath(DIR, "actualizacion.json")     // de qué versión a cuál se actualizó sola
 const F_USR = fm.joinPath(DIR, "usuario.json")       // tus ajustes: objetivos, avisos, cartilla, tus km…
@@ -383,7 +385,10 @@ function aplicarEdic(datos, lista) {
   lista = lista || leerEdic()
   for (const x of datos.paseos) {
     const m = (x.inicio + x.fin) / 2
-    const e = lista.find(e => e.perro === x.perro && ((m >= e.inicio && m <= e.fin) || ((e.inicio + e.fin) / 2 >= x.inicio && (e.inicio + e.fin) / 2 <= x.fin)))
+    let e = lista.find(e => e.perro === x.perro && ((m >= e.inicio && m <= e.fin) || ((e.inicio + e.fin) / 2 >= x.inicio && (e.inicio + e.fin) / 2 <= x.fin)))
+    // v85: si la app ya ha partido ese trayecto sola (p. ej. quitando el coche que aprendió), el dibujo antiguo ya no le vale
+    // a cada trozo: se aplicaría entero a uno de ellos y contaría doble
+    if (e && (x.fin - x.inicio) < 0.8 * (e.fin - e.inicio)) e = null
     if (e) {
       if (!x.rutaOrig) { x.rutaOrig = x.ruta; x.kmOrig = x.km }
       x.ruta = e.ruta; x.km = e.km; x.editado = 1
@@ -1664,6 +1669,15 @@ function marcarSolapeCoche(tramos) {
   }
 }
 
+let TROZOS_COCHE = null, TROZOS_COCHE_T = 0
+function trozosCocheAprendidos() {
+  if (TROZOS_COCHE && Date.now() - TROZOS_COCHE_T < 60000) return TROZOS_COCHE
+  const l = []
+  try { for (const e of leerEdic()) for (const q of (e.quitados || [])) if (q && q.length >= 2) l.push(cajaRuta(q, 0.0006)) } catch (er) {}
+  TROZOS_COCHE = l; TROZOS_COCHE_T = Date.now()
+  return l
+}
+function dentroCaja(q, c) { return q[0] >= c.a && q[0] <= c.b && q[1] >= c.c && q[1] <= c.d }
 function procesarCadena(k, tramos, maxRuta) {
   const A = AJUSTES
   {
@@ -1714,6 +1728,17 @@ function procesarCadena(k, tramos, maxRuta) {
       i = j
     }
 
+    // 4c) v85 · CEREBRO: los trozos que quitaste a mano de un paseo (coche, carretera) se aprenden. Si se vuelve a pasar por
+    //     ellos a velocidad de coche (≥12 km/h), es el coche, sin que tengas que corregirlo otra vez. Nunca dentro de un Lugar de paseo.
+    const tc = trozosCocheAprendidos()
+    if (tc.length) for (let i = 0; i < saltos.length; i++) {
+      const s = saltos[i]
+      if (s.coche || s.v < 12 || s.v >= 200) continue
+      const a = k[i].latlong, b = k[i + 1].latlong
+      if (lugarDe(a) || lugarDe(b)) continue
+      if (tc.some(t => dentroCaja(a, t) && dentroCaja(b, t) && distARuta(a, t.r) <= 60 && distARuta(b, t.r) <= 60)) { s.coche = true; s.pocos = true; s.aprendido = true }
+    }
+
     // 5) Trocear en tramos de paseo / coche, buscar atascos y semáforos, y volver a trocear
     let piezas = trocear(k, saltos)
     detectarAtascos(piezas)
@@ -1752,7 +1777,7 @@ function procesarCadena(k, tramos, maxRuta) {
         // v84: pero no se perdona lo que ningún perro hace: con pocas posiciones, a ≥15 km/h, un salto de 1 km o más entre dos puntos
         // o 2 km o más casi en línea recta. Los sprints de 25–30 km/h en La Roda o en pistas de monte son cortos y siguen contando.
         // (En el directo Tractive corta a menudo y un viaje en coche queda en pocos puntos separados: así se coló Paseo de la Roda → Figueras)
-        const cocheClaro = s.pocos && s.v >= 15 && (s.d >= 1 || (s.kmRacha || 0) >= 2)
+        const cocheClaro = s.aprendido || (s.pocos && s.v >= 15 && (s.d >= 1 || (s.kmRacha || 0) >= 2))
         if (s.coche && s.v <= A.velCocheSeguro + 8 && !cocheClaro) { s.coche = false; s.atasco = false; s.pocos = false; tocaBici = true }
         return
       }
@@ -8627,7 +8652,7 @@ $('edDiaBtn').onclick = function () {
 };
 // v82: editor más cómodo. «Quitar un trozo»: tocas en la línea dónde empieza y dónde acaba lo que sobra (coche, salto del GPS),
 // se ve en rojo con sus km y se quita con un botón. Hay «Deshacer» para cada cambio y la app sugiere el trozo más raro.
-function edGuardarHist() { var E = EDIT; E.hist = E.hist || []; E.hist.push({ pts: E.pts.map(function (q) { return q.slice(); }), salto: E.salto || 0 }); if (E.hist.length > 30) E.hist.shift(); }
+function edGuardarHist() { var E = EDIT; E.hist = E.hist || []; E.hist.push({ pts: E.pts.map(function (q) { return q.slice(); }), salto: E.salto || 0, quitados: (E.quitados || []).slice() }); if (E.hist.length > 30) E.hist.shift(); }
 function edMarcar(idx) {
   var E = EDIT;
   if (E.a < 0 || E.b >= 0) { E.a = idx; E.b = -1; }
@@ -8712,7 +8737,7 @@ function pintarFormEdit() {
   }
   f.innerHTML = cab + h;
   var hecho = function () { pintarEdicion(); pintarFormEdit(); };
-  if ($('edDeshacer')) $('edDeshacer').onclick = function () { var u = E.hist.pop(); if (!u) return; E.pts = u.pts; E.salto = u.salto; E.sel = -1; E.a = E.b = -1; hecho(); };
+  if ($('edDeshacer')) $('edDeshacer').onclick = function () { var u = E.hist.pop(); if (!u) return; E.pts = u.pts; E.salto = u.salto; E.quitados = u.quitados || []; E.sel = -1; E.a = E.b = -1; hecho(); };
   if ($('edTrozo')) $('edTrozo').onclick = function () { E.modo = 'trozo'; E.sel = -1; E.a = E.b = -1; hecho(); };
   if ($('edSos')) $('edSos').onclick = function () { var q = edSospechoso(); if (!q) return; E.modo = 'trozo'; E.sel = -1; E.a = q.a; E.b = q.b; hecho(); mapa.fitBounds(E.pts.slice(q.a, q.b + 1), { padding: [70, 40], maxZoom: 17 }); };
   if ($('edTrozoNo')) $('edTrozoNo').onclick = function () { E.modo = null; E.a = E.b = -1; hecho(); };
@@ -8720,6 +8745,11 @@ function pintarFormEdit() {
     var a = Math.min(E.a, E.b), b = Math.max(E.a, E.b);
     if (b - a < 1) { toast('Elige dos sitios distintos'); return; }
     edGuardarHist();
+    // El trozo quitado se aprende como camino de coche (si se vuelve a pasar por él a velocidad de coche, se corta solo)
+    // (con los puntos originales del GPS, no los simplificados, para que encaje bien la próxima vez)
+    var cercaO = function (q) { var r = E.x.ruta, bi = 0, bd = Infinity; for (var k = 0; k < r.length; k++) { var dd = distM(r[k], q); if (dd < bd) { bd = dd; bi = k; } } return bi; };
+    var oa = cercaO(E.pts[a]), ob = cercaO(E.pts[b]), tro = oa !== ob ? E.x.ruta.slice(Math.min(oa, ob), Math.max(oa, ob) + 1) : E.pts.slice(a, b + 1);
+    E.quitados = (E.quitados || []).concat([tro.map(function (q) { return [+(+q[0]).toFixed(6), +(+q[1]).toFixed(6)]; })]);
     // Lo de en medio se quita; el salto entre los dos extremos se dibuja pero no cuenta en los km
     E.salto = (E.salto || 0) + distM(E.pts[a], E.pts[b]) / 1000;
     E.pts = E.pts.slice(0, a + 1).concat(E.pts.slice(b)); E.modo = null; E.a = E.b = -1; E.sel = -1; hecho();
@@ -8735,7 +8765,9 @@ function pintarFormEdit() {
     var km = +kmEdit().toFixed(3), x = E.x;
     var y = D.paseos.filter(function (q) { return q.perro === x.perro && q.inicio === x.inicio; })[0] || x;
     var ed = { perro: y.perro, inicio: y.inicio, fin: y.fin, ruta: E.pts, km: km };
+    if (E.quitados && E.quitados.length) ed.quitados = E.quitados;
     COLA.push({ tipo: 'edicion', ed: ed });
+    aprende(y, E.quitados && E.quitados.length ? 'trozo' : 'retoque', km);
     y.ruta = E.pts; y.km = km; y.editado = 1;
     if (y.mov > 0) y.velMedia = +(km / (y.mov / 3600)).toFixed(1);
     salirEdicion();
@@ -9502,6 +9534,13 @@ var PINTA_VEZ = 0;
 
 // ---------- correcciones a mano ----------
 var DESHACER = null;
+// v85: cada corrección se apunta (sin ubicaciones) para que la app y la revisión automática aprendan de ella
+function aprende(x, que, km2) {
+  try {
+    COLA.push({ tipo: 'aprende', c: { perro: nomC(PERROS[x.perro]), que: que, app: x.estadoAuto || x.estado, motivo: (x.motivo || '').slice(0, 120), km: x.km, km2: km2,
+      vm: x.velMedia, vmax: x.velMax, hora: hora(x.inicio), min: Math.round((x.fin - x.inicio) / 60) } });
+  } catch (e) {}
+}
 function marcar(x, estado, sinDeshacer) {
   if (!sinDeshacer) DESHACER = { x: x, antes: CORR.filter(function (c) { return c.perro === x.perro && (x.inicio + x.fin) / 2 >= c.inicio && (x.inicio + x.fin) / 2 <= c.fin; }) };
   var m = (x.inicio + x.fin) / 2;
@@ -9513,6 +9552,7 @@ function marcar(x, estado, sinDeshacer) {
       u.aciertos = l.slice(-100); COLA.push({ tipo: 'usr', cambios: { aciertos: u.aciertos } });
     }
   } catch (e) {}
+  aprende(x, estado || 'deshacer');
   CORR = CORR.filter(function (c) { return !(c.perro === x.perro && m >= c.inicio && m <= c.fin); });
   if (estado) CORR.push({ perro: x.perro, inicio: x.inicio, fin: x.fin, estado: estado });
   COLA.push({ tipo: 'corr', lista: CORR });
@@ -11496,8 +11536,28 @@ async function ghPeticion(metodo, ruta, cuerpo, tok) {
   let j = null; try { j = await r.loadJSON() } catch (e) {}
   return { st: r.response ? r.response.statusCode : 0, j }
 }
+// v85: tus correcciones (sin ubicaciones: solo km, velocidades, hora y por qué la app decidió lo que decidió) van a una
+// incidencia «Aprendizaje app v…» para que la revisión automática busque patrones y afine las reglas
+async function enviarAprendeGH() {
+  const env = leerJSON(F_ERR_ENV, {}) || {}
+  if (env.tA && Date.now() - env.tA < 6 * 3600000) return 0 // como mucho cada 6 horas
+  const l = (leerJSON(F_APRENDE, []) || []).filter(x => x.t > (env.aprHasta || 0))
+  env.tA = Date.now()
+  if (!l.length) { guardarJSON(F_ERR_ENV, env); return 0 }
+  const QUE = { coche: "Fue en coche", ok: "Fue un paseo", borrado: "Borrado", deshacer: "Deshecho", trozo: "Trozo quitado", retoque: "Retocado a mano" }
+  const c = v => v == null ? "" : String(v).replace(/\|/g, "/").replace(/\n/g, " ")
+  const cuerpo = "Correcciones hechas a mano en la app (para aprender). Sin ubicaciones.\n\n- Versión: " + VERSION_APP + "\n\n| Cuándo | Perro | Corrección | La app dijo | Motivo de la app | km antes → después | Media / máx km/h | Hora del paseo | Duración |\n|---|---|---|---|---|---|---|---|---|\n" +
+    l.map(x => "| " + new Date(x.t).toLocaleString("es-ES") + " | " + c(x.perro) + " | " + c(QUE[x.que] || x.que) + " | " + c(x.app) + " | " + errLimpio(x.motivo || "") + " | " + c(x.km) + (x.km2 != null ? " → " + c(x.km2) : "") + " | " + c(x.vm) + " / " + c(x.vmax) + " | " + c(x.hora) + " | " + c(x.min) + " min |").join("\n")
+  const titulo = "Aprendizaje app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · " + l.length + (l.length === 1 ? " corrección" : " correcciones")
+  try {
+    const r = await ghPeticion("POST", "/repos/" + GH_REPO + "/issues", { title: titulo, body: cuerpo }, Keychain.get(KC_GH))
+    if (r.st === 201) { env.aprHasta = Math.max.apply(null, l.map(x => x.t)); guardarJSON(F_ERR_ENV, env); traza("Correcciones enviadas a GitHub (" + l.length + ")"); return l.length }
+  } catch (e) {}
+  guardarJSON(F_ERR_ENV, env); return 0
+}
 async function enviarErroresGH(forzar) {
   if (!Keychain.contains(KC_GH)) return 0
+  try { await enviarAprendeGH() } catch (e) {}
   const env = leerJSON(F_ERR_ENV, {}) || {}
   if (!forzar && env.t && Date.now() - env.t < 3600000) return 0 // como mucho una vez por hora
   const desde = env.hasta || 0
@@ -12058,7 +12118,13 @@ async function principal() {
         try { if (typeof programarCartilla === "function") await programarCartilla() } catch (e) {}
         await js("typeof usrGuardado==='function'&&usrGuardado()")
       }
+      else if (m.tipo === "aprende") {
+        const l = leerJSON(F_APRENDE, []) || []
+        l.push(Object.assign({ t: Date.now(), v: VERSION_APP }, m.c || {}))
+        guardarJSON(F_APRENDE, l.slice(-300))
+      }
       else if (m.tipo === "edicion" || m.tipo === "edicionQuitar") {
+        TROZOS_COCHE = null
         const mid = e => (e.inicio + e.fin) / 2
         const ed = m.tipo === "edicion" ? m.ed : m
         let l = leerEdic().filter(e => !(e.perro === ed.perro && mid(e) >= ed.inicio - 60 && mid(e) <= ed.fin + 60))
