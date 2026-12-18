@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "76"
+const VERSION_APP = "77"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -8349,6 +8349,16 @@ window.ponerVivo = function (d) {
   pintarVivo(); reloj();
 };
 window.vivoAviso = function (t) { $('vSub').textContent = t; };
+// v77: lo que has andado tú según el GPS del iPhone (sale sobre todo cuando Tractive no deja preguntar)
+window.vivoRespaldo = function (o) {
+  try {
+    var e = document.getElementById('vRespaldo');
+    if (!e) { e = document.createElement('div'); e.id = 'vRespaldo'; e.className = 'vsub'; e.style.marginTop = '4px'; var s = $('vSub'); s.parentNode.insertBefore(e, s.nextSibling); }
+    e.style.display = (o.km > 0.02 || o.corta) ? '' : 'none';
+    e.textContent = '📱 Tú, con el GPS del iPhone: ' + o.km.toFixed(2).replace('.', ',') + ' km' + (o.corta ? ' · los km de los perros saldrán en el historial cuando Tractive deje' : '');
+  } catch (x) {}
+  return 'ok';
+};
 window.vivoDiag = function (g) {
   if (!VIVO) return 'ok';
   VIVO.diag = g;
@@ -12238,6 +12248,13 @@ async function principal() {
       if (precisa) Location.setAccuracyToBest(); else Location.setAccuracyToTenMeters()
       const l = await Promise.race([Location.current(), esperar(precisa ? 8000 : 6000).then(() => { throw new Error("tiempo") })])
       if (l) { ultYo = { lat: +l.latitude.toFixed(5), lon: +l.longitude.toFixed(5), t: Date.now() }; try { guardarJSON(F_YO, ultYo) } catch (e) {} }
+      // v77: respaldo con el GPS del iPhone: si Tractive no deja preguntar, al menos se ve lo que has andado tú (vas con ellos)
+      if (l && vivo && l.horizontalAccuracy != null && l.horizontalAccuracy <= 35) {
+        const R = vivo.yo = vivo.yo || { km: 0, ref: null }, q = { la: l.latitude, lo: l.longitude, t: Date.now() }
+        if (!R.ref) R.ref = q
+        else { const dk = distanciaKm([R.ref.la, R.ref.lo], [q.la, q.lo]), dt = (q.t - R.ref.t) / 1000; if (dk * 1000 >= Math.max(8, l.horizontalAccuracy * 0.6) && dt > 0) { if (dk / (dt / 3600) <= 30) R.km += dk; R.ref = q } }
+        if (abierto && hayPanel) await jsT("typeof vivoRespaldo==='function'&&vivoRespaldo(" + JSON.stringify({ km: +R.km.toFixed(2), corta: pausaVivo > Date.now() || !!vivo.tras429 }) + ")")
+      }
       if (abierto && hayPanel && l) await jsT("ponerYo(" + JSON.stringify({ lat: l.latitude, lon: l.longitude, prec: l.horizontalAccuracy, t: Date.now() }) + ")")
       // v53: nombre del sitio donde estás (para la pestaña Tiempo); se busca como mucho cada 10 min o si te has movido
       if (l && abierto && hayPanel && (!lugarYo || Date.now() - lugarYo.t > 600000 || distanciaKm([lugarYo.lat, lugarYo.lon], [l.latitude, l.longitude]) > 2)) {
@@ -12322,7 +12339,7 @@ async function principal() {
     try { const s0 = leerJSON(F_SYNC, {}) || {}; s0.t429 = Date.now(); guardarJSON(F_SYNC, s0); TENSO_C = null } catch (x) {} // v75: el resto del directo va más despacio un rato
     const ms = Math.min(300000, 30000 * Math.pow(2, Math.min(fallosVivo, 5) - 1))
     pausaVivo = Date.now() + Math.max(ms, (e.espera || 0) * 1000)
-    if (vivo) vivo.liveOn = 0 // al acabar la espera se vuelve a pedir el modo en vivo a los collares
+    if (vivo) vivo.tras429 = true // v77: al volver se prueba primero solo la posición; el modo en vivo se renueva a su hora (antes se reenviaba de golpe y Tractive volvía a cortar)
     if (abierto) await js("vivoAviso(" + JSON.stringify("⏳ Tractive pide ir más despacio · vuelvo a probar a las " + horaCorta(pausaVivo) + " (intento " + fallosVivo + ")") + ")")
   }
   // Cada ~4 s: solo la última posición de cada collar, para ir dibujando el recorrido como un GPS
@@ -12342,7 +12359,7 @@ async function principal() {
         out.push({ id: p.id, lat: q.latlong[0], lon: q.latlong[1], t: q.time, prec: q.pos_uncertainty, sensor: q.sensor_used || null, alt: altDe(q), rumbo: typeof q.course === "number" && q.course >= 0 ? q.course : null })
       }
       if (abierto && out.length) await js("ponerPos(" + JSON.stringify(out) + ")")
-      diagV.tPos = Date.now(); fallosVivo = 0
+      diagV.tPos = Date.now(); fallosVivo = 0; vivo.tras429 = false
       // Si los collares llevan 90 s sin mandar posiciones nuevas, se les vuelve a pedir el modo en vivo
       // (antes solo una vez al principio; si se les caía a mitad del paseo, ya no se recuperaba)
       for (const o of out) vivo.ultNueva = Math.max(vivo.ultNueva || 0, o.t * 1000)
@@ -12364,7 +12381,7 @@ async function principal() {
     if (!final && !vivo.luz) luzAuto().catch(() => {})
     vivoEnCurso = true
     // Tractive apaga el modo en vivo pasado un rato: se le vuelve a pedir cada 4 min mientras dure el paseo
-    if (Date.now() - (vivo.liveOn || 0) > 240000) {
+    if (!vivo.tras429 && Date.now() - (vivo.liveOn || 0) > 240000) {
       try {
         const tk = await login(); const ev = await vivoComando(tk, await perrosCache(tk), true); if (abierto) await js("vivoEstado(" + JSON.stringify(ev) + ")")
         vivo.liveOn = Date.now()
@@ -12376,7 +12393,7 @@ async function principal() {
     if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // en paralelo: antes cada recogida esperaba hasta 8 s al GPS del móvil
     try {
       const tk = await login(), lista = await perrosCache(tk)
-      const pedir = final || Date.now() - (vivo.ultPedido || 0) > (tractiveTenso() ? 90000 : 50000) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
+      const pedir = final || (!vivo.tras429 && Date.now() - (vivo.ultPedido || 0) > (tractiveTenso() ? 90000 : 50000)) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
       const d = await vivoDatos(tk, lista, vivo.inicio, vivo.rastro, !pedir)
       if (pedir) vivo.ultPedido = Date.now()
       vivo.ultD = d
@@ -12527,6 +12544,7 @@ async function principal() {
     // v54: los km se recalculan cada 6 s con lo recogido (a Tractive se le pide el recorrido cada 20 s), y la posición
     // de cada collar se pide cada 5 s los 3 primeros minutos (luego cada 7 s): empieza a contar mucho antes
     // v70: si Tractive ha pedido esperar hace poco (429), se le pregunta más despacio para no volver a quedar bloqueados minutos
+    if (vivo && !ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // v77
     if (vivo && Date.now() - ultVivo > 6000) tickVivo()
     else if (vivo && Date.now() - ultRapido > (tractiveTenso() ? 15000 : (Date.now() - vivo.inicio < 180000 ? 8000 : 10000))) rapidoVivo() // v75: antes 6-8 s (10 s con límite): Tractive cortaba a menudo
   }
