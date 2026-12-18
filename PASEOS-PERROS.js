@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "99"
+const VERSION_APP = "100"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -9614,9 +9614,10 @@ var PINTA_VEZ = 0;
 // ---------- correcciones a mano ----------
 var DESHACER = null;
 // v85: cada corrección se apunta (sin ubicaciones) para que la app y la revisión automática aprendan de ella
+// v100: «La app dijo» es lo que decidió la app (estado0), no lo que había puesto el usuario a mano (antes leía estadoAuto, que no existe)
 function aprende(x, que, km2) {
   try {
-    COLA.push({ tipo: 'aprende', c: { perro: nomC(PERROS[x.perro]), que: que, app: x.estadoAuto || x.estado, motivo: (x.motivo || '').slice(0, 120), km: x.km, km2: km2,
+    COLA.push({ tipo: 'aprende', c: { perro: nomC(PERROS[x.perro]), que: que, app: x.estado0 != null ? x.estado0 : x.estado, motivo: (x.motivo || '').slice(0, 120), km: x.km, km2: km2,
       vm: x.velMedia, vmax: x.velMax, hora: hora(x.inicio), min: Math.round((x.fin - x.inicio) / 60) } });
   } catch (e) {}
 }
@@ -9626,7 +9627,7 @@ function marcar(x, estado, sinDeshacer) {
   // Se apunta si la app había acertado (para la nota de acierto)
   try {
     if (estado === 'ok' || estado === 'coche') {
-      var antes = x.estadoAuto || x.estado, u = D.usr = D.usr || {}, l = (u.aciertos || []).filter(function (a) { return a.k !== x.perro + '|' + x.inicio; });
+      var antes = x.estado0 != null ? x.estado0 : x.estado, u = D.usr = D.usr || {}, l = (u.aciertos || []).filter(function (a) { return a.k !== x.perro + '|' + x.inicio; });
       l.push({ k: x.perro + '|' + x.inicio, app: antes, real: estado, t: Date.now() });
       u.aciertos = l.slice(-100); COLA.push({ tipo: 'usr', cambios: { aciertos: u.aciertos } });
     }

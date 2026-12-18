@@ -1,4 +1,5 @@
 [
+ {"fecha":"2026-12-18","v":"100","que":"Cuando corriges un trayecto, la app apunta bien lo que había decidido ella, para aprender de sus fallos"},
  {"fecha":"2026-12-18","v":"99","que":"En Actividad, los trayectos del día salen de lo último a lo primero"},
  {"fecha":"2026-12-18","v":"98","que":"Si el mapa de carreteras no responde, se pide de otra forma más ligera, a un servidor más, y se espera un poco antes de insistir"},
  {"fecha":"2026-12-18","v":"97","que":"«Reparar ahora» manda también el detalle de los paseos de hoy de cada perro (sin ubicaciones) para encontrar la diferencia de km"},
