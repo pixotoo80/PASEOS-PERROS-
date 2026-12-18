@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "68"
+const VERSION_APP = "69"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1177,6 +1177,24 @@ function biciActiva(u) {
   return !!(r && !r[1] && Date.now() - r[0] < AJUSTES.horasModoBici * 3600000)
 }
 let RANGOS_BICI = []
+// v69: el rato del paseo en directo funciona como el modo bici para la velocidad: tú has dicho que estás paseando,
+// así que hasta 30 km/h (corriendo detrás de la furgoneta, en La Roda…) es paseo, no coche. Por encima sí es coche.
+let RANGOS_DIR = []
+function rangosDirecto() {
+  const u = leerUsr(), ahora = Date.now(), maxMs = 6 * 3600000
+  return (Array.isArray(u.directos) ? u.directos : []).filter(r => Array.isArray(r) && r[0] > 0)
+    .map(r => [r[0], Math.min(r[1] || ahora, r[0] + maxMs)]).filter(r => r[1] > r[0])
+}
+function enDirecto(t) { const ms = t * 1000; for (const r of RANGOS_DIR) if (ms >= r[0] && ms <= r[1]) return true; return false }
+let CACHE_DIR = null
+function rangosDirCache() { if (!CACHE_DIR || Date.now() - CACHE_DIR.t > 15000) CACHE_DIR = { t: Date.now(), r: rangosDirecto() }; return CACHE_DIR.r }
+function marcarDirecto(on, ini) {
+  const u = leerUsr(); u.directos = Array.isArray(u.directos) ? u.directos : []
+  const ult = u.directos[u.directos.length - 1]
+  if (on) { if (!ult || ult[1]) u.directos.push([ini || Date.now(), null]) }
+  else if (ult && !ult[1]) ult[1] = Date.now()
+  u.directos = u.directos.slice(-300); guardarUsr(u); CACHE_DIR = null
+}
 function enBici(t) { const ms = t * 1000; for (const r of RANGOS_BICI) if (ms >= r[0] && ms <= r[1]) return true; return false }
 // Los rangos de bici que tocan esta semana entran en la versión: si cambian, esa semana se recalcula sola
 let CACHE_BICI = null
@@ -1184,7 +1202,8 @@ function rangosBiciCache() { if (!CACHE_BICI || Date.now() - CACHE_BICI.t > 3000
 function sufijoBici(inicio, fin) {
   const a = inicio.getTime(), b = fin.getTime()
   const r = rangosBiciCache().filter(x => x[1] >= a && x[0] <= b).map(x => Math.round(x[0] / 60000) + "-" + Math.round(x[1] / 60000))
-  return r.length ? "|bici:" + r.join(",") : ""
+  const d = rangosDirCache().filter(x => x[1] >= a && x[0] <= b).map(x => Math.round(x[0] / 60000) + "-" + Math.round(x[1] / 60000))
+  return (r.length ? "|bici:" + r.join(",") : "") + (d.length ? "|dir:" + d.join(",") : "")
 }
 function versionSemana(inicio, fin) { return VERSION_ANALISIS + sufijoBici(inicio, fin) }
 function versionValida(v, inicio, fin) { const suf = sufijoBici(inicio, fin); return v === VERSION_ANALISIS + suf || v === VERSION_ANALISIS_43 + suf }
@@ -1520,6 +1539,7 @@ function anclarParadas(raw, pts) {
 function analizar(puntos, maxRuta) {
   const A = AJUSTES
   try { RANGOS_BICI = rangosBiciCache() } catch (e) { RANGOS_BICI = [] }
+  try { RANGOS_DIR = rangosDirCache() } catch (e) { RANGOS_DIR = [] }
   const pts = puntos
     .filter(puntoValido)
     .filter(p => p.pos_uncertainty == null || p.pos_uncertainty <= A.maxIncertidumbreM)
@@ -1712,9 +1732,14 @@ function procesarCadena(k, tramos, maxRuta) {
     // 5ab) Bici: con el «Modo bici» encendido, todo lo que vaya a velocidad de perro (hasta 30 km/h) es paseo.
     //      Y lo que se reconoció solo como bici no lo puede volver a convertir en coche lo de los atascos.
     const manualBici = RANGOS_BICI.length ? k.map(p => enBici(p.time)) : null
+    const manualDir = RANGOS_DIR.length ? k.map(p => enDirecto(p.time)) : null
     let tocaBici = false
     saltos.forEach((s, i) => {
       if (s.zonaNo) return
+      if (manualDir && manualDir[i] && manualDir[i + 1] && !(manualBici && manualBici[i] && manualBici[i + 1])) {
+        if (s.coche && s.v <= A.velCocheSeguro) { s.coche = false; s.atasco = false; s.pocos = false; tocaBici = true }
+        return
+      }
       if (manualBici && manualBici[i] && manualBici[i + 1]) {
         s.biciM = true
         if (s.coche && s.v <= A.velCocheSeguro) { s.coche = false; s.atasco = false; s.pocos = false; s.bici = true; tocaBici = true }
@@ -1771,6 +1796,7 @@ function procesarCadena(k, tramos, maxRuta) {
       }
       const recto = distanciaKm(p.puntos[0].latlong, p.puntos[p.puntos.length - 1].latlong)
       const enLugar = LUGARES.length ? p.puntos.filter(q => lugarDe(q.latlong)).length / p.puntos.length >= 0.5 : false
+      const enDir = RANGOS_DIR.length && p.tipo !== "coche" ? p.puntos.filter(q => enDirecto(q.time)).length / p.puntos.length >= 0.5 : false // v69
       // En bici: con el modo bici encendido la mayor parte del rato (2), o reconocido solo por un buen trozo corriendo detrás (1)
       const kmBiciAuto = validos.filter(s => s.bici).reduce((a, s) => a + s.d, 0)
       const enRangoBici = p.tipo !== "coche" && p.saltos.filter(s => s.biciM).length / p.saltos.length >= 0.5
@@ -1797,6 +1823,7 @@ function procesarCadena(k, tramos, maxRuta) {
       else if (biciTipo === 2) estado = km > A.maxKmBici ? "largo" : "ok"
       else if (enLugar) estado = km > A.maxKmPorPaseo ? "largo" : "ok"
       else if (tirones) { estado = "coche"; motivo = "Tirones a más de " + A.velCocheSeguro + " km/h"; fuerte = 1 }
+      else if (enDir) estado = km > A.maxKmBici ? "largo" : "ok"
       else if (biciTipo === 1) estado = km > A.maxKmBici ? "largo" : "ok"
       else if (vm > A.velMediaMaxPaseo) { estado = "coche"; motivo = "Media de " + vm.toFixed(1).replace(".", ",") + " km/h" }
       else if (km >= A.kmRectoCoche && recto / km >= A.rectitudCoche && vm >= A.velMediaRecto) { estado = "coche"; motivo = "Recto de un sitio a otro a " + vm.toFixed(1).replace(".", ",") + " km/h" }
@@ -12216,10 +12243,10 @@ async function principal() {
       if (on) {
         if (!inicio || Date.now() - inicio < 120000) { try { const u0 = leerUsr(); if (u0.yoNombre) sincCompartido([{ t: Date.now(), por: u0.yoNombre, txt: u0.yoNombre + " ha empezado un paseo con " + lista.map(p => p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase()).join(" y "), det: "Está en directo ahora mismo" }]).catch(() => {}) } catch (e) {} }
         if (!vivo) vivo = { inicio: inicio || Date.now(), rastro: {}, liveOn: Date.now() }
-        VIVO_ON = true; guardarJSON(F_VIVO, { inicio: vivo.inicio }); ultVivo = 0; ultRapido = 0; const ev = await vivoComando(tk, lista, true); await js("vivoEstado(" + JSON.stringify(ev) + ")")
+        VIVO_ON = true; guardarJSON(F_VIVO, { inicio: vivo.inicio }); try { marcarDirecto(true, vivo.inicio) } catch (e) {} ultVivo = 0; ultRapido = 0; const ev = await vivoComando(tk, lista, true); await js("vivoEstado(" + JSON.stringify(ev) + ")")
         traza("Directo encendido")
         luzAuto().catch(e => anotarError("Luces", e)) }
-      else if (vivo) { while (vivoEnCurso) await esperar(200); await tickVivo(true);
+      else if (vivo) { while (vivoEnCurso) await esperar(200); await tickVivo(true); try { marcarDirecto(false) } catch (e) {}
         try {
           const u0 = leerUsr(), ini = vivo.inicio, res = (vivo.ultD || []).map(x => { const p = lista.find(q => q.id === x.id); return p ? p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase() + " " + x.km.toFixed(1).replace(".", ",") + " km" : null }).filter(Boolean)
           if (u0.yoNombre) {
