@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "80"
+const VERSION_APP = "81"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -10320,6 +10320,17 @@ window.ghRes = function (r) {
   return 'ok';
 };
 $('ghBtn').onclick = function () { COLA.push({ tipo: 'ghConfig' }); };
+// v81: lista de arreglos hechos y botón para repararlos ya
+window.ponerArreglos = function (l) {
+  try {
+    var e = $('arrLista'); if (!e) return 'ok';
+    if (!l || !l.length) { e.textContent = 'Todavía no hay arreglos.'; return 'ok'; }
+    e.innerHTML = l.slice(0, 15).map(function (a) { var f = String(a.fecha || '').split('-'); return '<div style="padding:5px 0;border-bottom:1px solid var(--line)"><b>v' + esc(a.v || '') + '</b> · <span style="opacity:.7">' + (f.length === 3 ? f[2] + '/' + f[1] : esc(a.fecha || '')) + '</span><br>' + esc(a.que || '') + '</div>'; }).join('');
+  } catch (x) {}
+  return 'ok';
+};
+$('repYa').onclick = function () { COLA.push({ tipo: 'repararYa' }); toast('🔧 Mandando los errores y abriendo Claude…'); };
+setTimeout(function () { try { COLA.push({ tipo: 'arreglos' }); } catch (e) {} }, 5000);
 $('ghOff').onclick = function () { COLA.push({ tipo: 'ghQuitar' }); };
 setTimeout(function () { try { COLA.push({ tipo: 'ghEstado' }); } catch (e) {} }, 4000);
 $('revBtn2').onclick = function () { COLA.push({ tipo: 'revisarPerros' }); $('revRes').innerHTML = '<div class="dim" style="margin-top:8px">Preguntando a Tractive por cada collar…</div>'; };
@@ -11298,7 +11309,7 @@ ${cabeceraLibs(libs)}
 <div class="card"><h2>Histórico <span class="sub" id="histSub"></span></h2><div class="chips infChips" id="histRap" style="margin-bottom:12px"></div><div id="hist"></div></div>
 <div class="pie">Tractive solo da el resumen del día en curso: se guarda cada vez que se abre la app o se actualiza el widget. Con el widget en la pantalla de inicio, el historial se completa solo.<br>El movimiento por horas sale del GPS del collar (en casa, con la zona de ahorro, apenas manda posiciones).</div></div>
 <div id="tabCartilla"><div class="chips" id="cartPerros" style="margin-top:0"></div><div id="cart"></div></div>
-<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🧾 Registro de errores</h2><div class="dim">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div><div style="margin-top:10px"><b style="font-size:14px">🤖 Arreglo automático</b><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
+<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🧾 Registro de errores</h2><div class="dim">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div><div style="margin-top:10px"><b style="font-size:14px">🤖 Arreglo automático</b><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div><button class="emMapa" id="repYa" style="margin-top:10px;width:100%">🔧 Reparar ahora</button><div class="dim" style="font-size:12px;margin-top:4px">Manda los errores y abre Claude con la orden ya escrita: solo tienes que pulsar enviar.</div><div style="margin-top:12px"><b style="font-size:14px">✅ Arreglados</b><div id="arrLista" class="dim" style="font-size:13px;margin-top:4px">Cargando…</div></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
 <div class="emBtns"><button id="emPerdido" class="emRojo">🆘 Perro perdido</button><button id="emVet">🏥 Veterinarios cerca</button><button id="emSitios">💧 Fuentes y parques</button></div>
 <div id="emPerros"></div><div id="cercaLista"></div></div>
 <div class="card" id="ajCard"><h2>Objetivos y avisos <span class="sub">en este móvil</span></h2><div id="aj"></div></div>
@@ -11887,6 +11898,13 @@ async function principal() {
       else if (m.tipo === "verErrores") { const l = (leerJSON(F_ERRORES, []) || []).filter(x => Date.now() - x.t < 86400000); await js("verErrores(" + JSON.stringify(l) + ")") }
       else if (m.tipo === "ghConfig") { const r = await ghConfigurar(); await js("ghRes(" + JSON.stringify(Object.assign(r, ghEstado())) + ")") }
       else if (m.tipo === "ghQuitar") { if (Keychain.contains(KC_GH)) Keychain.remove(KC_GH); await js("ghRes(" + JSON.stringify(Object.assign({ msg: "Envío automático desactivado" }, ghEstado())) + ")") }
+      else if (m.tipo === "arreglos") { try { const r = new Request(GH_RAW + "arreglos.json?t=" + Date.now()); r.timeoutInterval = 10; const l = await r.loadJSON(); guardarJSON(fm.joinPath(DIR, "arreglos.json"), l); await js("ponerArreglos(" + JSON.stringify(l) + ")") } catch (e) { await js("ponerArreglos(" + JSON.stringify(leerJSON(fm.joinPath(DIR, "arreglos.json"), []) || []) + ")") } }
+      else if (m.tipo === "repararYa") {
+        let n = 0; try { n = await enviarErroresGH(true) } catch (e) {}
+        const orden = "Revisa y arregla ahora los errores de mi app PASEOS PERROS siguiendo las instrucciones del archivo REPARAR.md de este repositorio." + (n ? " Acabo de mandar " + n + (n === 1 ? " tipo" : " tipos") + " de error nuevos." : "")
+        const url = "https://claude.ai/code/new?q=" + encodeURIComponent(orden) + "&repo=" + encodeURIComponent(GH_REPO) + "&branch=main"
+        Safari.open(url)
+      }
       else if (m.tipo === "ghEstado") { await js("ghRes(" + JSON.stringify(ghEstado()) + ")") }
       else if (m.tipo === "borrarErrores") { guardarJSON(F_ERRORES, []); await js("toast('Registro de errores vaciado')") }
       else if (m.tipo === "probarCopia") { try { await js("copiaRes(" + JSON.stringify(await probarCopia()) + ")") } catch (e) { anotarError("Probar copia", e); await js("copiaRes(" + JSON.stringify("⚠️ " + e.message) + ")") } }
