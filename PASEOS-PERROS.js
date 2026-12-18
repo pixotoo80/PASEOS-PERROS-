@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "70"
+const VERSION_APP = "71"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1739,7 +1739,8 @@ function procesarCadena(k, tramos, maxRuta) {
     saltos.forEach((s, i) => {
       if (s.zonaNo) return
       if (manualDir && manualDir[i] && manualDir[i + 1] && !(manualBici && manualBici[i] && manualBici[i + 1])) {
-        if (s.coche && s.v <= A.velCocheSeguro) { s.coche = false; s.atasco = false; s.pocos = false; tocaBici = true }
+        // v71: en el directo se aguanta hasta 38 km/h: un sprint de podenco o un salto del GPS no convierte el paseo en coche
+        if (s.coche && s.v <= A.velCocheSeguro + 8) { s.coche = false; s.atasco = false; s.pocos = false; tocaBici = true }
         return
       }
       if (manualBici && manualBici[i] && manualBici[i + 1]) {
@@ -1807,8 +1808,9 @@ function procesarCadena(k, tramos, maxRuta) {
       const biciTipo = p.tipo === "coche" ? 0 : (enRangoBici && (kmBiciAuto > 0 || vmB > A.velMediaMaxPaseo || km > A.maxKmPorPaseo) ? 2 : (km > 0 && kmBiciAuto / km >= 0.3 ? 1 : 0))
       // Tirones a velocidad de coche dentro del «paseo» (conduciendo por el pueblo: arranca, frena en la rotonda, vuelve a arrancar…)
       let rachas = 0, kmRachas = 0, kmRacha = 0, maxRacha = 0
+      const limRacha = enDir ? A.velCocheSeguro + 8 : A.velCocheSeguro
       for (const s of p.saltos.concat([{ v: 0, d: 0 }])) {
-        if (s.v > A.velCocheSeguro && s.v < 200) { kmRacha += s.d; continue }
+        if (s.v > limRacha && s.v < 200) { kmRacha += s.d; continue }
         if (kmRacha >= 0.05) { rachas++; kmRachas += kmRacha; maxRacha = Math.max(maxRacha, kmRacha) }
         kmRacha = 0
       }
