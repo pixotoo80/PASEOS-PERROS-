@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "105"
+const VERSION_APP = "106"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5040,14 +5040,15 @@ function paseosEn(r, ok, perro) {
 // Cartilla: cuidados. Más: collares, emergencias, lugares y ajustes.
 // El tiempo y todo lo que depende de él (calor, mejores horas, temporada de procesionaria y garrapatas) va en su pestaña
 var CARTAS_TIEMPO = ['tiempoCard', 'semanaCard', 'tempCard', 'procCard'];
-var CARTAS_HOY = ['saludoCard', 'wrapCard', 'perrosDia', 'kmDeCard', 'tareasCard', 'raroCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'dueloCard', 'apuCard', 'ahoraCard'];
+// v106: el Duelo, justo debajo de los km de cada uno (petición del usuario: más arriba, más visible)
+var CARTAS_HOY = ['saludoCard', 'wrapCard', 'perrosDia', 'dueloCard', 'kmDeCard', 'tareasCard', 'raroCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'ahoraCard'];
 function layout() {
   var dia = S.tipo === 'dia';
   document.body.classList.toggle('dia', dia);
   var orden = TAB === 'hoy' ? CARTAS_HOY : TAB === 'tiempo' ? CARTAS_TIEMPO
     : dia ? ['revCard', 'resumen', 'grafDiaCard', 'paseosCard', 'descCard']
-    : (S.tipo === 'semana' || S.tipo === 'mes') ? ['revCard', 'resumen', 'vsCard', 'duelo2Card', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'diasCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard', 'descCard']
-    : ['resumen', 'vsCard', 'duelo2Card', 'libroCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'medCard', 'compCard', 'diasCard', 'recsCard', 'favCard', 'lugStatCard', 'yoCard', 'descCard'];
+    : (S.tipo === 'semana' || S.tipo === 'mes') ? ['revCard', 'resumen', 'duelo2Card', 'vsCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'diasCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard', 'descCard']
+    : ['resumen', 'duelo2Card', 'vsCard', 'libroCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'medCard', 'compCard', 'diasCard', 'recsCard', 'favCard', 'lugStatCard', 'yoCard', 'descCard'];
   ['resumen', 'vsCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'duelo2Card', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
     var e = $(id); if (!e) return;
     var i = orden.indexOf(id);
