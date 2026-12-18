@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "86"
+const VERSION_APP = "87"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -11558,7 +11558,7 @@ async function ghPeticion(metodo, ruta, cuerpo, tok) {
 // incidencia «Aprendizaje app v…» para que la revisión automática busque patrones y afine las reglas
 async function enviarAprendeGH() {
   const env = leerJSON(F_ERR_ENV, {}) || {}
-  if (env.tA && Date.now() - env.tA < 6 * 3600000) return 0 // como mucho cada 6 horas
+  if (env.tA && Date.now() - env.tA < 1800000) return 0 // v87: como mucho cada 30 min (antes 6 h)
   const l = (leerJSON(F_APRENDE, []) || []).filter(x => x.t > (env.aprHasta || 0))
   env.tA = Date.now()
   if (!l.length) { guardarJSON(F_ERR_ENV, env); return 0 }
@@ -11577,7 +11577,7 @@ async function enviarErroresGH(forzar) {
   if (!Keychain.contains(KC_GH)) return 0
   try { await enviarAprendeGH() } catch (e) {}
   const env = leerJSON(F_ERR_ENV, {}) || {}
-  if (!forzar && env.t && Date.now() - env.t < 3600000) return 0 // como mucho una vez por hora
+  if (!forzar && env.t && Date.now() - env.t < 1800000) return 0 // v87: como mucho cada 30 min (antes cada hora)
   const desde = env.hasta || 0
   // Los avisos de «límite de Tractive» no son fallos (la app ya espera y reintenta): no se mandan
   const l = (leerJSON(F_ERRORES, []) || []).filter(x => x.t > desde && !/límite/i.test(x.donde) && !/^Script error\.?$/.test(x.msg))
@@ -12140,6 +12140,7 @@ async function principal() {
         const l = leerJSON(F_APRENDE, []) || []
         l.push(Object.assign({ t: Date.now(), v: VERSION_APP }, m.c || {}))
         guardarJSON(F_APRENDE, l.slice(-300))
+        if (Keychain.contains(KC_GH)) enviarAprendeGH().catch(() => {}) // v87: sale enseguida si hace 30 min o más del último envío
       }
       else if (m.tipo === "edicion" || m.tipo === "edicionQuitar") {
         TROZOS_COCHE = null
