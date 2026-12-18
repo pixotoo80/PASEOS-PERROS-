@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "94"
+const VERSION_APP = "95"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -2097,12 +2097,12 @@ function compania(x, otros) {
   }
   return mejor
 }
-// v94: JUNTOS. Choco y Moa pasean juntos (dicho por el usuario: «todo el rato»). El 18/12 la app daba Choco 5,5 km y Moa 16,2 km
-// con casi el mismo tiempo en marcha (1 h 59 / 2 h 04): a menos de 3 km/h «en marcha», más lento que una persona andando,
-// así que al de menos km le faltan (collar con poca batería = pocas posiciones; rectas que recortan el recorrido).
-// Si dos perros están en el mismo paseo (a la misma hora ≥70 % y por el mismo sitio ≥70 % a menos de 120 m), con un tiempo en marcha
-// parecido, y uno suma menos de la mitad que el otro, se completa con los km del otro (en proporción a su tiempo en marcha).
-// SOLO SUBE km, nunca los baja. Se guarda el valor de antes en kmJ0 y se recalcula en cada actualización.
+// v95: JUNTOS. Choco y Moa pasean juntos «todo el rato» y, según el usuario, «lo que le sobra a uno le falta al otro»
+// (18/12: Choco 5,5 km y Moa 16,2 km con casi el mismo tiempo en marcha; los dos estaban mal y el total sí cuadraba).
+// v94 subía al de menos km hasta los del otro (inflaba el total): mal. Ahora, si dos paseos de distinto perro coinciden en hora
+// (≥70 % de cada uno), van por el mismo sitio (≥70 % a menos de 120 m) y con tiempo en marcha parecido (≥75 %), y sus km
+// difieren más de un 15 %, los dos se quedan con la media: el total no cambia. Se guarda el valor de antes en kmJ0
+// (la ficha lo dice) y se recalcula en cada actualización. Cada paseo se empareja como mucho con uno.
 function igualarJuntos(paseos) {
   for (const x of paseos) if (x.kmJ0 != null) { x.km = x.kmJ0; delete x.kmJ0; delete x.juntos; x.velMedia = x.mov > 0 ? +(x.km / (x.mov / 3600)).toFixed(1) : x.velMedia }
   const porDia = {}
@@ -2110,29 +2110,35 @@ function igualarJuntos(paseos) {
     if (x.estado !== "ok" || x.editado || !x.ruta || x.ruta.length < 2 || !(x.fin > x.inicio)) continue
     (porDia[x.dia] = porDia[x.dia] || []).push(x)
   }
-  const cambios = []
+  const usados = new Set(), pares = []
   for (const dia of Object.keys(porDia)) {
     const l = porDia[dia]
     if (l.length < 2) continue
-    for (const a of l) {
-      let mejor = 0, de = null
-      for (const b of l) {
-        if (b.perro === a.perro || b.fin <= a.inicio || b.inicio >= a.fin) continue
-        const solape = Math.min(a.fin, b.fin) - Math.max(a.inicio, b.inicio)
-        if (solape < 0.7 * (a.fin - a.inicio) || solape < 0.7 * (b.fin - b.inicio)) continue
-        const movA = a.mov || 0, movB = b.mov || 0
-        if (!(movA > 0 && movB > 0) || movA < 0.75 * movB) continue // tiempo en marcha parecido (si uno se quedó quieto, no se toca)
-        const kmB = b.km * solape / (b.fin - b.inicio) * Math.min(1, movA / movB)
-        if (!(a.km < 0.5 * kmB) || kmB <= mejor) continue
-        if (parteSobre(a.ruta, [cajaRuta(b.ruta, 0.0015)], 120) < 0.7) continue // por el mismo sitio
-        mejor = kmB; de = b
-      }
-      if (de) cambios.push([a, mejor, de.perro])
+    const cand = []
+    for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+      const a = l[i], b = l[j]
+      if (b.perro === a.perro || b.fin <= a.inicio || b.inicio >= a.fin) continue
+      const solape = Math.min(a.fin, b.fin) - Math.max(a.inicio, b.inicio)
+      if (solape < 0.7 * (a.fin - a.inicio) || solape < 0.7 * (b.fin - b.inicio)) continue
+      const movA = a.mov || 0, movB = b.mov || 0
+      if (!(movA > 0 && movB > 0) || Math.min(movA, movB) < 0.75 * Math.max(movA, movB)) continue // los dos en marcha un tiempo parecido
+      if (Math.min(a.km, b.km) >= 0.85 * Math.max(a.km, b.km)) continue // ya cuadran
+      cand.push({ a, b, solape })
+    }
+    cand.sort((p, q) => q.solape - p.solape)
+    for (const c of cand) {
+      if (usados.has(c.a) || usados.has(c.b)) continue
+      // por el mismo sitio (se mira desde los dos lados)
+      if (parteSobre(c.a.ruta, [cajaRuta(c.b.ruta, 0.0015)], 120) < 0.7 || parteSobre(c.b.ruta, [cajaRuta(c.a.ruta, 0.0015)], 120) < 0.7) continue
+      usados.add(c.a); usados.add(c.b); pares.push(c)
     }
   }
-  for (const [a, km, otro] of cambios) {
-    a.kmJ0 = a.km; a.km = +Math.min(km, AJUSTES.maxKmPorPaseo).toFixed(3); a.juntos = otro
-    a.velMedia = a.mov > 0 ? +(a.km / (a.mov / 3600)).toFixed(1) : a.velMedia
+  for (const { a, b } of pares) {
+    const media = +((a.km + b.km) / 2).toFixed(3)
+    for (const [x, otro] of [[a, b], [b, a]]) {
+      x.kmJ0 = x.km; x.km = media; x.juntos = otro.perro
+      x.velMedia = x.mov > 0 ? +(x.km / (x.mov / 3600)).toFixed(1) : x.velMedia
+    }
   }
 }
 function cerebro(paseos) {
@@ -8655,7 +8661,7 @@ function fichaTrayecto(x) {
   var html = '<div class="popP"><b><span class="dot" style="background:' + p.color + '"></span>' + esc(nomC(p)) + '<span class="popE">' + est + (x.manual ? ' · corregido' : '') + '</span></b>' +
     '<div>' + esc(fechaCorta(x.dia)) + ' · ' + hora(x.inicio) + '–' + hora(x.fin) + '</div>' +
     '<div>' + fmt(x.km, 2) + ' km · media ' + fmt(x.velMedia) + ' · máx ' + fmt(x.velMax, 0) + ' km/h</div>' +
-    (x.kmJ0 != null ? '<div class="popM">Completado con el otro collar: iban juntos y este contaba solo ' + fmt(x.kmJ0, 2) + ' km</div>' : '') +
+    (x.kmJ0 != null ? '<div class="popM">Igualado con el otro collar (iban juntos): este contaba ' + fmt(x.kmJ0, 2) + ' km</div>' : '') +
     (x.kmNo >= 0.2 ? '<div class="popM">No contados: ' + fmt(x.kmNo, 2) + ' km (saltos del GPS o a más de 30 km/h)</div>' : '') +
     (x.estado === 'ok' && x.par && x.par.length ? '<div>⏸ ' + x.par.length + (x.par.length === 1 ? ' parada' : ' paradas') + ' · ' + dur(x.par.reduce(function (a, q) { return a + q[2]; }, 0)) + '</div>' : '') +
     (function () { var rt = x.estado === 'ok' ? repartoRitmo(x) : null; if (!rt) return ''; return '<div class="ritBar">' + rt.map(function (f, i) { return f > 0.01 ? '<i style="flex:' + f.toFixed(3) + ';background:' + RITMOS[i][2] + '" title="' + RITMOS[i][1] + '"></i>' : ''; }).join('') + '</div><div class="ritTx">' + rt.map(function (f, i) { return f >= 0.08 ? Math.round(f * 100) + '% ' + RITMOS[i][1] : ''; }).filter(Boolean).join(' · ') + '</div>'; })() +
@@ -11642,17 +11648,17 @@ function resumenDiasGH() {
     for (const p of (g.perros || [])) nom[p.id] = nomBonito(p.nombre)
     const filas = {}
     for (const x of (g.paseos || []).filter(x => x.dia >= desde)) {
-      const k = x.dia + "|" + x.perro, f = filas[k] = filas[k] || { dia: x.dia, perro: nom[x.perro] || x.perro, ok: 0, coche: 0, otros: 0, no: 0, n: 0, pts: 0, seg: 0, mov: 0, motivos: {} }
+      const k = x.dia + "|" + x.perro, f = filas[k] = filas[k] || { dia: x.dia, perro: nom[x.perro] || x.perro, ok: 0, ok0: 0, coche: 0, otros: 0, no: 0, n: 0, pts: 0, seg: 0, mov: 0, motivos: {} }
       f.n++; f.no += x.kmNo || 0
-      if (x.estado === "ok") { f.ok += x.km; f.pts += x.n || 0; f.seg += Math.max(0, (x.fin || 0) - (x.inicio || 0)); f.mov += x.mov || 0 }
+      if (x.estado === "ok") { f.ok += x.km; f.ok0 += x.kmJ0 != null ? x.kmJ0 : x.km; f.pts += x.n || 0; f.seg += Math.max(0, (x.fin || 0) - (x.inicio || 0)); f.mov += x.mov || 0 }
       else if (x.estado === "coche") { f.coche += x.km; f.motivos[x.motivo || "coche"] = 1 } else f.otros += x.km
     }
     const l = Object.values(filas).sort((a, b) => a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0)
     if (!l.length) return ""
     const maxDia = {}
-    for (const f of l) maxDia[f.dia] = Math.max(maxDia[f.dia] || 0, f.ok)
-    return "\n\n### Resumen de los últimos días\n\n| Día | Perro | Paseos | km que cuentan | km en coche | km largos/borrados | km sin contar (GPS o >30 km/h) | Posiciones en paseos | Seg. entre posiciones | Min en marcha | Motivos de coche |\n|---|---|---|---|---|---|---|---|---|---|---|\n" +
-      l.map(f => "| " + f.dia + " | " + f.perro + " | " + f.n + " | " + f.ok.toFixed(2) + (maxDia[f.dia] >= 2 && f.ok < maxDia[f.dia] / 2 ? " ⚠️" : "") + " | " + f.coche.toFixed(2) + " | " + f.otros.toFixed(2) + " | " + f.no.toFixed(2) + " | " + f.pts + " | " + (f.pts > 1 ? Math.round(f.seg / f.pts) : "") + " | " + Math.round(f.mov / 60) + " | " + Object.keys(f.motivos).map(m => errLimpio(m)).join(" · ").replace(/\|/g, "/") + " |").join("\n")
+    for (const f of l) maxDia[f.dia] = Math.max(maxDia[f.dia] || 0, f.ok0)
+    return "\n\n### Resumen de los últimos días\n\n| Día | Perro | Paseos | km que cuentan | km antes de igualar (v95) | km en coche | km largos/borrados | km sin contar (GPS o >30 km/h) | Posiciones en paseos | Seg. entre posiciones | Min en marcha | Motivos de coche |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n" +
+      l.map(f => "| " + f.dia + " | " + f.perro + " | " + f.n + " | " + f.ok.toFixed(2) + " | " + f.ok0.toFixed(2) + (maxDia[f.dia] >= 2 && f.ok0 < maxDia[f.dia] / 2 ? " ⚠️" : "") + " | " + f.coche.toFixed(2) + " | " + f.otros.toFixed(2) + " | " + f.no.toFixed(2) + " | " + f.pts + " | " + (f.pts > 1 ? Math.round(f.seg / f.pts) : "") + " | " + Math.round(f.mov / 60) + " | " + Object.keys(f.motivos).map(m => errLimpio(m)).join(" · ").replace(/\|/g, "/") + " |").join("\n")
   } catch (e) { return "" }
 }
 async function enviarAprendeGH() {
