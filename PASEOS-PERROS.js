@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "102"
+const VERSION_APP = "103"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3451,6 +3451,8 @@ body.letraG .vHoja{zoom:1.08}body.letraMG .vHoja{zoom:1.16}
 .libroTxt{font-size:13.5px;line-height:1.55;color:var(--txt);background:rgba(16,24,32,.03);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:12px;font-style:italic}
 .libroTxt b{font-style:normal}
 .apuB{display:flex;gap:8px}.apuB button{flex:1;border:1px solid var(--line2);border-top:3px solid var(--c);background:rgba(16,24,32,.04);color:var(--txt);border-radius:12px;padding:12px 6px;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center}
+.duM{display:flex;justify-content:center;align-items:center;gap:14px;font-size:15px;font-weight:800;margin:0 0 6px}.duM em{font-style:normal;font-size:30px;font-weight:900}.duM i{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px}
+.cmpR b.emp{color:var(--sub);font-weight:700}.duT{font-size:13px;line-height:1.5;margin-top:8px}.duT b{font-weight:800}
 .apuEst{font-size:14px;line-height:1.45}.apuKm{display:flex;gap:16px;margin-top:8px;font-size:13px;color:var(--sub)}.apuKm span{display:flex;align-items:center}.apuKm b{color:var(--txt);margin-left:4px}
 .lv{position:relative;padding-left:4px}.lvE{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.lvE:first-child{border-top:0}
 .lvE>span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(16,24,32,.05);font-size:17px;flex:none}
@@ -4487,6 +4489,8 @@ body.letraG .vHoja{zoom:1.08}body.letraMG .vHoja{zoom:1.16}
 .libroTxt{font-size:13.5px;line-height:1.55;color:var(--txt);background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:12px;font-style:italic}
 .libroTxt b{font-style:normal}
 .apuB{display:flex;gap:8px}.apuB button{flex:1;border:1px solid var(--line2);border-top:3px solid var(--c);background:rgba(255,255,255,.04);color:var(--txt);border-radius:12px;padding:12px 6px;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center}
+.duM{display:flex;justify-content:center;align-items:center;gap:14px;font-size:15px;font-weight:800;margin:0 0 6px}.duM em{font-style:normal;font-size:30px;font-weight:900}.duM i{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px}
+.cmpR b.emp{color:var(--sub);font-weight:700}.duT{font-size:13px;line-height:1.5;margin-top:8px}.duT b{font-weight:800}
 .apuEst{font-size:14px;line-height:1.45}.apuKm{display:flex;gap:16px;margin-top:8px;font-size:13px;color:var(--sub)}.apuKm span{display:flex;align-items:center}.apuKm b{color:var(--txt);margin-left:4px}
 .lv{position:relative;padding-left:4px}.lvE{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.lvE:first-child{border-top:0}
 .lvE>span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.05);font-size:17px;flex:none}
@@ -5034,15 +5038,15 @@ function paseosEn(r, ok, perro) {
 // Cartilla: cuidados. Más: collares, emergencias, lugares y ajustes.
 // El tiempo y todo lo que depende de él (calor, mejores horas, temporada de procesionaria y garrapatas) va en su pestaña
 var CARTAS_TIEMPO = ['tiempoCard', 'semanaCard', 'tempCard', 'procCard'];
-var CARTAS_HOY = ['saludoCard', 'wrapCard', 'perrosDia', 'kmDeCard', 'tareasCard', 'raroCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'ahoraCard'];
+var CARTAS_HOY = ['saludoCard', 'wrapCard', 'perrosDia', 'kmDeCard', 'tareasCard', 'raroCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'dueloCard', 'apuCard', 'ahoraCard'];
 function layout() {
   var dia = S.tipo === 'dia';
   document.body.classList.toggle('dia', dia);
   var orden = TAB === 'hoy' ? CARTAS_HOY : TAB === 'tiempo' ? CARTAS_TIEMPO
     : dia ? ['revCard', 'resumen', 'grafDiaCard', 'paseosCard', 'descCard']
-    : (S.tipo === 'semana' || S.tipo === 'mes') ? ['revCard', 'resumen', 'vsCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'diasCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard', 'descCard']
-    : ['resumen', 'vsCard', 'libroCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'medCard', 'compCard', 'diasCard', 'recsCard', 'favCard', 'lugStatCard', 'yoCard', 'descCard'];
-  ['resumen', 'vsCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
+    : (S.tipo === 'semana' || S.tipo === 'mes') ? ['revCard', 'resumen', 'vsCard', 'dueloCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'diasCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard', 'descCard']
+    : ['resumen', 'vsCard', 'dueloCard', 'libroCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'medCard', 'compCard', 'diasCard', 'recsCard', 'favCard', 'lugStatCard', 'yoCard', 'descCard'];
+  ['resumen', 'vsCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
     var e = $(id); if (!e) return;
     var i = orden.indexOf(id);
     e.style.display = i < 0 ? 'none' : '';
@@ -6915,6 +6919,96 @@ function pintarApuesta() {
     c.innerHTML = '<div class="apuEst">Apostaste por <b style="color:' + mio.color + '">' + esc(nomC(mio)) + '</b> · ' + (empate ? 'de momento van empatados' : 'va ganando <b style="color:' + va.p.color + '">' + esc(nomC(va.p)) + '</b>' + (va.p.id === mio.id ? ' 😄' : ' 😬')) + '</div>' +
       '<div class="apuKm">' + kmsHoy.map(function (e) { return '<span><span class="dot" style="background:' + e.p.color + '"></span>' + esc(nomC(e.p)) + ' <b>' + fmt(e.k) + ' km</b></span>'; }).join('') + '</div>';
   }
+}
+// ---------- v103: Duelo Choco contra Moa (petición del usuario: «lo competitivo entre Choco y Moa») ----------
+// Cada día, 4 pruebas con sus paseos que cuentan: distancia, tiempo en marcha, carreras (a más de 15 km/h) y velocidad punta.
+// Gana el día quien gana más pruebas. Van juntos casi siempre: una diferencia pequeña (menos del 5 %, o menos que el margen de
+// cada prueba) es EMPATE, para que no gane uno por un fallo del GPS (el usuario no quiere confusiones). Solo cuentan los días
+// en que salieron los dos. Marcador de la semana y del año, y rachas.
+var DUELO_PRUEBAS = [
+  ['🐾', 'Distancia', function (l) { return sumaKm(l); }, function (v) { return fmt(v) + ' km'; }, 0.1],
+  ['⏱', 'En marcha', function (l) { return sumaT(l); }, function (v) { return dur(v); }, 120],
+  ['💨', 'Carreras', function (l) { return l.reduce(function (a, x) { return a + (x.carr || 0); }, 0); }, function (v) { return v >= 60 ? Math.round(v / 60) + ' min' : Math.round(v) + ' s'; }, 10],
+  ['⚡', 'Punta', function (l) { return l.reduce(function (m, x) { return Math.max(m, x.velMax || 0); }, 0); }, function (v) { return fmt(v, 0) + ' km/h'; }, 1]
+];
+var DUELO_IDX = null;
+function dueloIndice() {
+  // Se rehace si cambian los paseos o las correcciones (lo marcado a mano como coche no cuenta)
+  var k = D.paseos.length + '|' + (D.generado || '') + '|' + CORR.map(function (c) { return c.perro + c.inicio + c.estado; }).join(',');
+  if (DUELO_IDX && DUELO_IDX.k === k) return DUELO_IDX.m;
+  var m = {};
+  D.paseos.forEach(function (x) { if (x.estado !== 'ok') return; var c = x.dia + '|' + x.perro; (m[c] = m[c] || []).push(x); });
+  DUELO_IDX = { k: k, m: m };
+  return m;
+}
+function dueloDia(d) {
+  var A = D.perros[0], B = D.perros[1], m = dueloIndice(), la = m[d + '|' + A.id] || [], lb = m[d + '|' + B.id] || [];
+  if (!(sumaKm(la) > 0) || !(sumaKm(lb) > 0)) return null;
+  var pts = [0, 0], pr = DUELO_PRUEBAS.map(function (P) {
+    var va = P[2](la), vb = P[2](lb), g = -1;
+    if (Math.abs(va - vb) > Math.max(P[4], 0.05 * Math.max(va, vb))) { g = va > vb ? 0 : 1; pts[g]++; }
+    return { P: P, va: va, vb: vb, g: g };
+  });
+  return { pts: pts, pr: pr, g: pts[0] > pts[1] ? 0 : (pts[1] > pts[0] ? 1 : -1) };
+}
+function dueloMarcador(dias) {
+  var r = { g: [0, 0], e: 0, n: 0 };
+  dias.forEach(function (d) { var x = dueloDia(d); if (!x) return; r.n++; if (x.g < 0) r.e++; else r.g[x.g]++; });
+  return r;
+}
+function dueloRachas(dias) {
+  // dias en orden de fecha: racha actual (la del último día con duelo) y la mejor de cada uno. Un empate corta la racha.
+  var mejor = [0, 0], cur = { g: -1, n: 0 };
+  dias.forEach(function (d) {
+    var x = dueloDia(d); if (!x) return;
+    if (x.g < 0) { cur = { g: -1, n: 0 }; return; }
+    cur = cur.g === x.g ? { g: x.g, n: cur.n + 1 } : { g: x.g, n: 1 };
+    mejor[x.g] = Math.max(mejor[x.g], cur.n);
+  });
+  return { act: cur, mejor: mejor };
+}
+function txtMarcador(M) {
+  var A = D.perros[0], B = D.perros[1];
+  return '<b style="color:' + A.color + '">' + esc(nomC(A)) + ' ' + M.g[0] + '</b> · <b style="color:' + B.color + '">' + esc(nomC(B)) + ' ' + M.g[1] + '</b>' + (M.e ? ' · ' + M.e + (M.e === 1 ? ' empate' : ' empates') : '');
+}
+function dueloCab(p0, p1, g) {
+  var A = D.perros[0], B = D.perros[1];
+  return '<div class="duM"><span><i style="background:' + A.color + '"></i>' + esc(nomC(A)) + '</span><em style="color:' + (g === 0 ? A.color : 'var(--txt)') + '">' + p0 + '</em><span class="dim">–</span><em style="color:' + (g === 1 ? B.color : 'var(--txt)') + '">' + p1 + '</em><span><i style="background:' + B.color + '"></i>' + esc(nomC(B)) + '</span></div>';
+}
+function dueloFila(ico, nom, a, b, ga, gb) {
+  var A = D.perros[0], B = D.perros[1];
+  return '<div class="cmpR"><span>' + ico + '&nbsp;' + nom + '</span><b class="' + ga + '" style="--c:' + A.color + '">' + a + '</b><b class="' + gb + '" style="--c:' + B.color + '">' + b + '</b></div>';
+}
+function pintarDuelo(r) {
+  var card = $('dueloCard'), c = $('duelo'); if (!card || !c) return;
+  if (D.perros.length !== 2 || (TAB !== 'hoy' && (S.tipo === 'dia' || S.perro !== 'todos'))) { card.style.display = 'none'; return; }
+  var A = D.perros[0], B = D.perros[1], h = '';
+  if (TAB === 'hoy') {
+    $('dueloSub').textContent = 'hoy';
+    var x = dueloDia(iso(HOY));
+    if (x) {
+      h += dueloCab(x.pts[0], x.pts[1], x.g) + '<div class="dim" style="text-align:center;margin-bottom:4px">Pruebas ganadas · ' + (x.g < 0 ? 'de momento, empate' : 'va ganando <b style="color:' + (x.g === 0 ? A.color : B.color) + '">' + esc(nomC(x.g === 0 ? A : B)) + '</b>') + '</div>';
+      h += '<div class="cmp">' + x.pr.map(function (q) { return dueloFila(q.P[0], q.P[1], q.P[3](q.va), q.P[3](q.vb), q.g === 0 ? 'gana' : (q.g < 0 ? 'emp' : ''), q.g === 1 ? 'gana' : (q.g < 0 ? 'emp' : '')); }).join('') + '</div>';
+    } else h += '<div class="dim" style="margin-bottom:6px">Hoy todavía no han salido los dos. En cuanto paseen, empieza el duelo.</div>';
+    var anio = rango('anio', 0), Ms = dueloMarcador(rango('semana', 0).dias), Ma = dueloMarcador(anio.dias), R = dueloRachas(anio.dias);
+    h += '<div class="duT">📅 Esta semana: ' + (Ms.n ? txtMarcador(Ms) : '<span class="dim">sin duelos todavía</span>') + '</div>';
+    h += '<div class="duT">🏆 En ' + anio.a.getFullYear() + ': ' + (Ma.n ? txtMarcador(Ma) : '<span class="dim">sin duelos todavía</span>') + '</div>';
+    if (R.act.g >= 0 && R.act.n >= 2) { var P = R.act.g === 0 ? A : B; h += '<div class="duT">🔥 <b style="color:' + P.color + '">' + esc(nomC(P)) + '</b> lleva ' + R.act.n + ' días seguidos ganando</div>'; }
+    if (R.mejor[0] || R.mejor[1]) h += '<div class="duT dim">Mejor racha del año: ' + esc(nomC(A)) + ' ' + R.mejor[0] + ' · ' + esc(nomC(B)) + ' ' + R.mejor[1] + ' días</div>';
+  } else {
+    var M = dueloMarcador(r.dias), R2 = dueloRachas(r.dias);
+    $('dueloSub').textContent = M.n ? M.n + (M.n === 1 ? ' día con duelo' : ' días con duelo') : '';
+    if (!M.n) { c.innerHTML = '<div class="dim">En este periodo no hay días en que salieran los dos.</div>'; return; }
+    var g = M.g[0] > M.g[1] ? 0 : (M.g[1] > M.g[0] ? 1 : -1);
+    h += dueloCab(M.g[0], M.g[1], g) + '<div class="dim" style="text-align:center">Días ganados · ' + (g < 0 ? 'empate' : 'gana <b style="color:' + (g === 0 ? A.color : B.color) + '">' + esc(nomC(g === 0 ? A : B)) + '</b>') + (M.e ? ' · ' + M.e + (M.e === 1 ? ' día empatado' : ' días empatados') : '') + '</div>';
+    var pg = DUELO_PRUEBAS.map(function () { return [0, 0]; });
+    r.dias.forEach(function (d) { var y = dueloDia(d); if (y) y.pr.forEach(function (q, i) { if (q.g >= 0) pg[i][q.g]++; }); });
+    h += '<div class="cmp" style="margin-top:8px"><div class="cmpH"><span class="dim">Días que gana cada prueba</span><b style="color:' + A.color + '">' + esc(nomC(A)) + '</b><b style="color:' + B.color + '">' + esc(nomC(B)) + '</b></div>' +
+      DUELO_PRUEBAS.map(function (P, i) { var a = pg[i][0], b = pg[i][1]; return dueloFila(P[0], P[1], a, b, a > b ? 'gana' : (a === b ? 'emp' : ''), b > a ? 'gana' : (a === b ? 'emp' : '')); }).join('') + '</div>';
+    if (R2.mejor[0] || R2.mejor[1]) h += '<div class="duT dim">Mejor racha: ' + esc(nomC(A)) + ' ' + R2.mejor[0] + ' · ' + esc(nomC(B)) + ' ' + R2.mejor[1] + ' días seguidos</div>';
+  }
+  h += '<div class="hpie" style="margin:10px 0 0">Van juntos, así que menos de un 5 % de diferencia es empate: solo gana quien de verdad saca ventaja. Cuentan los paseos que suman (no el coche).</div>';
+  c.innerHTML = h;
 }
 // ---------- Línea de vida (en la Cartilla) ----------
 function lineaVida(pid) {
@@ -9664,7 +9758,7 @@ function todo() {
   pintarCabecera(r); pintarChips(); pintarHero(r, ok); pintarKpis(r, ok); pintarPerrosDia(r); try { pintarKmDe(r); } catch (e) {}
   pintarGrafica(r, ok); pintarDias(r, ok); pintarRecords(r, ok); pintarMapa(r, ok); pintarListas(r, ok);
   pintarSalud(r); pintarLugCard(); pintarCtrl(); pintarGraficaDia(r);
-  pintarRevisar(); pintarComparativa(r); pintarYo(r); pintarLugStats(r); pintarDiario(r); pintarTiempo(); pintarTendencias(); pintarNotas(r); pintarFavoritas(); pintarMedallas(r); pintarApuesta(); pintarLibro(r); pintarCarga(); pintarTareas(); pintarSaludo(); pintarTemporada(); pintarSemanaHoras();
+  pintarRevisar(); pintarComparativa(r); pintarYo(r); pintarLugStats(r); pintarDiario(r); pintarTiempo(); pintarTendencias(); pintarNotas(r); pintarFavoritas(); pintarMedallas(r); pintarApuesta(); try { pintarDuelo(r); } catch (e) {} pintarLibro(r); pintarCarga(); pintarTareas(); pintarSaludo(); pintarTemporada(); pintarSemanaHoras();
   // Lo que más cuesta calcular va un instante después: así la pantalla sale al momento
   var vez = ++PINTA_VEZ;
   setTimeout(function () {
@@ -11543,6 +11637,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="raroCard"><h2>Un aviso de salud <span class="sub">comparado con lo normal</span></h2><div id="raro"></div></div>
 <div class="card" id="rutaCard"><h2>¿Cuánto tiempo tienes? <span class="sub">te propongo una ruta</span></h2><div id="rutaT"></div></div>
 <div class="card" id="olfCard"><h2>Sitios de olfateo <span class="sub">donde siempre se paran</span></h2><div id="olf"></div></div>
+<div class="card" id="dueloCard"><h2>🏆 Duelo <span class="sub" id="dueloSub"></span></h2><div id="duelo"></div></div>
 <div class="card" id="apuCard"><h2>¿Quién andará más hoy? <span class="sub" id="apuSub"></span></h2><div id="apu"></div></div>
 <div class="card" id="explCard"><h2>Caminos nuevos <span class="sub">territorio explorado</span></h2><div id="expl"></div></div>
 <div class="card" id="libroCard"><h2>El libro de Choco y Moa</h2><div id="libro"></div></div>
