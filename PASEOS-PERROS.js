@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "71"
+const VERSION_APP = "72"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3759,6 +3759,8 @@ const CSS_MAPADIA = `/* v53: tiempo donde estás + radar */
 .stIn{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:12px;padding:11px 12px;font-size:16px;font-family:inherit;margin-bottom:8px}
 .stBtn{width:100%;border:0;border-radius:14px;padding:13px;background:#FC4C02;color:#fff;font-weight:800;font-size:15px;font-family:inherit}
 .stOk{font-weight:700;font-size:15px}
+.expDia{display:flex;gap:8px;margin-top:10px}.expDia input{flex:0 0 auto;border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:12px;padding:8px 10px;font-family:inherit;font-size:15px}.expDia button{flex:1;margin:0!important}
+html,body{overflow-x:hidden;max-width:100%}
 /* v64: versión discreta arriba en Más */
 .verTop{text-align:right;font-size:11.5px;font-weight:700;color:var(--dim);margin:2px 4px 8px;letter-spacing:.03em}
 .verTop.nueva{color:var(--acc)}
@@ -10016,6 +10018,9 @@ function pintarStrava() {
 window.stravaRes = function (e) { D.strava = e; pintarStrava(); if (e.msg) toast(e.msg); return 'ok'; };
 try { pintarStrava(); } catch (e) {}
 
+// v72: exportar las posiciones de un día para revisarlas
+try { $('expFecha').value = iso(HOY); $('expFecha').max = iso(HOY); $('expBtn').onclick = function () { var d = $('expFecha').value || iso(HOY); COLA.push({ tipo: 'exportDia', dia: d }); toast('📤 Preparando los datos del ' + d.split('-').reverse().join('/') + '…'); }; } catch (e) {}
+
 // v59: personalizar: ocultar las tarjetas que no te interesan (lápiz de arriba). Se ocultan en todas las pestañas donde salgan.
 var PERS = false;
 function cartasOcultas() { return ((D.usr || {}).cartasOcultas) || []; }
@@ -11227,7 +11232,7 @@ ${cabeceraLibs(libs)}
 <div id="emPerros"></div><div id="cercaLista"></div></div>
 <div class="card" id="ajCard"><h2>Objetivos y avisos <span class="sub">en este móvil</span></h2><div id="aj"></div></div>
 <div class="card ahora"><h2>Collares <span class="sub" id="ahoraSub2"></span></h2><div id="ahora2"><div class="dim">Preguntando a los collares…</div></div><div class="hint">Toca uno para verlo en el mapa</div></div>
-<div class="card"><h2>Comprobación de datos <span class="sub">últimos 30 días</span></h2><div id="diag"></div><button class="emMapa" id="revBtn2" style="margin-top:10px">🔍 Revisar a fondo cada collar</button><div id="revRes"></div><div id="acierto"></div>
+<div class="card"><h2>Comprobación de datos <span class="sub">últimos 30 días</span></h2><div id="diag"></div><button class="emMapa" id="revBtn2" style="margin-top:10px">🔍 Revisar a fondo cada collar</button><div class="expDia"><input type="date" id="expFecha"><button class="emMapa" id="expBtn">📤 Datos de ese día para revisar</button></div><div class="dim" style="font-size:12px;margin-top:4px">Guarda en un archivo todas las posiciones de los collares de ese día y cómo las ha contado la app. Mándamelo y veo por qué un km sale mal.</div><div id="revRes"></div><div id="acierto"></div>
 <div class="famBloque"><b>🧾 Registro de errores</b><div class="dim">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div>
 <div class="card"><h2>Salud <span class="sub">según los collares</span></h2><div class="dim" style="margin:-4px 0 12px;line-height:1.45">Lo que miden los collares además de los paseos. Si una medida sale «sin datos», es que el collar todavía no la ha enviado hoy o tu modelo de collar no la mide.</div><div id="crudo"></div>
 <details class="tecnico"><summary>Datos técnicos <span class="sub">›</span></summary><div class="dim" style="margin:6px 0 8px">Lo que manda Tractive tal cual. Solo hace falta para revisar fallos.</div><div id="crudoTec"></div></details></div></div>
@@ -11753,6 +11758,25 @@ async function principal() {
       else if (m.tipo === "aviso") { try { await avisar(m.id, m.titulo, m.texto) } catch (e) {} }
       else if (m.tipo === "hablar") { try { Speech.speak(String(m.txt || "")) } catch (e) {} }
       else if (m.tipo === "cmd") await comandoCollar(m)
+      else if (m.tipo === "exportDia") {
+        // v72: todas las posiciones de los collares de un día + cómo las ha contado la app, en un archivo para mandar
+        try {
+          const tk = await login(), lista = await perrosCache(tk), d = String(m.dia || isoDia(new Date()))
+          const ini = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).getTime(), fin = ini + 86400000
+          const out = { app: VERSION_APP, dia: d, creado: new Date().toISOString(), ajustes: AJUSTES, directos: rangosDirecto().filter(r => r[1] >= ini && r[0] <= fin), bici: rangosBici().filter(r => r[1] >= ini && r[0] <= fin), perros: [] }
+          for (const p of lista) {
+            const pts = (await posiciones(tk, p.id, ini, fin, true)).sort((a, b) => a.time - b.time)
+            const tr = analizar(pts.filter(puntoValido), 300)
+            out.perros.push({ id: p.id, nombre: p.nombre, n: pts.length,
+              pts: pts.map(q => [q.time, q.latlong ? q.latlong[0] : null, q.latlong ? q.latlong[1] : null, q.pos_uncertainty, q.sensor_used || "", altDe(q), q.speed != null ? q.speed : null]),
+              tramos: tr.map(t => ({ ini: t.inicio, fin: t.fin, estado: t.estado, motivo: t.motivo || "", km: t.km, mov: t.mov, vm: t.velMedia, vmax: t.velMax })),
+              guardado: (guardado && guardado.paseos ? guardado.paseos.filter(x => x.perro === p.id && x.dia === d).map(x => ({ ini: x.inicio, fin: x.fin, estado: x.estado, km: x.km, motivo: x.motivo || "", manual: x.manual || 0 })) : []) })
+          }
+          const g = guardarArchivo("PASEOS datos " + d + ".json", (f, ruta) => f.writeString(ruta, JSON.stringify(out)))
+          await js("toast(" + JSON.stringify("📤 Guardado en " + g.txt + ": mándamelo") + ")")
+          try { QuickLook.present(g.ruta, false).catch(() => {}) } catch (x) {}
+        } catch (e) { anotarError("Exportar día", e); await js("toast(" + JSON.stringify("No se pudo exportar: " + e.message) + ")") }
+      }
       else if (m.tipo === "stravaConectar") {
         try { const e = await stravaConectar(m.id, m.secret); await js("stravaRes(" + JSON.stringify(Object.assign({ msg: "🟧 Conectado con Strava" + (e.nombre ? " como " + e.nombre : "") + ". Los paseos se subirán solos." }, e)) + ")"); sincronizar(true) }
         catch (e) { await js("stravaRes(" + JSON.stringify(Object.assign({ msg: "No se pudo conectar: " + e.message, err: 1 }, stravaEstado())) + ")") }
