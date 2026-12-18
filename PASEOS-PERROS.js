@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "74"
+const VERSION_APP = "75"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -4748,7 +4748,7 @@ function htmlError(msg) {
 
 // El JavaScript del panel va como texto normal (sin plantillas) para no mezclarlo con el del script.
 const JS_PANEL = String.raw`
-window.onerror = function (m, f, l) { try { if (window.COLA) window.COLA.push({ tipo: 'errorPanel', donde: 'línea ' + l, msg: String(m) }); } catch (e0) {} try { var t = document.getElementById('toast'); if (t) { t.textContent = '⚠️ Error en el panel: ' + m + ' (línea ' + l + ')'; t.classList.add('on'); } } catch (x) {} };
+window.onerror = function (m, f, l) { if (String(m) === 'Script error.' && !l) return; try { if (window.COLA) window.COLA.push({ tipo: 'errorPanel', donde: 'línea ' + l, msg: String(m) }); } catch (e0) {} try { var t = document.getElementById('toast'); if (t) { t.textContent = '⚠️ Error en el panel: ' + m + ' (línea ' + l + ')'; t.classList.add('on'); } } catch (x) {} };
 var D = window.DATOS;
 var S = { tipo: 'dia', off: 0, perro: 'todos', capa: 'mapa', verTodos: false, pila: [] };
 var PERROS = {}, HOY, PRIMERO;
@@ -10290,6 +10290,19 @@ function motivosDe(l) {
 }
 $('errCopiar').onclick = function () { COLA.push({ tipo: 'copiarErrores' }); };
 $('errBorrar').onclick = function () { COLA.push({ tipo: 'borrarErrores' }); };
+// v75: arreglo automático (errores a GitHub)
+window.ghRes = function (r) {
+  try {
+    var t = $('ghTxt'), b = $('ghBtn'), o = $('ghOff');
+    if (r.con) { t.textContent = '✅ Activado · ' + (r.ult ? 'último envío ' + new Date(r.ult).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (r.n ? ' (nº ' + r.n + ')' : '') : 'aún no ha hecho falta enviar nada') + (r.err ? ' · ⚠️ ' + r.err : ''); b.textContent = 'Cambiar clave'; o.style.display = ''; }
+    else { t.textContent = 'Los errores se mandan solos a GitHub y Claude los corrige cada noche. Hace falta una clave de GitHub (una sola vez).'; b.textContent = 'Activar'; o.style.display = 'none'; }
+    if (r.msg) toast(r.msg);
+  } catch (e) {}
+  return 'ok';
+};
+$('ghBtn').onclick = function () { COLA.push({ tipo: 'ghConfig' }); };
+$('ghOff').onclick = function () { COLA.push({ tipo: 'ghQuitar' }); };
+setTimeout(function () { try { COLA.push({ tipo: 'ghEstado' }); } catch (e) {} }, 4000);
 $('revBtn2').onclick = function () { COLA.push({ tipo: 'revisarPerros' }); $('revRes').innerHTML = '<div class="dim" style="margin-top:8px">Preguntando a Tractive por cada collar…</div>'; };
 window.ponerRevision = function (r) {
   var c = $('revRes'); if (!c) return 'ok';
@@ -11272,7 +11285,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="ajCard"><h2>Objetivos y avisos <span class="sub">en este móvil</span></h2><div id="aj"></div></div>
 <div class="card ahora"><h2>Collares <span class="sub" id="ahoraSub2"></span></h2><div id="ahora2"><div class="dim">Preguntando a los collares…</div></div><div class="hint">Toca uno para verlo en el mapa</div></div>
 <div class="card"><h2>Comprobación de datos <span class="sub">últimos 30 días</span></h2><div id="diag"></div><button class="emMapa" id="revBtn2" style="margin-top:10px">🔍 Revisar a fondo cada collar</button><div class="expDia"><input type="date" id="expFecha"><button class="emMapa" id="expBtn">📤 Datos de ese día para revisar</button></div><div class="dim" style="font-size:12px;margin-top:4px">Guarda en un archivo todas las posiciones de los collares de ese día y cómo las ha contado la app. Mándamelo y veo por qué un km sale mal.</div><div id="revRes"></div><div id="acierto"></div>
-<div class="famBloque"><b>🧾 Registro de errores</b><div class="dim">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div>
+<div class="famBloque"><b>🧾 Registro de errores</b><div class="dim">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div><div style="margin-top:10px"><b style="font-size:14px">🤖 Arreglo automático</b><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div></div></div></div>
 <div class="card"><h2>Salud <span class="sub">según los collares</span></h2><div class="dim" style="margin:-4px 0 12px;line-height:1.45">Lo que miden los collares además de los paseos. Si una medida sale «sin datos», es que el collar todavía no la ha enviado hoy o tu modelo de collar no la mide.</div><div id="crudo"></div>
 <details class="tecnico"><summary>Datos técnicos <span class="sub">›</span></summary><div class="dim" style="margin:6px 0 8px">Lo que manda Tractive tal cual. Solo hace falta para revisar fallos.</div><div id="crudoTec"></div></details></div></div>
 <nav class="tabbar">
@@ -11366,6 +11379,63 @@ function lucesPoner(id, on, manual) { const o = lucesLeer(); o[id] = { on: !!on,
 const F_YO = fm.joinPath(DIR, "yo.json") // v70: tu última ubicación (para el tiempo y el radar al abrir)
 let FIRMA_PANEL = ""
 const GH_RAW = "https://raw.githubusercontent.com/pixotoo80/PASEOS-PERROS-/main/"
+// v75: ENVÍO AUTOMÁTICO DE ERRORES. Si pones una clave de GitHub (solo con permiso de «Issues» en este repositorio),
+// la app sube los errores nuevos como una incidencia del repositorio. Cada noche Claude las revisa, corrige el script
+// y sube una versión nueva, que se instala sola. No se mandan ubicaciones ni datos personales: solo el error y dónde pasó.
+const KC_GH = KC + "github_errores"
+const F_ERR_ENV = fm.joinPath(DIR, "errores_enviados.json")
+const GH_REPO = "pixotoo80/PASEOS-PERROS-"
+function errLimpio(t) {
+  return String(t || "").replace(/-?\d{1,3}\.\d{4,}/g, "«coord»").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "«correo»")
+    .replace(/(bearer|token|clave|password|authorization)\s*[:=]?\s*\S+/gi, "$1 «oculto»").slice(0, 300)
+}
+function ghEstado() { const e = leerJSON(F_ERR_ENV, {}) || {}; return { con: Keychain.contains(KC_GH) ? 1 : 0, ult: e.ok || 0, n: e.num || 0, err: e.err || "" } }
+async function ghPeticion(metodo, ruta, cuerpo, tok) {
+  const r = new Request("https://api.github.com" + ruta); r.method = metodo; r.timeoutInterval = 15
+  r.headers = { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" }
+  if (cuerpo) r.body = JSON.stringify(cuerpo)
+  let j = null; try { j = await r.loadJSON() } catch (e) {}
+  return { st: r.response ? r.response.statusCode : 0, j }
+}
+async function enviarErroresGH(forzar) {
+  if (!Keychain.contains(KC_GH)) return 0
+  const env = leerJSON(F_ERR_ENV, {}) || {}
+  if (!forzar && env.t && Date.now() - env.t < 3600000) return 0 // como mucho una vez por hora
+  const desde = env.hasta || 0
+  // Los avisos de «límite de Tractive» no son fallos (la app ya espera y reintenta): no se mandan
+  const l = (leerJSON(F_ERRORES, []) || []).filter(x => x.t > desde && !/límite/i.test(x.donde) && !/^Script error\.?$/.test(x.msg))
+  env.t = Date.now()
+  if (!l.length) { guardarJSON(F_ERR_ENV, env); return 0 }
+  const g = {}
+  for (const x of l) { const k = x.donde + "|" + x.msg; if (!g[k]) g[k] = { donde: x.donde, msg: errLimpio(x.msg), n: 0, t: x.t }; g[k].n += x.n || 1; g[k].t = Math.max(g[k].t, x.t) }
+  const filas = Object.values(g).sort((a, b) => b.n - a.n)
+  const hasta = Math.max.apply(null, l.map(x => x.t))
+  const cuerpo = "Informe automático de la app.\n\n- Versión: " + VERSION_APP + "\n- iOS " + Device.systemVersion() + " · " + Device.model() + "\n- Análisis: " + VERSION_ANALISIS.split("|")[0] + "\n\n| Veces | Dónde | Error | Última vez |\n|---|---|---|---|\n" +
+    filas.map(f => "| " + f.n + " | " + f.donde.replace(/\|/g, "/") + " | " + f.msg.replace(/\|/g, "/").replace(/\n/g, " ") + " | " + new Date(f.t).toLocaleString("es-ES") + " |").join("\n")
+  const titulo = "Errores app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · " + filas.length + (filas.length === 1 ? " tipo" : " tipos")
+  try {
+    const r = await ghPeticion("POST", "/repos/" + GH_REPO + "/issues", { title: titulo, body: cuerpo }, Keychain.get(KC_GH))
+    if (r.st === 201) { env.hasta = hasta; env.ok = Date.now(); env.num = r.j && r.j.number; env.err = ""; guardarJSON(F_ERR_ENV, env); traza("Errores enviados a GitHub (" + filas.length + " tipos)"); return filas.length }
+    env.err = "GitHub respondió " + r.st + (r.j && r.j.message ? ": " + r.j.message : "")
+  } catch (e) { env.err = e.message }
+  guardarJSON(F_ERR_ENV, env); return 0
+}
+async function ghConfigurar() {
+  const a = new Alert()
+  a.title = "Arreglo automático de errores"
+  a.message = "Pega la clave de GitHub (fine-grained token) con permiso «Issues: lectura y escritura» solo en el repositorio PASEOS-PERROS-. Se guarda en el llavero del iPhone."
+  a.addSecureTextField("github_pat_…", "")
+  a.addAction("Guardar"); a.addCancelAction("Cancelar")
+  if (await a.presentAlert() < 0) return { msg: "" }
+  const tok = a.textFieldValue(0).trim()
+  if (!tok) return { msg: "No has pegado ninguna clave" }
+  const r = await ghPeticion("GET", "/repos/" + GH_REPO + "/issues?per_page=1", null, tok)
+  if (r.st !== 200) return { msg: "⚠️ GitHub no acepta esa clave (" + r.st + "). Revisa el permiso de Issues." }
+  Keychain.set(KC_GH, tok)
+  const n = await enviarErroresGH(true)
+  return { msg: "✅ Activado" + (n ? " · enviados " + n + " tipos de error" : " · sin errores nuevos que enviar") }
+}
+
 async function autoActualizar() {
   try {
     const rv = new Request(GH_RAW + "version.txt?t=" + Date.now()); rv.timeoutInterval = 6
@@ -11444,6 +11514,7 @@ async function principal() {
         const tk2 = await login(), l2 = await perrosCache(tk2); await revisarCollares(await estadoCollares(tk2, l2), l2)
       } catch (e) {}
       try { const v = await autoActualizar(); if (v) traza("Actualización por detrás: versión " + v) } catch (e) {}
+      try { await enviarErroresGH() } catch (e) {}
       try { const gS = leerGuardado(); if (gS) await stravaSubir(gS, 3) } catch (e) {}
       Script.setShortcutOutput("Paseos de Choco y Moa actualizados · " + horaCorta(Date.now()))
     } catch (e) {
@@ -11524,7 +11595,7 @@ async function principal() {
     if (prev && prev.id !== INSTANCIA && Date.now() - prev.t < 8000) {
       traza("Había otra apertura de la app funcionando por detrás: se le pide que se cierre")
       let ok = false
-      for (let i = 0; i < 12 && !ok; i++) { await esperar(500); const x = leerJSON(F_INST, null); ok = !!(x && x.cerrada === prev.id) }
+      for (let i = 0; i < 7 && !ok; i++) { await esperar(500); const x = leerJSON(F_INST, null); ok = !!(x && x.cerrada === prev.id) }
       traza(ok ? "La apertura anterior se ha cerrado" : "La anterior no contestó (seguramente ya estaba parada)")
     }
   }
@@ -11572,6 +11643,7 @@ async function principal() {
   const js = async c => { if (!abierto) return null; try { return await Promise.race([wv.evaluateJavaScript(c, false), cerrado.then(() => null)]) } catch (e) { return null } }
   // v61: la búsqueda de versión nueva en GitHub empieza nada más abrir (antes a los pocos segundos, y si cerrabas rápido no llegaba a bajarse)
   ACT_P = esperar(1500).then(() => autoActualizar()).catch(() => null)
+  esperar(20000).then(() => enviarErroresGH()).catch(() => {}) // v75: errores nuevos a GitHub para que Claude los arregle
   const jsT = c => Promise.race([js(c), esperar(3000).then(() => null)]) // v66: con la app por detrás, la pantalla puede no contestar
   // v50: antes de leer el historial (que bloquea un rato) se deja pintar la pantalla de carga.
   // Si no, el iPhone presentaba la ventana pero no le daba tiempo a dibujar nada: se veía todo negro
@@ -11794,6 +11866,9 @@ async function principal() {
       else if (m.tipo === "errorPanel") { anotarError("Pantalla: " + (m.donde || "panel"), { message: m.msg }); traza("❌ Error en la pantalla (" + (m.donde || "") + "): " + String(m.msg).slice(0, 160)) }
       else if (m.tipo === "copiarErrores") { try { Pasteboard.copy(informeErrores()); await js("toast(" + JSON.stringify("📋 Informe copiado: pégalo en el chat") + ")") } catch (e) {} }
       else if (m.tipo === "verErrores") { const l = (leerJSON(F_ERRORES, []) || []).filter(x => Date.now() - x.t < 86400000); await js("verErrores(" + JSON.stringify(l) + ")") }
+      else if (m.tipo === "ghConfig") { const r = await ghConfigurar(); await js("ghRes(" + JSON.stringify(Object.assign(r, ghEstado())) + ")") }
+      else if (m.tipo === "ghQuitar") { if (Keychain.contains(KC_GH)) Keychain.remove(KC_GH); await js("ghRes(" + JSON.stringify(Object.assign({ msg: "Envío automático desactivado" }, ghEstado())) + ")") }
+      else if (m.tipo === "ghEstado") { await js("ghRes(" + JSON.stringify(ghEstado()) + ")") }
       else if (m.tipo === "borrarErrores") { guardarJSON(F_ERRORES, []); await js("toast('Registro de errores vaciado')") }
       else if (m.tipo === "probarCopia") { try { await js("copiaRes(" + JSON.stringify(await probarCopia()) + ")") } catch (e) { anotarError("Probar copia", e); await js("copiaRes(" + JSON.stringify("⚠️ " + e.message) + ")") } }
       else if (m.tipo === "chequeo") { try { await js("ponerChequeo(" + JSON.stringify(chequeo()) + ")") } catch (e) {} }
@@ -12244,6 +12319,7 @@ async function principal() {
   // Tras un 429 se espera cada vez más (30 s, 1, 2, 4 y hasta 5 min): si se reintenta siempre a los 30 s, Tractive no levanta nunca el bloqueo
   async function limiteVivo(e) {
     fallosVivo++
+    try { const s0 = leerJSON(F_SYNC, {}) || {}; s0.t429 = Date.now(); guardarJSON(F_SYNC, s0); TENSO_C = null } catch (x) {} // v75: el resto del directo va más despacio un rato
     const ms = Math.min(300000, 30000 * Math.pow(2, Math.min(fallosVivo, 5) - 1))
     pausaVivo = Date.now() + Math.max(ms, (e.espera || 0) * 1000)
     if (vivo) vivo.liveOn = 0 // al acabar la espera se vuelve a pedir el modo en vivo a los collares
@@ -12278,7 +12354,7 @@ async function principal() {
       }
     } catch (e) {
       diagV.err = e.limite ? "Tractive pide ir más despacio" : e.auth ? "Sesión caducada, vuelvo a entrar" : e.message
-      anotarError("Directo · posiciones", e)
+      anotarError(e.limite ? "Directo · posiciones (límite de Tractive)" : "Directo · posiciones", e)
       if (e.limite) await limiteVivo(e)
       if (e.auth) Keychain.remove(KC + "token")
     } finally { ultRapido = Date.now(); vivoEnCurso = false; try { await mandarDiag() } catch (e) {} }
@@ -12300,7 +12376,7 @@ async function principal() {
     if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // en paralelo: antes cada recogida esperaba hasta 8 s al GPS del móvil
     try {
       const tk = await login(), lista = await perrosCache(tk)
-      const pedir = final || Date.now() - (vivo.ultPedido || 0) > (tractiveTenso() ? 45000 : 30000)
+      const pedir = final || Date.now() - (vivo.ultPedido || 0) > (tractiveTenso() ? 90000 : 50000) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
       const d = await vivoDatos(tk, lista, vivo.inicio, vivo.rastro, !pedir)
       if (pedir) vivo.ultPedido = Date.now()
       vivo.ultD = d
@@ -12313,7 +12389,7 @@ async function principal() {
       diagV.tDatos = Date.now(); fallosVivo = 0
     } catch (e) {
       diagV.err = e.limite ? "Tractive pide ir más despacio" : e.auth ? "Sesión caducada, vuelvo a entrar" : "Recorrido: " + e.message
-      anotarError("Directo · recorrido", e)
+      anotarError(e.limite ? "Directo · recorrido (límite de Tractive)" : "Directo · recorrido", e)
       if (e.limite) await limiteVivo(e)
       if (e.auth) Keychain.remove(KC + "token")
     } finally { ultVivo = Date.now(); vivoEnCurso = false; try { await mandarDiag() } catch (e) {} }
@@ -12452,7 +12528,7 @@ async function principal() {
     // de cada collar se pide cada 5 s los 3 primeros minutos (luego cada 7 s): empieza a contar mucho antes
     // v70: si Tractive ha pedido esperar hace poco (429), se le pregunta más despacio para no volver a quedar bloqueados minutos
     if (vivo && Date.now() - ultVivo > 6000) tickVivo()
-    else if (vivo && Date.now() - ultRapido > (tractiveTenso() ? 10000 : (Date.now() - vivo.inicio < 180000 ? 6000 : 8000))) rapidoVivo()
+    else if (vivo && Date.now() - ultRapido > (tractiveTenso() ? 15000 : (Date.now() - vivo.inicio < 180000 ? 8000 : 10000))) rapidoVivo() // v75: antes 6-8 s (10 s con límite): Tractive cortaba a menudo
   }
   // Al cerrar con el directo puesto se avisa a Tractive, pero como mucho 6 s: si no, el script se quedaba colgado por detrás
   if (vivo) { try { await Promise.race([(async () => { const tk = await login(); await vivoComando(tk, await perrosCache(tk), false) })(), esperar(6000)]) } catch (e) {} }
