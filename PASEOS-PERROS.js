@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "92"
+const VERSION_APP = "93"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -11592,26 +11592,47 @@ async function ghPeticion(metodo, ruta, cuerpo, tok) {
 }
 // v85: tus correcciones (sin ubicaciones: solo km, velocidades, hora y por qué la app decidió lo que decidió) van a una
 // incidencia «Aprendizaje app v…» para que la revisión automática busque patrones y afine las reglas
-async function enviarAprendeGH() {
-  const env = leerJSON(F_ERR_ENV, {}) || {}
-  if (env.tA && Date.now() - env.tA < 1800000) return 0 // v87: como mucho cada 30 min (antes 6 h)
-  const l = (leerJSON(F_APRENDE, []) || []).filter(x => x.t > (env.aprHasta || 0))
-  env.tA = Date.now()
-  if (!l.length) { guardarJSON(F_ERR_ENV, env); return 0 }
-  // v89: resumen de los 3 últimos días por perro (km que cuentan, coche, sin contar y por qué), sin ubicaciones
-  let resumen = ""
+// v89/v93: resumen de los 3 últimos días por perro, sin ubicaciones: km que cuentan, en coche, sin contar, y cómo de
+// buenos son los datos del collar (posiciones, segundos entre posiciones, minutos en marcha). «⚠️» = un perro suma menos
+// de la mitad de km que el otro ese día (suelen pasear juntos: o a uno le faltan km o al otro le sobran).
+function resumenDiasGH() {
   try {
     const g = leerGuardado(), desde = isoDia(new Date(Date.now() - 2 * 86400000)), nom = {}
     for (const p of (g.perros || [])) nom[p.id] = nomBonito(p.nombre)
     const filas = {}
     for (const x of (g.paseos || []).filter(x => x.dia >= desde)) {
-      const k = x.dia + "|" + x.perro, f = filas[k] = filas[k] || { dia: x.dia, perro: nom[x.perro] || x.perro, ok: 0, coche: 0, otros: 0, no: 0, n: 0, motivos: {} }
+      const k = x.dia + "|" + x.perro, f = filas[k] = filas[k] || { dia: x.dia, perro: nom[x.perro] || x.perro, ok: 0, coche: 0, otros: 0, no: 0, n: 0, pts: 0, seg: 0, mov: 0, motivos: {} }
       f.n++; f.no += x.kmNo || 0
-      if (x.estado === "ok") f.ok += x.km; else if (x.estado === "coche") { f.coche += x.km; f.motivos[x.motivo || "coche"] = 1 } else f.otros += x.km
+      if (x.estado === "ok") { f.ok += x.km; f.pts += x.n || 0; f.seg += Math.max(0, (x.fin || 0) - (x.inicio || 0)); f.mov += x.mov || 0 }
+      else if (x.estado === "coche") { f.coche += x.km; f.motivos[x.motivo || "coche"] = 1 } else f.otros += x.km
     }
-    resumen = "\n\n### Resumen de los últimos días\n\n| Día | Perro | Paseos | km que cuentan | km en coche | km largos/borrados | km sin contar (GPS o >30 km/h) | Motivos de coche |\n|---|---|---|---|---|---|---|---|\n" +
-      Object.values(filas).map(f => "| " + f.dia + " | " + f.perro + " | " + f.n + " | " + f.ok.toFixed(2) + " | " + f.coche.toFixed(2) + " | " + f.otros.toFixed(2) + " | " + f.no.toFixed(2) + " | " + Object.keys(f.motivos).map(m => errLimpio(m)).join(" · ").replace(/\|/g, "/") + " |").join("\n")
-  } catch (e) {}
+    const l = Object.values(filas).sort((a, b) => a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0)
+    if (!l.length) return ""
+    const maxDia = {}
+    for (const f of l) maxDia[f.dia] = Math.max(maxDia[f.dia] || 0, f.ok)
+    return "\n\n### Resumen de los últimos días\n\n| Día | Perro | Paseos | km que cuentan | km en coche | km largos/borrados | km sin contar (GPS o >30 km/h) | Posiciones en paseos | Seg. entre posiciones | Min en marcha | Motivos de coche |\n|---|---|---|---|---|---|---|---|---|---|---|\n" +
+      l.map(f => "| " + f.dia + " | " + f.perro + " | " + f.n + " | " + f.ok.toFixed(2) + (maxDia[f.dia] >= 2 && f.ok < maxDia[f.dia] / 2 ? " ⚠️" : "") + " | " + f.coche.toFixed(2) + " | " + f.otros.toFixed(2) + " | " + f.no.toFixed(2) + " | " + f.pts + " | " + (f.pts > 1 ? Math.round(f.seg / f.pts) : "") + " | " + Math.round(f.mov / 60) + " | " + Object.keys(f.motivos).map(m => errLimpio(m)).join(" · ").replace(/\|/g, "/") + " |").join("\n")
+  } catch (e) { return "" }
+}
+async function enviarAprendeGH() {
+  const env = leerJSON(F_ERR_ENV, {}) || {}
+  if (env.tA && Date.now() - env.tA < 1800000) return 0 // v87: como mucho cada 30 min (antes 6 h)
+  const l = (leerJSON(F_APRENDE, []) || []).filter(x => x.t > (env.aprHasta || 0))
+  env.tA = Date.now()
+  // v93: aunque no haya correcciones, una vez al día se manda el resumen por perro (sin ubicaciones), para ver
+  // por qué un perro suma muchos menos km que el otro (aviso del usuario: Choco 5,5 km y Moa 16,2 km con el mismo tiempo en marcha)
+  const hoyRes = isoDia(new Date())
+  if (!l.length) {
+    if (env.resDia === hoyRes) { guardarJSON(F_ERR_ENV, env); return 0 }
+    const res = resumenDiasGH()
+    if (!res) { guardarJSON(F_ERR_ENV, env); return 0 }
+    try {
+      const r = await ghPeticion("POST", "/repos/" + GH_REPO + "/issues", { title: "Aprendizaje app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · resumen del día", body: "Resumen diario automático (sin correcciones). Sin ubicaciones.\n\n- Versión: " + VERSION_APP + res }, Keychain.get(KC_GH))
+      if (r.st === 201) { env.resDia = hoyRes; traza("Resumen del día enviado a GitHub") }
+    } catch (e) {}
+    guardarJSON(F_ERR_ENV, env); return 0
+  }
+  const resumen = resumenDiasGH()
   const QUE = { coche: "Fue en coche", ok: "Fue un paseo", borrado: "Borrado", deshacer: "Deshecho", trozo: "Trozo quitado", retoque: "Retocado a mano" }
   const c = v => v == null ? "" : String(v).replace(/\|/g, "/").replace(/\n/g, " ")
   const cuerpo = "Correcciones hechas a mano en la app (para aprender). Sin ubicaciones.\n\n- Versión: " + VERSION_APP + "\n\n| Cuándo | Perro | Corrección | La app dijo | Motivo de la app | km antes → después | Media / máx km/h | Hora del paseo | Duración |\n|---|---|---|---|---|---|---|---|---|\n" +
