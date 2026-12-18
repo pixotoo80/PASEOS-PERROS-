@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "85"
+const VERSION_APP = "86"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -4798,6 +4798,24 @@ var PERROS = {}, HOY, PRIMERO;
 var CORR = (D.correcciones || []).slice();
 var COLA = [];
 var ULT_MARCO = null, CALOR = false, VELMAP = false;
+// v86: encuadre del mapa. Se centra en donde están la mayoría de los puntos (un punto suelto lejísimos por un fallo del GPS
+// ya no obliga a alejar el mapa hasta media España) y, si el mapa aún no se ve (tamaño 0), se espera y se vuelve a encuadrar.
+function marcoCentral(l) {
+  if (!l || l.length < 5) return l || [];
+  var la = l.map(function (q) { return q[0]; }).sort(function (a, b) { return a - b; }), lo = l.map(function (q) { return q[1]; }).sort(function (a, b) { return a - b; });
+  var c = [la[Math.floor(la.length / 2)], lo[Math.floor(lo.length / 2)]];
+  var cerca = l.filter(function (q) { return distM(q, c) <= 25000; });
+  return cerca.length >= 0.85 * l.length ? cerca : l;
+}
+var ENC_T = null;
+function encuadrar(marco, pad, maxZ, intento) {
+  if (!mapa || !marco || !marco.length) return;
+  clearTimeout(ENC_T);
+  mapa.invalidateSize();
+  var t = mapa.getSize();
+  if ((t.x < 60 || t.y < 60) && (intento || 0) < 25) { ENC_T = setTimeout(function () { encuadrar(marco, pad, maxZ, (intento || 0) + 1); }, 200); return; }
+  mapa.fitBounds(marcoCentral(marco), { padding: pad || [26, 26], maxZoom: maxZ || 16 });
+}
 var mapa = null, capaRutas = null, capaSel = null, capaLug = null, capasBase = {}, grafica = null;
 var LUG = (D.lugares || []).slice(), modoLugar = false, nuevoLugar = null;
 var AHORA = null, YO = null, capaAhora = null;
@@ -5275,7 +5293,7 @@ function iniciarMapa() {
     toast(VELMAP ? '⚡ Ruta por colores: de verde (al paso) a rojo (corriendo)' : 'Colores de cada perro');
     pintarMapa(rango(S.tipo, S.off), paseosEn(rango(S.tipo, S.off), true));
   };
-  $('zAjustar').onclick = function () { if (ULT_MARCO && ULT_MARCO.length) mapa.fitBounds(ULT_MARCO, { padding: [30, 30], maxZoom: 16 }); };
+  $('zAjustar').onclick = function () { if (ULT_MARCO && ULT_MARCO.length) encuadrar(ULT_MARCO, [30, 30], 16); };
   ponerCapa(capaGuardada());
   capaRutas = L.layerGroup().addTo(mapa);
   capaSel = L.layerGroup().addTo(mapa);
@@ -5335,7 +5353,7 @@ function mapaGrande(on) {
   }
   setTimeout(function () {
     mapa.invalidateSize();
-    if (!EDIT && ULT_MARCO && ULT_MARCO.length) mapa.fitBounds(ULT_MARCO, { padding: on ? [70, 40] : [26, 26], maxZoom: 17 });
+    if (!EDIT && ULT_MARCO && ULT_MARCO.length) encuadrar(ULT_MARCO, on ? [70, 40] : [26, 26], 17);
     else if (EDIT) mapa.fitBounds(EDIT.pts, { padding: [70, 40], maxZoom: 18 });
   }, 150);
 }
@@ -5405,7 +5423,7 @@ function pintarMapa(r, ok) {
     $('mapaHint').innerHTML = '🔥 Donde más tiempo han pasado: <span class="calLey"><i style="background:rgb(43,131,186)"></i>poco<i style="background:rgb(230,245,152)"></i><i style="background:rgb(253,174,97)"></i><i style="background:rgb(215,25,28)"></i>mucho</span>' +
       (top.length ? '<br>' + top.map(function (z, i) { var si = sitioDe([z.la, z.lo]); return '<b>' + (i + 1) + 'º</b> ' + (si ? esc(si.nombre) : 'zona ' + (i + 1)) + ' (' + dur(z.t) + ')'; }).join(' · ') : '') + '<br>Toca 🔥 para volver.';
     pintarLugares(); pintarMarcadores(); ULT_MARCO = lim;
-    setTimeout(function () { mapa.invalidateSize(); if (lim.length) mapa.fitBounds(lim, { padding: [26, 26], maxZoom: 16 }); }, 80);
+    setTimeout(function () { encuadrar(lim, [26, 26], 16); }, 80);
     return;
   }
   // Cuando van juntos, las rutas se pisan: primero todos los bordes blancos y luego las líneas,
@@ -5431,7 +5449,7 @@ function pintarMapa(r, ok) {
     $('mapaHint').innerHTML = '⚡ Ritmo: ' + RITMOS.map(function (r) { return '<span class="calLey"><i style="background:' + r[2] + '"></i>' + r[1] + '</span>'; }).join(' ') +
       (conV.length < ok.length ? '<br>En gris, paseos antiguos sin datos de velocidad.' : '') + '<br>Toca ⚡ para volver.';
     pintarLugares(); pintarMarcadores(); ULT_MARCO = lim;
-    setTimeout(function () { mapa.invalidateSize(); if (lim.length) mapa.fitBounds(lim, { padding: [26, 26], maxZoom: 16 }); }, 80);
+    setTimeout(function () { encuadrar(lim, [26, 26], 16); }, 80);
     return;
   }
   if (dia || ok.length <= 60) ok.forEach(function (x) { L.polyline(x.ruta, { color: '#fff', weight: dia ? 11 : 8, opacity: 0.85, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(capaRutas); });
@@ -5469,7 +5487,7 @@ function pintarMapa(r, ok) {
   if (!marco.length && dia && S.off === 0) marco = posAhora();
   marcas().forEach(function (m) { L.marker([m.lat, m.lon], { icon: L.divIcon({ className: 'marcaIco', html: ICO_MARCA[m.tipo] || '📍', iconSize: [24, 24], iconAnchor: [12, 12] }) }).bindTooltip(TXT_MARCA[m.tipo] || 'Marca').addTo(capaRutas); });
   ULT_MARCO = marco;
-  setTimeout(function () { mapa.invalidateSize(); if (marco.length) mapa.fitBounds(marco, { padding: [26, 26], maxZoom: 16 }); }, 80);
+  setTimeout(function () { encuadrar(marco, [26, 26], 16); }, 80);
 }
 
 // Ritmos para colorear la ruta: [hasta km/h, nombre, color]
@@ -5788,7 +5806,7 @@ function irRecorridos() { RT.modo = 'rec'; if (TAB !== 'rutas') irTab('rutas'); 
 function abrirRutas() {
   $('rutasTab').classList.toggle('mRec', RT.modo === 'rec'); $('rutasTab').classList.toggle('mFav', RT.modo === 'fav');
   Array.prototype.forEach.call(document.querySelectorAll('#rModo [data-rm]'), function (b) { b.classList.toggle('on', b.getAttribute('data-rm') === RT.modo); });
-  if (RT.modo === 'rec') { pintarPer(); pintarZonas(); setTimeout(function () { if (!mapa) return; mapa.invalidateSize(); if (!EDIT && ULT_MARCO && ULT_MARCO.length) mapa.fitBounds(ULT_MARCO, { padding: [26, 26], maxZoom: 17 }); }, 80); return; }
+  if (RT.modo === 'rec') { pintarPer(); pintarZonas(); setTimeout(function () { if (!mapa) return; mapa.invalidateSize(); if (!EDIT && ULT_MARCO && ULT_MARCO.length) encuadrar(ULT_MARCO, [26, 26], 17); }, 80); return; }
   if (!RT.mapa && typeof L !== 'undefined') {
     RT.mapa = L.map('mapaR', { zoomControl: false, attributionControl: false });
     L.control.attribution({ prefix: false, position: 'topright' }).addTo(RT.mapa);
