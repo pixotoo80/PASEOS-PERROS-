@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "72"
+const VERSION_APP = "74"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3761,6 +3761,12 @@ const CSS_MAPADIA = `/* v53: tiempo donde estás + radar */
 .stOk{font-weight:700;font-size:15px}
 .expDia{display:flex;gap:8px;margin-top:10px}.expDia input{flex:0 0 auto;border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:12px;padding:8px 10px;font-family:inherit;font-size:15px}.expDia button{flex:1;margin:0!important}
 html,body{overflow-x:hidden;max-width:100%}
+.cheqBtn{all:unset;cursor:pointer;display:inline}
+.errHoja{max-height:85vh;overflow:auto}
+.errLista{display:flex;flex-direction:column;gap:8px;margin:4px 0 6px}
+.errF{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.errF b{font-size:14px}.errN{font-size:12px;font-weight:800;color:#F2B33D}.errH{float:right;font-size:12px;color:var(--sub)}
+.errF small{font-size:12px;color:var(--sub);word-break:break-word}.errF em{font-style:normal;font-size:12.5px;color:var(--acc)}
 /* v64: versión discreta arriba en Más */
 .verTop{text-align:right;font-size:11.5px;font-weight:700;color:var(--dim);margin:2px 4px 8px;letter-spacing:.03em}
 .verTop.nueva{color:var(--acc)}
@@ -7406,7 +7412,7 @@ window.ponerChequeo = function (r) { CHEQ = r; if (TAB === 'hoy') pintarSaludo()
 function avisosChequeo() {
   var l = [];
   if (!CHEQ) return l;
-  if (CHEQ.errores24 > 0) l.push('🧾 ' + CHEQ.errores24 + (CHEQ.errores24 === 1 ? ' error' : ' errores') + ' en las últimas 24 h (Más › Comprobación de datos)');
+  if (CHEQ.errores24 > 0) l.push('<button class="cheqBtn" data-err="1">🧾 ' + CHEQ.errores24 + (CHEQ.errores24 === 1 ? ' error' : ' errores') + ' en las últimas 24 h · <u>ver</u></button>');
   (CHEQ.bat || []).forEach(function (b) { l.push('🔋 ' + esc(b)); });
   if (CHEQ.viejo) l.push('⏳ Los datos son de hace ' + CHEQ.viejo + ': pulsa ↻ para actualizar');
   if (CHEQ.compError) l.push('🔗 La carpeta compartida no responde');
@@ -9499,6 +9505,7 @@ function avisoAct(t, fin) {
 function actualizar(n) {
   D = n; prepararDatos();
   if (D.lugares && !modoLugar) LUG = D.lugares.slice();
+  try { $('titulo').textContent = TITULOS[TAB] || 'Hoy'; } catch (e) {}
   var y = window.scrollY; ponerHora(); todo(); if (TAB === 'descanso') { pintarDescanso(); pintarCrudo(); } window.scrollTo(0, y);
 }
 // Con el panel abierto desde archivo, lo nuevo llega en panel_datos.js y se recarga aquí
@@ -10020,6 +10027,38 @@ try { pintarStrava(); } catch (e) {}
 
 // v72: exportar las posiciones de un día para revisarlas
 try { $('expFecha').value = iso(HOY); $('expFecha').max = iso(HOY); $('expBtn').onclick = function () { var d = $('expFecha').value || iso(HOY); COLA.push({ tipo: 'exportDia', dia: d }); toast('📤 Preparando los datos del ' + d.split('-').reverse().join('/') + '…'); }; } catch (e) {}
+
+// v73: ver los errores dentro de la app (antes solo se podían copiar)
+function pedirErrores() { COLA.push({ tipo: 'verErrores' }); toast('🧾 Cargando errores…'); }
+document.addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-err]') : null; if (b) pedirErrores(); });
+try { $('errVer').onclick = pedirErrores; } catch (e) {}
+window.verErrores = function (l) {
+  var w = document.getElementById('navSel'); if (w) w.remove();
+  w = document.createElement('div'); w.id = 'navSel';
+  var grp = {};
+  (l || []).forEach(function (x) { var k = x.donde + '|' + x.msg; var g = grp[k] = grp[k] || { donde: x.donde, msg: x.msg, n: 0, t: 0 }; g.n += x.n || 1; g.t = Math.max(g.t, x.t); });
+  var gs = Object.keys(grp).map(function (k) { return grp[k]; }).sort(function (a, b) { return b.t - a.t; });
+  var expl = function (g) {
+    var m = (g.donde + ' ' + g.msg).toLowerCase();
+    if (/429|límite|limite|despacio|esperar/.test(m)) return 'Tractive pidió esperar por demasiadas preguntas. La app vuelve a probar sola.';
+    if (/timed out|tiempo|timeout|conexi|network|internet|offline/.test(m)) return 'Sin conexión o conexión lenta en ese momento. Se reintenta solo.';
+    if (/401|403|token|sesi|auth/.test(m)) return 'La sesión de Tractive caducó. La app vuelve a entrar sola.';
+    if (/icloud|archivo|file/.test(m)) return 'iCloud no tenía un archivo a mano. Suele arreglarse solo.';
+    return '';
+  };
+  w.innerHTML = '<div class="navFondo"></div><div class="navHoja errHoja"><div class="navAsa"></div><h3>🧾 Errores de las últimas 24 h</h3><p>' + (gs.length ? 'Agrupados por tipo. La mayoría se arreglan solos; si uno se repite mucho, cópialo y mándamelo.' : 'Sin errores. ✅') + '</p>'
+    + '<div class="errLista">' + gs.map(function (g) { var h = new Date(g.t), e = expl(g); return '<div class="errF"><div><b>' + esc(g.donde) + '</b>' + (g.n > 1 ? ' <span class="errN">×' + g.n + '</span>' : '') + '<span class="errH">' + ('0' + h.getHours()).slice(-2) + ':' + ('0' + h.getMinutes()).slice(-2) + '</span></div><small>' + esc(g.msg) + '</small>' + (e ? '<em>' + e + '</em>' : '') + '</div>'; }).join('') + '</div>'
+    + '<button id="errC2">📋 Copiar para mandárselo a Claude</button><button id="errB2">Vaciar el registro</button><button class="navNo">Cerrar</button></div>';
+  document.body.appendChild(w); setTimeout(function () { w.classList.add('on'); }, 10);
+  var cerrar = function () { w.classList.remove('on'); setTimeout(function () { w.remove(); }, 250); };
+  w.querySelector('.navFondo').onclick = cerrar; w.querySelector('.navNo').onclick = cerrar;
+  $('errC2').onclick = function () { COLA.push({ tipo: 'copiarErrores' }); };
+  $('errB2').onclick = function () { COLA.push({ tipo: 'borrarErrores' }); if (CHEQ) CHEQ.errores24 = 0; try { pintarSaludo(); } catch (e) {} cerrar(); };
+  return 'ok';
+};
+
+// v74: el panel recuerda qué luces están encendidas aunque se cierre la app (así el botón apaga a la primera)
+window.ponerLuces = function (o) { Object.keys(o || {}).forEach(function (id) { CMD[id] = CMD[id] || {}; CMD[id].led = !!o[id].on; }); try { repintarCmd(); } catch (e) {} return 'ok'; };
 
 // v59: personalizar: ocultar las tarjetas que no te interesan (lápiz de arriba). Se ocultan en todas las pestañas donde salgan.
 var PERS = false;
@@ -11160,7 +11199,7 @@ function htmlPanel(datos, libs) {
 ${cabeceraLibs(libs)}
 <style>${CSS}</style><style id="cssClaro" media="not all">${CSS_CLARO}</style><style>${CSS_FORMA}</style><style>${CSS_SIN_CRISTAL}</style><style>${CSS_MAPADIA}</style></head><body class="tab-hoy">
 <div class="cab">
-<div class="top"><div><div class="sub" id="act"></div><h1 id="titulo">Paseos</h1></div><div class="acciones"><button class="refresh" id="persBtn" aria-label="Personalizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><button class="vivoBtn" id="playBtn"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>En directo</button><button class="refresh soloPaseos" id="informeBtn" aria-label="Descargar informe"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="refresh" id="refrescar" aria-label="Actualizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg></button></div></div>
+<div class="top"><div><div class="sub" id="act"></div><h1 id="titulo">Hoy</h1></div><div class="acciones"><button class="refresh" id="persBtn" aria-label="Personalizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><button class="vivoBtn" id="playBtn"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>En directo</button><button class="refresh soloPaseos" id="informeBtn" aria-label="Descargar informe"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="refresh" id="refrescar" aria-label="Actualizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg></button></div></div>
 <div class="soloHoy hoyFecha" id="hoyFecha"></div>
 <div class="seg soloPaseos"><button data-t="dia">Día</button><button data-t="semana">Semana</button><button data-t="mes">Mes</button><button data-t="anio">Año</button><button data-t="todo">Todo</button></div>
 <div class="soloPaseos"><button class="volver" id="volver" style="display:none"></button></div>
@@ -11233,7 +11272,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="ajCard"><h2>Objetivos y avisos <span class="sub">en este móvil</span></h2><div id="aj"></div></div>
 <div class="card ahora"><h2>Collares <span class="sub" id="ahoraSub2"></span></h2><div id="ahora2"><div class="dim">Preguntando a los collares…</div></div><div class="hint">Toca uno para verlo en el mapa</div></div>
 <div class="card"><h2>Comprobación de datos <span class="sub">últimos 30 días</span></h2><div id="diag"></div><button class="emMapa" id="revBtn2" style="margin-top:10px">🔍 Revisar a fondo cada collar</button><div class="expDia"><input type="date" id="expFecha"><button class="emMapa" id="expBtn">📤 Datos de ese día para revisar</button></div><div class="dim" style="font-size:12px;margin-top:4px">Guarda en un archivo todas las posiciones de los collares de ese día y cómo las ha contado la app. Mándamelo y veo por qué un km sale mal.</div><div id="revRes"></div><div id="acierto"></div>
-<div class="famBloque"><b>🧾 Registro de errores</b><div class="dim">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div>
+<div class="famBloque"><b>🧾 Registro de errores</b><div class="dim">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div>
 <div class="card"><h2>Salud <span class="sub">según los collares</span></h2><div class="dim" style="margin:-4px 0 12px;line-height:1.45">Lo que miden los collares además de los paseos. Si una medida sale «sin datos», es que el collar todavía no la ha enviado hoy o tu modelo de collar no la mide.</div><div id="crudo"></div>
 <details class="tecnico"><summary>Datos técnicos <span class="sub">›</span></summary><div class="dim" style="margin:6px 0 8px">Lo que manda Tractive tal cual. Solo hace falta para revisar fallos.</div><div id="crudoTec"></div></details></div></div>
 <nav class="tabbar">
@@ -11320,6 +11359,10 @@ function mensajeLimite(e) {
 // Mira un archivo pequeñito (version.txt) en github.com/pixotoo80/PASEOS-PERROS- y, si hay versión nueva,
 // se baja el script entero y se sustituye a sí mismo. Con la app abierta se vuelve a abrir ya actualizada.
 let ACT_P = null
+// v74: estado de las luces de cada collar (Tractive no dice si están encendidas): así el botón sabe si apagar o encender
+const F_LUCES = fm.joinPath(DIR, "luces.json")
+function lucesLeer() { const o = leerJSON(F_LUCES, {}) || {}; for (const k of Object.keys(o)) if (Date.now() - (o[k].t || 0) > 6 * 3600000) delete o[k]; return o }
+function lucesPoner(id, on, manual) { const o = lucesLeer(); o[id] = { on: !!on, t: Date.now(), manual: manual ? 1 : 0 }; guardarJSON(F_LUCES, o) }
 const F_YO = fm.joinPath(DIR, "yo.json") // v70: tu última ubicación (para el tiempo y el radar al abrir)
 let FIRMA_PANEL = ""
 const GH_RAW = "https://raw.githubusercontent.com/pixotoo80/PASEOS-PERROS-/main/"
@@ -11555,6 +11598,7 @@ async function principal() {
     traza("Cargando el panel…")
     modo = await cargarPanel(wv, guardado, libs, BASE)
     hayPanel = true
+    try { const L0 = lucesLeer(); if (Object.keys(L0).length) Timer.schedule(2000, false, () => { js("typeof ponerLuces==='function'&&ponerLuces(" + JSON.stringify(L0) + ")") }) } catch (e) {}
     try { const y0 = leerJSON(F_YO, null); if (y0 && Date.now() - y0.t < 7 * 86400000) Timer.schedule(2500, false, () => { js("typeof yoGuardado==='function'&&yoGuardado(" + JSON.stringify(y0) + ")") }) } catch (e) {}
     try { FIRMA_PANEL = guardado.paseos.length + "|" + guardado.dias.length + "|" + (guardado.paseos.length ? guardado.paseos[guardado.paseos.length - 1].fin + "|" + guardado.paseos.filter(x => x.estado === "ok").length : "") + "|" + (guardado.salud ? JSON.stringify(guardado.salud).length : 0) + "|" + JSON.stringify(guardado.tendencias || []).length + "|" + (guardado.correcciones || []).length } catch (e) {}
     traza("Panel cargado (" + modo + ")" + (modo === "archivo" ? " · datos " + Math.round(fm.fileSize(F_PDATOS)) + " KB" : ""))
@@ -11749,6 +11793,7 @@ async function principal() {
       }
       else if (m.tipo === "errorPanel") { anotarError("Pantalla: " + (m.donde || "panel"), { message: m.msg }); traza("❌ Error en la pantalla (" + (m.donde || "") + "): " + String(m.msg).slice(0, 160)) }
       else if (m.tipo === "copiarErrores") { try { Pasteboard.copy(informeErrores()); await js("toast(" + JSON.stringify("📋 Informe copiado: pégalo en el chat") + ")") } catch (e) {} }
+      else if (m.tipo === "verErrores") { const l = (leerJSON(F_ERRORES, []) || []).filter(x => Date.now() - x.t < 86400000); await js("verErrores(" + JSON.stringify(l) + ")") }
       else if (m.tipo === "borrarErrores") { guardarJSON(F_ERRORES, []); await js("toast('Registro de errores vaciado')") }
       else if (m.tipo === "probarCopia") { try { await js("copiaRes(" + JSON.stringify(await probarCopia()) + ")") } catch (e) { anotarError("Probar copia", e); await js("copiaRes(" + JSON.stringify("⚠️ " + e.message) + ")") } }
       else if (m.tipo === "chequeo") { try { await js("ponerChequeo(" + JSON.stringify(chequeo()) + ")") } catch (e) {} }
@@ -12095,7 +12140,10 @@ async function principal() {
         const min = h && h.time ? Math.round((Date.now() / 1000 - h.time) / 60) : null
         if (min != null && min > 15) aviso = "Orden enviada, pero el collar de " + nombre + " lleva " + min + " min sin conectar (puede estar en reposo, quieto o sin cobertura)"
       }
-      const r = await get("/tracker/" + m.id + "/command/" + ruta + "/" + (m.on ? "on" : "off"), tk)
+      // v74: con prioridad y, si Tractive pide esperar, se reintenta (antes la luz se quedaba encendida si fallaba el «apagar»)
+      let r = null
+      for (let i = 0; i < 3; i++) { try { r = await get("/tracker/" + m.id + "/command/" + ruta + "/" + (m.on ? "on" : "off"), tk, true); break } catch (e) { if (!e.limite || i === 2) throw e; await js("toast(" + JSON.stringify("Tractive pide esperar: lo intento otra vez en " + (i + 1) * 10 + " s") + ")"); await esperar((i + 1) * 10000) } }
+      if (m.cmd === "led") lucesPoner(m.id, m.on, true)
       const pendiente = r && (r.pending === true || /PENDING/i.test(String(r.state || r.status || "")))
       if (!aviso && pendiente) aviso = "Orden enviada · el collar de " + nombre + " la hará cuando se conecte"
       await js("cmdRes(" + JSON.stringify([m.id, m.cmd, true, aviso]) + ")")
@@ -12275,10 +12323,12 @@ async function principal() {
     const u = leerUsr()
     if (u.avisos.luzAuto === false || !vivo || vivo.luz) return
     if (!esDeNoche()) return
+    // si durante este paseo ya las encendiste o apagaste tú, no se tocan
+    const Lz = lucesLeer(); if (Object.keys(Lz).some(k => Lz[k].manual && Lz[k].t >= vivo.inicio)) { vivo.luz = true; return }
     vivo.luz = true
     const tk = await login(), lista = await perrosCache(tk)
     let ok = 0
-    await Promise.all(lista.map(async p => { try { await get("/tracker/" + p.id + "/command/led_control/on", tk, true); ok++ } catch (e) {} }))
+    await Promise.all(lista.map(async p => { try { await get("/tracker/" + p.id + "/command/led_control/on", tk, true); ok++; lucesPoner(p.id, true, false) } catch (e) {} }))
     if (ok) await js("typeof luzAutoOn==='function'&&luzAutoOn()")
     else vivo.luz = false // si no se pudo, se vuelve a intentar en la siguiente recogida
   }
@@ -12306,7 +12356,7 @@ async function principal() {
             await sincCompartido([{ t: Date.now(), por: u0.yoNombre, txt: u0.yoNombre + " ha terminado el paseo", det: res.join(" · ") || "Paseo terminado" }])
             await js("ponerUsr(" + JSON.stringify(leerUsr()).replace(/</g, "\u003c") + ")")
           }
-        } catch (e) {} if (vivo.luz) { await Promise.all(lista.map(p => get("/tracker/" + p.id + "/command/led_control/off", tk, true).catch(() => {}))) } vivo = null; VIVO_ON = false; pausaVivo = 0; fallosVivo = 0; try { if (fm.fileExists(F_VIVO)) fm.remove(F_VIVO) } catch (e) {} await vivoComando(tk, lista, false)
+        } catch (e) {} { const Lz = lucesLeer(); const enc = lista.filter(p => (Lz[p.id] && Lz[p.id].on) || vivo.luz); for (let i = 0; i < 3 && enc.length; i++) { const res = await Promise.all(enc.map(p => get("/tracker/" + p.id + "/command/led_control/off", tk, true).then(() => { lucesPoner(p.id, false, false); return p.id }).catch(() => null))); for (const id of res) if (id) enc.splice(enc.findIndex(p => p.id === id), 1); if (enc.length) await esperar(10000) } if (enc.length) await js("toast(" + JSON.stringify("💡 No pude apagar la luz de " + enc.map(p => nomBonito(p.nombre)).join(" y ") + ": apágala en Llamar") + ")") } vivo = null; VIVO_ON = false; pausaVivo = 0; fallosVivo = 0; try { if (fm.fileExists(F_VIVO)) fm.remove(F_VIVO) } catch (e) {} await vivoComando(tk, lista, false)
         if (recargaPendiente && guardado && abierto && modo === "archivo") { recargaPendiente = false; try { escribirDatosPanel(guardado); await js("recargarDatos()") } catch (e) {} }
         if (abierto) esperar(5000).then(() => { if (abierto && !vivo) sincronizar(true) }) }
     } catch (e) {
