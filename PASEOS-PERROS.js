@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "104"
+const VERSION_APP = "105"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3435,7 +3435,7 @@ body.letraG .vHoja{zoom:1.08}body.letraMG .vHoja{zoom:1.16}
 .sg{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--sub);vertical-align:middle;font-weight:600}.sg b{font-size:11.5px}
 .sgB{display:inline-flex;align-items:flex-end;gap:1.5px;height:15px}.sgB i{display:block;width:3px;border-radius:1px;background:rgba(16,24,32,.2)}
 .vcN b .sg{margin-left:4px}
-.card > h2{gap:8px}.card > h2 > .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;max-width:48%;text-align:right}
+.card > h2{gap:8px}.card > h2 > .sub{white-space:normal;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-width:0;flex:0 1 auto;max-width:52%;text-align:right}
 #vivo.det .vgrid{grid-template-columns:1fr!important}
 #vivo.det .vHoja{max-height:70vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .parIco{width:20px;height:20px;border-radius:50%;background:#fff;color:#333;font-size:10px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(16,24,40,0.12)}.ritBar{display:flex;height:7px;border-radius:4px;overflow:hidden;margin:6px 0 2px}.ritBar i{display:block}.ritTx{font-size:11px;opacity:.8}
@@ -3522,6 +3522,7 @@ body{background:radial-gradient(700px 380px at 100% -120px,rgba(70,212,131,.10),
 .rleg span{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:12px;color:var(--sub);font-weight:600}
 .rleg b{color:var(--txt);font-weight:800}
 .rleg i{width:8px;height:8px;border-radius:50%}
+.hoyHero{grid-template-columns:124px minmax(0,1fr)!important}.hoyHero>div{min-width:0}.rleg span.rlegN{white-space:normal;line-height:1.35}
 .pdg{gap:10px}
 .pd{border:1px solid var(--line);border-left:0;border-radius:20px;padding:13px 13px 11px;background:linear-gradient(180deg,rgba(16,24,32,.035),rgba(16,24,32,.01)),var(--card);position:relative;overflow:hidden}
 .pd:before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--c);opacity:.9}
@@ -4473,7 +4474,7 @@ body.letraG .vHoja{zoom:1.08}body.letraMG .vHoja{zoom:1.16}
 .sg{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--sub);vertical-align:middle;font-weight:600}.sg b{font-size:11.5px}
 .sgB{display:inline-flex;align-items:flex-end;gap:1.5px;height:15px}.sgB i{display:block;width:3px;border-radius:1px;background:rgba(255,255,255,.2)}
 .vcN b .sg{margin-left:4px}
-.card > h2{gap:8px}.card > h2 > .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;max-width:48%;text-align:right}
+.card > h2{gap:8px}.card > h2 > .sub{white-space:normal;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-width:0;flex:0 1 auto;max-width:52%;text-align:right}
 #vivo.det .vgrid{grid-template-columns:1fr!important}
 #vivo.det .vHoja{max-height:70vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .parIco{width:20px;height:20px;border-radius:50%;background:#fff;color:#333;font-size:10px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.35)}.ritBar{display:flex;height:7px;border-radius:4px;overflow:hidden;margin:6px 0 2px}.ritBar i{display:block}.ritTx{font-size:11px;opacity:.8}
@@ -4560,6 +4561,7 @@ body{background:radial-gradient(700px 380px at 100% -120px,rgba(70,212,131,.10),
 .rleg span{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:12px;color:var(--sub);font-weight:600}
 .rleg b{color:var(--txt);font-weight:800}
 .rleg i{width:8px;height:8px;border-radius:50%}
+.hoyHero{grid-template-columns:124px minmax(0,1fr)!important}.hoyHero>div{min-width:0}.rleg span.rlegN{white-space:normal;line-height:1.35}
 .pdg{gap:10px}
 .pd{border:1px solid var(--line);border-left:0;border-radius:20px;padding:13px 13px 11px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01)),var(--card);position:relative;overflow:hidden}
 .pd:before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--c);opacity:.9}
@@ -5044,9 +5046,9 @@ function layout() {
   document.body.classList.toggle('dia', dia);
   var orden = TAB === 'hoy' ? CARTAS_HOY : TAB === 'tiempo' ? CARTAS_TIEMPO
     : dia ? ['revCard', 'resumen', 'grafDiaCard', 'paseosCard', 'descCard']
-    : (S.tipo === 'semana' || S.tipo === 'mes') ? ['revCard', 'resumen', 'vsCard', 'dueloCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'diasCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard', 'descCard']
-    : ['resumen', 'vsCard', 'dueloCard', 'libroCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'medCard', 'compCard', 'diasCard', 'recsCard', 'favCard', 'lugStatCard', 'yoCard', 'descCard'];
-  ['resumen', 'vsCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
+    : (S.tipo === 'semana' || S.tipo === 'mes') ? ['revCard', 'resumen', 'vsCard', 'duelo2Card', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'diasCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard', 'descCard']
+    : ['resumen', 'vsCard', 'duelo2Card', 'libroCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'medCard', 'compCard', 'diasCard', 'recsCard', 'favCard', 'lugStatCard', 'yoCard', 'descCard'];
+  ['resumen', 'vsCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'duelo2Card', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
     var e = $(id); if (!e) return;
     var i = orden.indexOf(id);
     e.style.display = i < 0 ? 'none' : '';
@@ -5153,7 +5155,7 @@ function pintarPerrosDia(r) {
   var ri = D.perros.slice(0, 3).map(function (p) { var k = kmDia(p.id, r.ia), m = metaPerro(p.id, r.ia); return { id: p.id, color: p.color, nombre: p.nombre, k: k, m: m, f: k / m }; });
   var h = '<div class="hoyHero" data-mapa="todos">' + anillos(ri) + '<div><div class="l">' + et + ' <span style="color:var(--dim)">›</span></div><div class="big">' + fmt(km) + '<small>km</small></div>' +
     '<div class="sub">' + (todos.length ? todos.length + (todos.length === 1 ? ' paseo' : ' paseos') + ' · ' + dur(sumaT(todos)) + ' en marcha' : 'Sin paseos todavía') + '</div>' +
-    '<div class="rleg">' + ri.map(function (a) { return '<span data-mapa="' + a.id + '"><i style="background:' + a.color + '"></i>' + a.nombre + '<b style="margin-left:auto">' + Math.round(a.f * 100) + ' %</b></span>'; }).join('') + '<span style="font-size:10.5px;color:var(--dim);font-weight:600">' + (D.perros.some(function (p) { return objetivoDe(p.id); }) ? 'de su objetivo diario' : 'de su media diaria (30 días) · pon un objetivo en Collares') + '</span></div></div></div><div class="pdg">';
+    '<div class="rleg">' + ri.map(function (a) { return '<span data-mapa="' + a.id + '"><i style="background:' + a.color + '"></i>' + a.nombre + '<b style="margin-left:auto">' + Math.round(a.f * 100) + ' %</b></span>'; }).join('') + '<span class="rlegN" style="font-size:10.5px;color:var(--dim);font-weight:600">' + (D.perros.some(function (p) { return objetivoDe(p.id); }) ? 'de su objetivo diario' : 'de su media diaria (30 días) · pon un objetivo en Más › Objetivos y avisos') + '</span></div></div></div><div class="pdg">';
   D.perros.forEach(function (p) {
     var l = paseosEn(r, true, p.id), sd = saludDia(p.id, r.ia);
     var serie = [], mx = 0.1, d0 = parse(r.ia);
@@ -6967,6 +6969,7 @@ function dueloRachas(dias) {
   });
   return { act: cur, mejor: mejor };
 }
+function nDias(n) { return n + (n === 1 ? ' día' : ' días'); }
 function txtMarcador(M) {
   var A = D.perros[0], B = D.perros[1];
   return '<b style="color:' + A.color + '">' + esc(nomC(A)) + ' ' + M.g[0] + '</b> · <b style="color:' + B.color + '">' + esc(nomC(B)) + ' ' + M.g[1] + '</b>' + (M.e ? ' · ' + M.e + (M.e === 1 ? ' empate' : ' empates') : '');
@@ -6979,11 +6982,12 @@ function dueloFila(ico, nom, a, b, ga, gb) {
   var A = D.perros[0], B = D.perros[1];
   return '<div class="cmpR"><span>' + ico + '&nbsp;' + nom + '</span><b class="' + ga + '" style="--c:' + A.color + '">' + a + '</b><b class="' + gb + '" style="--c:' + B.color + '">' + b + '</b></div>';
 }
+// v105: la tarjeta de Hoy se mueve a su pestaña al abrir (ordenarPestanas), así que Actividad tiene la suya (duelo2Card)
 function pintarDuelo(r) {
-  var card = $('dueloCard'), c = $('duelo'); if (!card || !c) return;
-  if (D.perros.length !== 2 || (TAB !== 'hoy' && (S.tipo === 'dia' || S.perro !== 'todos'))) { card.style.display = 'none'; return; }
+  var hoyT = TAB === 'hoy', card = $(hoyT ? 'dueloCard' : 'duelo2Card'), c = $(hoyT ? 'duelo' : 'duelo2'); if (!card || !c) return;
+  if (D.perros.length !== 2 || (!hoyT && (S.tipo === 'dia' || S.perro !== 'todos'))) { card.style.display = 'none'; return; }
   var A = D.perros[0], B = D.perros[1], h = '';
-  if (TAB === 'hoy') {
+  if (hoyT) {
     $('dueloSub').textContent = 'hoy';
     var x = dueloDia(iso(HOY));
     if (x) {
@@ -6994,10 +6998,10 @@ function pintarDuelo(r) {
     h += '<div class="duT">📅 Esta semana: ' + (Ms.n ? txtMarcador(Ms) : '<span class="dim">sin duelos todavía</span>') + '</div>';
     h += '<div class="duT">🏆 En ' + anio.a.getFullYear() + ': ' + (Ma.n ? txtMarcador(Ma) : '<span class="dim">sin duelos todavía</span>') + '</div>';
     if (R.act.g >= 0 && R.act.n >= 2) { var P = R.act.g === 0 ? A : B; h += '<div class="duT">🔥 <b style="color:' + P.color + '">' + esc(nomC(P)) + '</b> lleva ' + R.act.n + ' días seguidos ganando</div>'; }
-    if (R.mejor[0] || R.mejor[1]) h += '<div class="duT dim">Mejor racha del año: ' + esc(nomC(A)) + ' ' + R.mejor[0] + ' · ' + esc(nomC(B)) + ' ' + R.mejor[1] + ' días</div>';
+    if (R.mejor[0] || R.mejor[1]) h += '<div class="duT dim">Mejor racha del año: ' + esc(nomC(A)) + ' ' + nDias(R.mejor[0]) + ' · ' + esc(nomC(B)) + ' ' + nDias(R.mejor[1]) + '</div>';
   } else {
     var M = dueloMarcador(r.dias), R2 = dueloRachas(r.dias);
-    $('dueloSub').textContent = M.n ? M.n + (M.n === 1 ? ' día con duelo' : ' días con duelo') : '';
+    $('duelo2Sub').textContent = M.n ? M.n + (M.n === 1 ? ' día con duelo' : ' días con duelo') : '';
     if (!M.n) { c.innerHTML = '<div class="dim">En este periodo no hay días en que salieran los dos.</div>'; return; }
     var g = M.g[0] > M.g[1] ? 0 : (M.g[1] > M.g[0] ? 1 : -1);
     h += dueloCab(M.g[0], M.g[1], g) + '<div class="dim" style="text-align:center">Días ganados · ' + (g < 0 ? 'empate' : 'gana <b style="color:' + (g === 0 ? A.color : B.color) + '">' + esc(nomC(g === 0 ? A : B)) + '</b>') + (M.e ? ' · ' + M.e + (M.e === 1 ? ' día empatado' : ' días empatados') : '') + '</div>';
@@ -7005,7 +7009,7 @@ function pintarDuelo(r) {
     r.dias.forEach(function (d) { var y = dueloDia(d); if (y) y.pr.forEach(function (q, i) { if (q.g >= 0) pg[i][q.g]++; }); });
     h += '<div class="cmp" style="margin-top:8px"><div class="cmpH"><span class="dim">Días que gana cada prueba</span><b style="color:' + A.color + '">' + esc(nomC(A)) + '</b><b style="color:' + B.color + '">' + esc(nomC(B)) + '</b></div>' +
       DUELO_PRUEBAS.map(function (P, i) { var a = pg[i][0], b = pg[i][1]; return dueloFila(P[0], P[1], a, b, a > b ? 'gana' : (a === b ? 'emp' : ''), b > a ? 'gana' : (a === b ? 'emp' : '')); }).join('') + '</div>';
-    if (R2.mejor[0] || R2.mejor[1]) h += '<div class="duT dim">Mejor racha: ' + esc(nomC(A)) + ' ' + R2.mejor[0] + ' · ' + esc(nomC(B)) + ' ' + R2.mejor[1] + ' días seguidos</div>';
+    if (R2.mejor[0] || R2.mejor[1]) h += '<div class="duT dim">Mejor racha (días seguidos): ' + esc(nomC(A)) + ' ' + nDias(R2.mejor[0]) + ' · ' + esc(nomC(B)) + ' ' + nDias(R2.mejor[1]) + '</div>';
   }
   h += '<div class="hpie" style="margin:10px 0 0">Van juntos, así que menos de un 5 % de diferencia es empate: solo gana quien de verdad saca ventaja. Cuentan los paseos que suman (no el coche).</div>';
   c.innerHTML = h;
@@ -9549,7 +9553,7 @@ function pdfCartel(pid, foto) {
   y = Math.max(y + 8, 232);
   K.col('setFillColor', '#111827'); doc.roundedRect(20, y, 170, 36, 4, 4, 'F');
   K.letra(13, 'bold', '#FFFFFF'); K.txt('SI LO VES, LLAMA', 105, y + 11, { align: 'center' });
-  K.letra(28, 'bold', '#FFFFFF'); K.txt(u.telefono || 'Pon tu teléfono en Collares > Objetivos y avisos', 105, y + 26, { align: 'center' });
+  K.letra(28, 'bold', '#FFFFFF'); K.txt(u.telefono || 'Pon tu teléfono en Más › Objetivos y avisos', 105, y + 26, { align: 'center' });
   K.letra(8, 'normal', '#9CA3AF'); K.txt('Gracias por ayudar. ' + new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }), 105, 290, { align: 'center' });
   return K.salida();
 }
@@ -11674,6 +11678,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="rutaCard"><h2>¿Cuánto tiempo tienes? <span class="sub">te propongo una ruta</span></h2><div id="rutaT"></div></div>
 <div class="card" id="olfCard"><h2>Sitios de olfateo <span class="sub">donde siempre se paran</span></h2><div id="olf"></div></div>
 <div class="card" id="dueloCard"><h2>🏆 Duelo <span class="sub" id="dueloSub"></span></h2><div id="duelo"></div></div>
+<div class="card" id="duelo2Card"><h2>🏆 Duelo del periodo <span class="sub" id="duelo2Sub"></span></h2><div id="duelo2"></div></div>
 <div class="card" id="apuCard"><h2>¿Quién andará más hoy? <span class="sub" id="apuSub"></span></h2><div id="apu"></div></div>
 <div class="card" id="explCard"><h2>Caminos nuevos <span class="sub">territorio explorado</span></h2><div id="expl"></div></div>
 <div class="card" id="libroCard"><h2>El libro de Choco y Moa</h2><div id="libro"></div></div>
