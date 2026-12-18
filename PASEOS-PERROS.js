@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "75"
+const VERSION_APP = "76"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -11279,13 +11279,13 @@ ${cabeceraLibs(libs)}
 <div class="card"><h2>Histórico <span class="sub" id="histSub"></span></h2><div class="chips infChips" id="histRap" style="margin-bottom:12px"></div><div id="hist"></div></div>
 <div class="pie">Tractive solo da el resumen del día en curso: se guarda cada vez que se abre la app o se actualiza el widget. Con el widget en la pantalla de inicio, el historial se completa solo.<br>El movimiento por horas sale del GPS del collar (en casa, con la zona de ahorro, apenas manda posiciones).</div></div>
 <div id="tabCartilla"><div class="chips" id="cartPerros" style="margin-top:0"></div><div id="cart"></div></div>
-<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
+<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🧾 Registro de errores</h2><div class="dim">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div><div style="margin-top:10px"><b style="font-size:14px">🤖 Arreglo automático</b><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
 <div class="emBtns"><button id="emPerdido" class="emRojo">🆘 Perro perdido</button><button id="emVet">🏥 Veterinarios cerca</button><button id="emSitios">💧 Fuentes y parques</button></div>
 <div id="emPerros"></div><div id="cercaLista"></div></div>
 <div class="card" id="ajCard"><h2>Objetivos y avisos <span class="sub">en este móvil</span></h2><div id="aj"></div></div>
 <div class="card ahora"><h2>Collares <span class="sub" id="ahoraSub2"></span></h2><div id="ahora2"><div class="dim">Preguntando a los collares…</div></div><div class="hint">Toca uno para verlo en el mapa</div></div>
 <div class="card"><h2>Comprobación de datos <span class="sub">últimos 30 días</span></h2><div id="diag"></div><button class="emMapa" id="revBtn2" style="margin-top:10px">🔍 Revisar a fondo cada collar</button><div class="expDia"><input type="date" id="expFecha"><button class="emMapa" id="expBtn">📤 Datos de ese día para revisar</button></div><div class="dim" style="font-size:12px;margin-top:4px">Guarda en un archivo todas las posiciones de los collares de ese día y cómo las ha contado la app. Mándamelo y veo por qué un km sale mal.</div><div id="revRes"></div><div id="acierto"></div>
-<div class="famBloque"><b>🧾 Registro de errores</b><div class="dim">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div><div style="margin-top:10px"><b style="font-size:14px">🤖 Arreglo automático</b><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div></div></div></div>
+</div>
 <div class="card"><h2>Salud <span class="sub">según los collares</span></h2><div class="dim" style="margin:-4px 0 12px;line-height:1.45">Lo que miden los collares además de los paseos. Si una medida sale «sin datos», es que el collar todavía no la ha enviado hoy o tu modelo de collar no la mide.</div><div id="crudo"></div>
 <details class="tecnico"><summary>Datos técnicos <span class="sub">›</span></summary><div class="dim" style="margin:6px 0 8px">Lo que manda Tractive tal cual. Solo hace falta para revisar fallos.</div><div id="crudoTec"></div></details></div></div>
 <nav class="tabbar">
