@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "97"
+const VERSION_APP = "98"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1931,25 +1931,36 @@ function tileGuardado(k) {
 async function bajarTile(k) {
   const [y, x] = k.split("_").map(Number)
   const bb = [y * TILE, x * TILE, (y + 1) * TILE, (x + 1) * TILE].map(v => v.toFixed(4)).join(",")
-  const q = '[out:json][timeout:25];(way["highway"~"^(motorway|motorway_link|trunk|trunk_link)$"](' + bb + ');way["highway"~"^(primary|primary_link)$"]["ref"~"^N-"](' + bb + '););out geom;'
+  // v98: [timeout] y [maxsize] pequeños: Overpass admite antes las consultas que piden poco cuando va cargado (con 25 s y sin maxsize
+  // reservaba 512 MB y, si estaba lleno, la rechazaba o la ponía a la cola hasta que el iPhone se cansaba de esperar)
+  const q = '[out:json][timeout:15][maxsize:16777216];(way["highway"~"^(motorway|motorway_link|trunk|trunk_link)$"](' + bb + ');way["highway"~"^(primary|primary_link)$"]["ref"~"^N-"](' + bb + '););out geom;'
   // v88: si el servidor principal de OpenStreetMap no responde, se prueba otro (sin el mapa de carreteras no se corta la autovía)
-  // v91: 12 s se quedaba corto (el servidor principal suele ir cargado) y overpass.kumi.systems apenas responde ya:
-  // 18 s por servidor, se añade otro servidor público y se prueba primero el que respondió la última vez
+  // v91: 18 s por servidor, otro servidor público y primero el que respondió la última vez
+  // v98: volvió a fallar (×4 en v96, incidencia 3). Otro enfoque: un servidor más (maps.mail.ru), se lee el código de respuesta
+  // (antes un 429/504 se quedaba en «no respondió» sin saber por qué) y el error dice qué contestó cada servidor; tope de 40 s en total
   let r = null
-  const servidores = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+  const motivos = [], hasta = Date.now() + 40000
+  const servidores = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
   if (bajarTile.bueno) servidores.sort((a, b) => (b === bajarTile.bueno) - (a === bajarTile.bueno))
   for (const url of servidores) {
+    const nom = url.split("/")[2].replace(/^overpass\./, "")
+    const quedan = (hasta - Date.now()) / 1000
+    if (quedan < 5) { motivos.push(nom + ": sin tiempo"); continue }
     try {
       const req = new Request(url)
       req.method = "POST"
       req.headers = { "Content-Type": "application/x-www-form-urlencoded" }
       req.body = "data=" + encodeURIComponent(q)
-      req.timeoutInterval = 18  // si OpenStreetMap va lento, se deja para la próxima vez
-      r = await req.loadJSON()
+      req.timeoutInterval = Math.min(18, quedan)  // si OpenStreetMap va lento, se deja para la próxima vez
+      const d = await req.load()
+      const st = req.response && req.response.statusCode
+      if (st && st !== 200) { motivos.push(nom + ": " + st); r = null; continue }
+      try { r = JSON.parse(d.toRawString()) } catch (e) { r = null; motivos.push(nom + ": respuesta rara"); continue }
       if (r && Array.isArray(r.elements)) { bajarTile.bueno = url; break }
-    } catch (e) { r = null }
+      motivos.push(nom + ": sin datos"); r = null
+    } catch (e) { r = null; motivos.push(nom + ": " + (/time|tiempo|agot/i.test(String(e && e.message || e)) ? "tardó" : "sin conexión")) }
   }
-  if (!r || !Array.isArray(r.elements)) throw new Error("OpenStreetMap no respondió")
+  if (!r || !Array.isArray(r.elements)) throw new Error("OpenStreetMap no respondió (" + motivos.join(" · ") + ")")
   const lineas = r.elements.filter(e => Array.isArray(e.geometry)).map(e => e.geometry.map(g => [+g.lat.toFixed(5), +g.lon.toFixed(5)]))
   guardarJSON(fm.joinPath(DIR_CAR, k + ".json"), lineas)
   delete memoTiles[k]
@@ -1975,13 +1986,17 @@ async function marcarCarreteras(paseos, maxNuevos, progreso) {
   }
   const falta = {}
   for (const k of Object.keys(claves)) if (!tileGuardado(k)) falta[k] = 1
-  const lista = Object.keys(falta).slice(0, maxNuevos)
+  // v98: si OpenStreetMap acaba de fallar, se espera 10 min antes de volver a pedir (insistir en cada apertura lo carga más
+  // y repetía el error); esos paseos quedan sin marcar y se miran en cuanto responda
+  const F_CAR_FALLO = fm.joinPath(DIR_CAR, "_fallo.json")
+  const fallo = (leerJSON(F_CAR_FALLO, null) || {}).t || 0
+  const lista = Date.now() - fallo < 600000 ? [] : Object.keys(falta).slice(0, maxNuevos)
   let n = 0
   const t0 = Date.now()
   for (const k of lista) {
     if (CANCELADO || Date.now() - t0 > 8000) break // como mucho 8 s por actualización; lo que falte, la próxima vez
     if (progreso) await progreso("Comprobando autovías y nacionales…", n++ / lista.length)
-    try { await bajarTile(k); await esperar(1200) } catch (e) { anotarError("Carreteras · OpenStreetMap", e); break }
+    try { await bajarTile(k); await esperar(1200) } catch (e) { anotarError("Carreteras · OpenStreetMap", e); try { guardarJSON(F_CAR_FALLO, { t: Date.now() }) } catch (er) {} break }
   }
   const quitar = new Set(), nuevos = []
   let nc = 0
