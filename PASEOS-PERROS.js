@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "82"
+const VERSION_APP = "83"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1749,7 +1749,9 @@ function procesarCadena(k, tramos, maxRuta) {
       if (s.zonaNo) return
       if (manualDir && manualDir[i] && manualDir[i + 1] && !(manualBici && manualBici[i] && manualBici[i + 1])) {
         // v71: en el directo se aguanta hasta 38 km/h: un sprint de podenco o un salto del GPS no convierte el paseo en coche
-        if (s.coche && s.v <= A.velCocheSeguro + 8) { s.coche = false; s.atasco = false; s.pocos = false; tocaBici = true }
+        // v82: pero no se perdonan los saltos largos con pocas posiciones a velocidad de coche (≥15 km/h): en el directo Tractive
+        // corta a menudo y un viaje en coche queda en pocos puntos separados (así se coló Paseo de la Roda → Figueras como paseo)
+        if (s.coche && s.v <= A.velCocheSeguro + 8 && !(s.pocos && s.v >= 15)) { s.coche = false; s.atasco = false; s.pocos = false; tocaBici = true }
         return
       }
       if (manualBici && manualBici[i] && manualBici[i + 1]) {
@@ -1836,7 +1838,8 @@ function procesarCadena(k, tramos, maxRuta) {
       else if (biciTipo === 2) estado = km > A.maxKmBici ? "largo" : "ok"
       else if (enLugar) estado = km > A.maxKmPorPaseo ? "largo" : "ok"
       else if (tirones) { estado = "coche"; motivo = "Tirones a más de " + A.velCocheSeguro + " km/h"; fuerte = 1 }
-      else if (enDir) estado = km > A.maxKmBici ? "largo" : "ok"
+      // v82: en el directo andando, más de 1,5 veces el máximo normal (15 km) se marca para revisar; en bici sigue el límite de bici
+      else if (enDir) estado = km > (enRangoBici ? A.maxKmBici : A.maxKmPorPaseo * 1.5) ? "largo" : "ok"
       else if (biciTipo === 1) estado = km > A.maxKmBici ? "largo" : "ok"
       else if (vm > A.velMediaMaxPaseo) { estado = "coche"; motivo = "Media de " + vm.toFixed(1).replace(".", ",") + " km/h" }
       else if (km >= A.kmRectoCoche && recto / km >= A.rectitudCoche && vm >= A.velMediaRecto) { estado = "coche"; motivo = "Recto de un sitio a otro a " + vm.toFixed(1).replace(".", ",") + " km/h" }
