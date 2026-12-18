@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "87"
+const VERSION_APP = "88"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1910,7 +1910,7 @@ function tileGuardado(k) {
   memoTiles[k] = lineas.map(r => {
     let a = 90, b = -90, c = 180, d = -180
     for (const q of r) { a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]) }
-    return { r, a: a - 0.0003, b: b + 0.0003, c: c - 0.0004, d: d + 0.0004 }
+    return { r, a: a - 0.0004, b: b + 0.0004, c: c - 0.00055, d: d + 0.00055 } // v88: margen de ~45 m (se busca a 35 m)
   })
   return memoTiles[k]
 }
@@ -1918,12 +1918,19 @@ async function bajarTile(k) {
   const [y, x] = k.split("_").map(Number)
   const bb = [y * TILE, x * TILE, (y + 1) * TILE, (x + 1) * TILE].map(v => v.toFixed(4)).join(",")
   const q = '[out:json][timeout:25];(way["highway"~"^(motorway|motorway_link|trunk|trunk_link)$"](' + bb + ');way["highway"~"^(primary|primary_link)$"]["ref"~"^N-"](' + bb + '););out geom;'
-  const req = new Request("https://overpass-api.de/api/interpreter")
-  req.method = "POST"
-  req.headers = { "Content-Type": "application/x-www-form-urlencoded" }
-  req.body = "data=" + encodeURIComponent(q)
-  req.timeoutInterval = 12  // si OpenStreetMap va lento, se deja para la próxima vez
-  const r = await req.loadJSON()
+  // v88: si el servidor principal de OpenStreetMap no responde, se prueba otro (sin el mapa de carreteras no se corta la autovía)
+  let r = null
+  for (const url of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) {
+    try {
+      const req = new Request(url)
+      req.method = "POST"
+      req.headers = { "Content-Type": "application/x-www-form-urlencoded" }
+      req.body = "data=" + encodeURIComponent(q)
+      req.timeoutInterval = 12  // si OpenStreetMap va lento, se deja para la próxima vez
+      r = await req.loadJSON()
+      if (r && Array.isArray(r.elements)) break
+    } catch (e) { r = null }
+  }
   if (!r || !Array.isArray(r.elements)) throw new Error("OpenStreetMap no respondió")
   const lineas = r.elements.filter(e => Array.isArray(e.geometry)).map(e => e.geometry.map(g => [+g.lat.toFixed(5), +g.lon.toFixed(5)]))
   guardarJSON(fm.joinPath(DIR_CAR, k + ".json"), lineas)
@@ -1938,7 +1945,10 @@ async function marcarCarreteras(paseos, maxNuevos, progreso) {
   // x.cc2 = ya comprobado contra autovías y nacionales: no se repasa todo el historial en cada apertura
   // Solo los paseos de las 3 últimas semanas: antes repasaba los de hace años y bajaba mapas de carreteras en cada apertura
   const desdeCar = isoDia(new Date(Date.now() - 21 * 86400000))
-  const cand = paseos.filter(x => !x.cc2 && x.dia >= desdeCar && base(x) === "ok" && !x.enLugar && x.ruta && x.ruta.length >= 2)
+  // v88: antes se saltaba entero un paseo que pasaba más de la mitad del rato en un Lugar (La Roda → autovía → Lugar junto al Eo):
+  // así se coló el viaje por la A-8 como paseo. Ahora se mira siempre; solo los puntos de dentro de un Lugar no cuentan como carretera.
+  // También se miran los «largos»: si llevan un trozo de autovía, se corta y el resto se juzga solo.
+  const cand = paseos.filter(x => !x.cc2 && x.dia >= desdeCar && (base(x) === "ok" || base(x) === "largo") && x.ruta && x.ruta.length >= 2)
   if (!cand.length) return
   const claves = {}
   for (const x of cand) {
@@ -1953,7 +1963,7 @@ async function marcarCarreteras(paseos, maxNuevos, progreso) {
   for (const k of lista) {
     if (CANCELADO || Date.now() - t0 > 8000) break // como mucho 8 s por actualización; lo que falte, la próxima vez
     if (progreso) await progreso("Comprobando autovías y nacionales…", n++ / lista.length)
-    try { await bajarTile(k); await esperar(1200) } catch (e) { break }
+    try { await bajarTile(k); await esperar(1200) } catch (e) { anotarError("Carreteras · OpenStreetMap", e); break }
   }
   const quitar = new Set(), nuevos = []
   let nc = 0
@@ -1967,7 +1977,7 @@ async function marcarCarreteras(paseos, maxNuevos, progreso) {
       if (lugarDe(q)) return false
       for (const l of memoTiles[kk[i]]) {
         if (q[0] < l.a || q[0] > l.b || q[1] < l.c || q[1] > l.d) continue
-        if (distARuta(q, l.r) <= 25) return true
+        if (distARuta(q, l.r) <= 35) return true // v88: 35 m (el GPS del collar en el coche se desvía algo más; la autovía tiene dos calzadas)
       }
       return false
     })
