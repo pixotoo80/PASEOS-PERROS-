@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "91"
+const VERSION_APP = "92"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1225,13 +1225,21 @@ function sufijoBici(inicio, fin) {
 function versionSemana(inicio, fin) { return VERSION_ANALISIS + sufijoBici(inicio, fin) }
 function versionValida(v, inicio, fin) { const suf = sufijoBici(inicio, fin); return v === VERSION_ANALISIS + suf || v === VERSION_ANALISIS_43 + suf }
 
+// v92: las semanas ya cerradas se guardaban calculadas y no se volvían a calcular, así que los arreglos de las reglas
+// (v88 autovía, v89 carreras hasta 30 km/h) solo llegaban a la semana en curso y los km de Moa y Choco seguían mal.
+// Ahora, cuando cambian las reglas (REGLAS_RECIENTES), las últimas SEMANAS_REGLAS semanas se recalculan una vez con los
+// puntos ya guardados en el iPhone (sin pedir nada a Tractive). El historial antiguo no se toca (pantalla en negro).
+// SUBE REGLAS_RECIENTES CADA VEZ QUE CAMBIE CÓMO SE DECIDE PASEO / COCHE / KM.
+const REGLAS_RECIENTES = "92"
+const SEMANAS_REGLAS = 3
+function semanaReciente(inicio) { return inicio.getTime() >= lunes(new Date()).getTime() - 7 * 86400000 * (SEMANAS_REGLAS - 1) }
 async function semanaAnalizada(tok, perro, inicio) {
   const fin = new Date(inicio); fin.setDate(inicio.getDate() + 7)
   const cerrada = fin.getTime() < Date.now() - 2 * 86400000
   const f = fm.joinPath(DIR, perro.id + "_a_" + isoDia(inicio) + ".json")
   const vSem = versionSemana(inicio, fin)
   if (cerrada && fm.fileExists(f)) {
-    try { const c = JSON.parse(fm.readString(f)); if (versionValida(c.v, inicio, fin)) return c } catch (e) {}
+    try { const c = JSON.parse(fm.readString(f)); if (versionValida(c.v, inicio, fin) && (c.rr === REGLAS_RECIENTES || !semanaReciente(inicio))) return c } catch (e) {}
   }
   const pts = await puntosSemana(tok, perro, inicio)
   // Se analiza la semana de una vez: un paseo que pasa de medianoche no se parte en dos
@@ -1240,7 +1248,7 @@ async function semanaAnalizada(tok, perro, inicio) {
   for (const p of pts) if (t0 == null || p.time < t0) t0 = p.time
   const paseos = analizar(pts, AJUSTES.puntosRutaReciente)
     .map(t => ({ perro: perro.id, dia: isoDia(new Date(t.inicio * 1000)), ...t }))
-  const r = { v: vSem, n: pts.length, t0, paseos }
+  const r = { v: vSem, rr: REGLAS_RECIENTES, n: pts.length, t0, paseos }
   if (cerrada) { try { fm.writeString(f, JSON.stringify(r)) } catch (e) {} }
   return r
 }
@@ -2376,7 +2384,7 @@ async function recopilar(tok, maxSemanas, progreso) {
   try { cerebro(paseos) } catch (e) {}
   let salud = { dias: {} }
   try { salud = await saludPerros(tok, lista) } catch (e) { salud = leerJSON(F_SALUD, { dias: {} }) }
-  const datos0 = aligerar(aplicarCorr({ generado: Date.now(), version: VERSION_ANALISIS, ajustes: AJUSTES, perros: lista, dias, paseos, salud: salud.dias || {}, saludMed: salud.med || {}, saludCrudo: saludCrudo(lista), lugares: LUGARES }, leerCorr()))
+  const datos0 = aligerar(aplicarCorr({ generado: Date.now(), rr: REGLAS_RECIENTES, version: VERSION_ANALISIS, ajustes: AJUSTES, perros: lista, dias, paseos, salud: salud.dias || {}, saludMed: salud.med || {}, saludCrudo: saludCrudo(lista), lugares: LUGARES }, leerCorr()))
   const datos = datos0
   try { datos.tendencias = tendencias(datos) } catch (e) { datos.tendencias = [] }
   if (!maxSemanas) { guardarJSON(F_ULTIMO, datos); guardarResumenWidget(datos) }
@@ -2387,7 +2395,7 @@ async function recopilar(tok, maxSemanas, progreso) {
 function semanasPendientes(g) {
   if (!g || !g.generado) return 0
   const desde = lunes(new Date(g.generado)).getTime()
-  return Math.max(AJUSTES.semanasRapidas, Math.ceil((lunes(new Date()).getTime() - desde) / (7 * 86400000)) + 1)
+  return Math.max(AJUSTES.semanasRapidas, g.rr === REGLAS_RECIENTES ? 0 : SEMANAS_REGLAS, Math.ceil((lunes(new Date()).getTime() - desde) / (7 * 86400000)) + 1)
 }
 // Actualización rápida: baja solo las últimas semanas y las junta con el historial ya guardado
 async function fusionar(viejo, nuevo, progreso, maxCar, semanas) {
@@ -2406,6 +2414,7 @@ async function fusionar(viejo, nuevo, progreso, maxCar, semanas) {
   try { aplicarEdic({ paseos }) } catch (e) {}
   try { cerebro(paseos) } catch (e) {}
   const datos = aligerar(aplicarCorr({ ...nuevo, perros: nuevo.perros.length ? nuevo.perros : viejo.perros, dias, paseos }, leerCorr()))
+  datos.rr = (semanas || AJUSTES.semanasRapidas) >= SEMANAS_REGLAS ? REGLAS_RECIENTES : viejo.rr // v92: ya recalculadas las últimas semanas con las reglas nuevas
   try { datos.tendencias = tendencias(datos) } catch (e) { datos.tendencias = [] }
   guardarJSON(F_ULTIMO, datos)
   guardarResumenWidget(datos)

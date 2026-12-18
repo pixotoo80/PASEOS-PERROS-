@@ -1,4 +1,5 @@
 [
+ {"fecha":"2026-12-18","v":"92","que":"Los arreglos de km (autovía, carreras rápidas) se aplican también a las 3 últimas semanas, no solo a esta"},
  {"fecha":"2026-12-18","v":"91","que":"Si el mapa de carreteras tarda, se espera más y se prueba otro servidor, para no dejar sin revisar los viajes por autovía"},
  {"fecha":"2026-12-18","v":"90","que":"Cuando un paseo se parte por pasar junto a una autovía, cada trozo enseña bien sus km no contados y sus colores de ritmo"},
  {"fecha":"2026-12-18","v":"89","que":"Vuelven a contar las carreras rápidas (hasta 30 km/h) y los caminos junto a la carretera; la ficha dice cuántos km no se han contado"},
