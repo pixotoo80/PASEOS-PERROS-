@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "96"
+const VERSION_APP = "97"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -11619,25 +11619,33 @@ function resumenDiasGH() {
     if (!l.length) return ""
     const maxDia = {}
     for (const f of l) maxDia[f.dia] = Math.max(maxDia[f.dia] || 0, f.ok)
+    // v97: cada trayecto de hoy, sin ubicaciones (hora, minutos, km, posiciones, si iba en directo), para comparar a los dos perros paseo a paseo
+    const hoyD = isoDia(new Date()), hh = t => { const d = new Date(t * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") }
+    const tray = (g.paseos || []).filter(x => x.dia === hoyD).sort((a, b) => a.inicio - b.inicio)
+    let det = ""
+    try { RANGOS_DIR = rangosDirCache() } catch (e) {}
+    if (tray.length) det = "\n\n### Trayectos de hoy\n\n| Perro | Inicio–fin | Min | Min en marcha | km | Estado | km sin contar | Posiciones | Seg. entre posiciones | Directo | Motivo |\n|---|---|---|---|---|---|---|---|---|---|---|\n" +
+      tray.map(x => { const dur = Math.max(0, x.fin - x.inicio); return "| " + (nom[x.perro] || x.perro) + " | " + hh(x.inicio) + "–" + hh(x.fin) + " | " + Math.round(dur / 60) + " | " + Math.round((x.mov || 0) / 60) + " | " + (+x.km || 0).toFixed(2) + " | " + x.estado + (x.manual ? " (a mano)" : "") + " | " + (x.kmNo || 0) + " | " + (x.n || 0) + " | " + (x.n > 1 ? Math.round(dur / x.n) : "") + " | " + (enDirecto(x.inicio) || enDirecto(x.fin) ? "sí" : "no") + " | " + errLimpio(x.motivo || "").replace(/\|/g, "/") + " |" }).join("\n")
     return "\n\n### Resumen de los últimos días\n\n| Día | Perro | Paseos | km que cuentan | km en coche | km largos/borrados | km sin contar (GPS o >30 km/h) | Posiciones en paseos | Seg. entre posiciones | Min en marcha | Motivos de coche |\n|---|---|---|---|---|---|---|---|---|---|---|\n" +
-      l.map(f => "| " + f.dia + " | " + f.perro + " | " + f.n + " | " + f.ok.toFixed(2) + (maxDia[f.dia] >= 2 && f.ok < maxDia[f.dia] / 2 ? " ⚠️" : "") + " | " + f.coche.toFixed(2) + " | " + f.otros.toFixed(2) + " | " + f.no.toFixed(2) + " | " + f.pts + " | " + (f.pts > 1 ? Math.round(f.seg / f.pts) : "") + " | " + Math.round(f.mov / 60) + " | " + Object.keys(f.motivos).map(m => errLimpio(m)).join(" · ").replace(/\|/g, "/") + " |").join("\n")
+      l.map(f => "| " + f.dia + " | " + f.perro + " | " + f.n + " | " + f.ok.toFixed(2) + (maxDia[f.dia] >= 2 && f.ok < maxDia[f.dia] / 2 ? " ⚠️" : "") + " | " + f.coche.toFixed(2) + " | " + f.otros.toFixed(2) + " | " + f.no.toFixed(2) + " | " + f.pts + " | " + (f.pts > 1 ? Math.round(f.seg / f.pts) : "") + " | " + Math.round(f.mov / 60) + " | " + Object.keys(f.motivos).map(m => errLimpio(m)).join(" · ").replace(/\|/g, "/") + " |").join("\n") + det
   } catch (e) { return "" }
 }
-async function enviarAprendeGH() {
+async function enviarAprendeGH(forzar) {
   const env = leerJSON(F_ERR_ENV, {}) || {}
-  if (env.tA && Date.now() - env.tA < 1800000) return 0 // v87: como mucho cada 30 min (antes 6 h)
+  if (!forzar && env.tA && Date.now() - env.tA < 1800000) return 0 // v87: como mucho cada 30 min (antes 6 h); v97: «Reparar ahora» lo fuerza
   const l = (leerJSON(F_APRENDE, []) || []).filter(x => x.t > (env.aprHasta || 0))
   env.tA = Date.now()
   // v93: aunque no haya correcciones, una vez al día se manda el resumen por perro (sin ubicaciones), para ver
   // por qué un perro suma muchos menos km que el otro (aviso del usuario: Choco 5,5 km y Moa 16,2 km con el mismo tiempo en marcha)
   const hoyRes = isoDia(new Date())
   if (!l.length) {
-    if (env.resDia === hoyRes) { guardarJSON(F_ERR_ENV, env); return 0 }
+    // v97: también al pulsar «Reparar ahora» y con cada versión nueva (antes el límite de 30 min lo frenaba y no llegaba nunca)
+    if (!forzar && env.resDia === hoyRes && env.resV === VERSION_APP) { guardarJSON(F_ERR_ENV, env); return 0 }
     const res = resumenDiasGH()
     if (!res) { guardarJSON(F_ERR_ENV, env); return 0 }
     try {
       const r = await ghPeticion("POST", "/repos/" + GH_REPO + "/issues", { title: "Aprendizaje app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · resumen del día", body: "Resumen diario automático (sin correcciones). Sin ubicaciones.\n\n- Versión: " + VERSION_APP + res }, Keychain.get(KC_GH))
-      if (r.st === 201) { env.resDia = hoyRes; traza("Resumen del día enviado a GitHub") }
+      if (r.st === 201) { env.resDia = hoyRes; env.resV = VERSION_APP; traza("Resumen del día enviado a GitHub") }
     } catch (e) {}
     guardarJSON(F_ERR_ENV, env); return 0
   }
@@ -11655,7 +11663,7 @@ async function enviarAprendeGH() {
 }
 async function enviarErroresGH(forzar) {
   if (!Keychain.contains(KC_GH)) return 0
-  try { await enviarAprendeGH() } catch (e) {}
+  try { await enviarAprendeGH(forzar) } catch (e) {}
   const env = leerJSON(F_ERR_ENV, {}) || {}
   if (!forzar && env.t && Date.now() - env.t < 1800000) return 0 // v87: como mucho cada 30 min (antes cada hora)
   const desde = env.hasta || 0
