@@ -11,12 +11,13 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "88"
+const VERSION_APP = "89"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
   maxKmPorPaseo: 10,        // solo cuentan los paseos de 10 km o menos
   velPerroMax: 25,          // km/h que pueden alcanzar corriendo (La Roda)
+  velCorrer: 30,            // v89: lo que de verdad corren (dicho por el usuario: 25–30 km/h en La Roda y pistas de monte). Fuera de CLAVES_ANALISIS para no recalcular todo el historial
   velSostenida: 14,         // ir seguido por encima de 14 km/h...
   minutosSostenida: 2,      // ...más de 2 min...
   kmMinCoche: 0.5,          // ...o más de 500 m = coche (las paradas cortas en cruces no lo cortan)
@@ -1585,7 +1586,7 @@ function analizar(puntos, maxRuta) {
           for (const c of [q[i + 1], q[i + 2]]) {
             if (!c) continue
             const dac = distanciaKm(a.latlong, c.latlong) * 1000, dpc = distanciaKm(p.latlong, c.latlong) * 1000, dt = c.time - a.time
-            if (dac < 0.5 * Math.min(dap, dpc) && (dt <= 0 || (dap + dpc) / 1000 / (dt / 3600) > A.velPerroMax)) { salto = true; break }
+            if (dac < 0.5 * Math.min(dap, dpc) && (dt <= 0 || (dap + dpc) / 1000 / (dt / 3600) > (A.velCorrer || A.velPerroMax))) { salto = true; break } // v89: carreras de ida y vuelta hasta 30 km/h son del perro
           }
         }
         if (!salto) limpio.push(p)
@@ -1713,7 +1714,7 @@ function procesarCadena(k, tramos, maxRuta) {
       for (let x = i; x <= j; x++) {
         if (bici) { saltos[x].bici = true; if (saltos[x].v > A.velBiciMax) saltos[x].falso = true }
         else if (coche) saltos[x].coche = true
-        else if (saltos[x].v > A.velPerroMax) saltos[x].falso = true // más rápido de lo que corre un perro: no suma
+        else if (saltos[x].v > (A.velCorrer || A.velPerroMax)) saltos[x].falso = true // más rápido de lo que corre un perro: no suma (v89: 30 km/h; antes 25 y se perdían km de Choco)
       }
     }
 
@@ -1777,7 +1778,9 @@ function procesarCadena(k, tramos, maxRuta) {
         // v84: pero no se perdona lo que ningún perro hace: con pocas posiciones, a ≥15 km/h, un salto de 1 km o más entre dos puntos
         // o 2 km o más casi en línea recta. Los sprints de 25–30 km/h en La Roda o en pistas de monte son cortos y siguen contando.
         // (En el directo Tractive corta a menudo y un viaje en coche queda en pocos puntos separados: así se coló Paseo de la Roda → Figueras)
-        const cocheClaro = s.aprendido || (s.pocos && s.v >= 15 && (s.d >= 1 || (s.kmRacha || 0) >= 2))
+        // v89: quitada la regla por velocidad de v84 (podía cortar a los perros corriendo detrás de la furgoneta); el coche lo deciden
+        // la autovía/nacional (marcarCarreteras) y los trozos que has quitado a mano
+        const cocheClaro = !!s.aprendido
         if (s.coche && s.v <= A.velCocheSeguro + 8 && !cocheClaro) { s.coche = false; s.atasco = false; s.pocos = false; tocaBici = true }
         return
       }
@@ -1822,6 +1825,7 @@ function procesarCadena(k, tramos, maxRuta) {
     for (const p of unidas) {
       const validos = p.saltos.filter(s => !s.falso)
       const km = validos.reduce((a, s) => a + s.d, 0)
+      const kmNo = p.saltos.filter(s => s.falso).reduce((a, s) => a + s.d, 0) // v89: km que no se cuentan (para que se vea y se aprenda)
       if (km < 0.05) continue
       const inicio = p.puntos[0].time, fin = p.puntos[p.puntos.length - 1].time
       // Tiempo en marcha: los ratos casi parado solo suman 2 min como mucho
@@ -1882,7 +1886,7 @@ function procesarCadena(k, tramos, maxRuta) {
         enLugar: enLugar ? 1 : 0,
         bici: biciTipo,
         zonaNo: p.saltos.some(s => s.zonaNo) ? 1 : 0,
-        motivo, fuerte, n: p.puntos.length,
+        motivo, fuerte, n: p.puntos.length, kmNo: +kmNo.toFixed(2),
         carr: Math.round(carr), nCarr, carrMax: Math.round(carrMax), carrKm: +carrKm.toFixed(3),
         ruta: reducirRuta(p.puntos, maxRuta || 300),
         ...desnivelDe(p.puntos),
@@ -1990,6 +1994,11 @@ async function marcarCarreteras(paseos, maxNuevos, progreso) {
       let j = i, L = 0
       while (j < seg.length && seg[j].en) { L += seg[j].d; j++ }
       if (L < 0.25) for (let m = i; m < j; m++) seg[m].en = false // solo la cruza
+      // v89: por un camino pegado a una nacional se puede ir andando: un trozo de menos de 2 km solo es coche si iba deprisa (mediana ≥12 km/h)
+      else if (L < 2 && x.vr && x.vr.length === r.length) {
+        const vs = x.vr.slice(i, j + 1).slice().sort((a, b) => a - b), med = vs[Math.floor(vs.length / 2)] || 0
+        if (med < 12) for (let m = i; m < j; m++) seg[m].en = false
+      }
       i = j
     }
     const kmEn = seg.reduce((acc, z) => acc + (z.en ? z.d : 0), 0)
@@ -8590,6 +8599,7 @@ function fichaTrayecto(x) {
   var html = '<div class="popP"><b><span class="dot" style="background:' + p.color + '"></span>' + esc(nomC(p)) + '<span class="popE">' + est + (x.manual ? ' · corregido' : '') + '</span></b>' +
     '<div>' + esc(fechaCorta(x.dia)) + ' · ' + hora(x.inicio) + '–' + hora(x.fin) + '</div>' +
     '<div>' + fmt(x.km, 2) + ' km · media ' + fmt(x.velMedia) + ' · máx ' + fmt(x.velMax, 0) + ' km/h</div>' +
+    (x.kmNo >= 0.2 ? '<div class="popM">No contados: ' + fmt(x.kmNo, 2) + ' km (saltos del GPS o a más de 30 km/h)</div>' : '') +
     (x.estado === 'ok' && x.par && x.par.length ? '<div>⏸ ' + x.par.length + (x.par.length === 1 ? ' parada' : ' paradas') + ' · ' + dur(x.par.reduce(function (a, q) { return a + q[2]; }, 0)) + '</div>' : '') +
     (function () { var rt = x.estado === 'ok' ? repartoRitmo(x) : null; if (!rt) return ''; return '<div class="ritBar">' + rt.map(function (f, i) { return f > 0.01 ? '<i style="flex:' + f.toFixed(3) + ';background:' + RITMOS[i][2] + '" title="' + RITMOS[i][1] + '"></i>' : ''; }).join('') + '</div><div class="ritTx">' + rt.map(function (f, i) { return f >= 0.08 ? Math.round(f * 100) + '% ' + RITMOS[i][1] : ''; }).filter(Boolean).join(' · ') + '</div>'; })() +
     (x.estado !== 'ok' && x.motivo && !x.manual ? '<div class="popM">Por qué: ' + esc(x.motivo.replace(/^Cerebro: /, '')) + '</div>' : '') +
@@ -11572,10 +11582,24 @@ async function enviarAprendeGH() {
   const l = (leerJSON(F_APRENDE, []) || []).filter(x => x.t > (env.aprHasta || 0))
   env.tA = Date.now()
   if (!l.length) { guardarJSON(F_ERR_ENV, env); return 0 }
+  // v89: resumen de los 3 últimos días por perro (km que cuentan, coche, sin contar y por qué), sin ubicaciones
+  let resumen = ""
+  try {
+    const g = leerGuardado(), desde = isoDia(new Date(Date.now() - 2 * 86400000)), nom = {}
+    for (const p of (g.perros || [])) nom[p.id] = nomBonito(p.nombre)
+    const filas = {}
+    for (const x of (g.paseos || []).filter(x => x.dia >= desde)) {
+      const k = x.dia + "|" + x.perro, f = filas[k] = filas[k] || { dia: x.dia, perro: nom[x.perro] || x.perro, ok: 0, coche: 0, otros: 0, no: 0, n: 0, motivos: {} }
+      f.n++; f.no += x.kmNo || 0
+      if (x.estado === "ok") f.ok += x.km; else if (x.estado === "coche") { f.coche += x.km; f.motivos[x.motivo || "coche"] = 1 } else f.otros += x.km
+    }
+    resumen = "\n\n### Resumen de los últimos días\n\n| Día | Perro | Paseos | km que cuentan | km en coche | km largos/borrados | km sin contar (GPS o >30 km/h) | Motivos de coche |\n|---|---|---|---|---|---|---|---|\n" +
+      Object.values(filas).map(f => "| " + f.dia + " | " + f.perro + " | " + f.n + " | " + f.ok.toFixed(2) + " | " + f.coche.toFixed(2) + " | " + f.otros.toFixed(2) + " | " + f.no.toFixed(2) + " | " + Object.keys(f.motivos).map(m => errLimpio(m)).join(" · ").replace(/\|/g, "/") + " |").join("\n")
+  } catch (e) {}
   const QUE = { coche: "Fue en coche", ok: "Fue un paseo", borrado: "Borrado", deshacer: "Deshecho", trozo: "Trozo quitado", retoque: "Retocado a mano" }
   const c = v => v == null ? "" : String(v).replace(/\|/g, "/").replace(/\n/g, " ")
   const cuerpo = "Correcciones hechas a mano en la app (para aprender). Sin ubicaciones.\n\n- Versión: " + VERSION_APP + "\n\n| Cuándo | Perro | Corrección | La app dijo | Motivo de la app | km antes → después | Media / máx km/h | Hora del paseo | Duración |\n|---|---|---|---|---|---|---|---|---|\n" +
-    l.map(x => "| " + new Date(x.t).toLocaleString("es-ES") + " | " + c(x.perro) + " | " + c(QUE[x.que] || x.que) + " | " + c(x.app) + " | " + errLimpio(x.motivo || "") + " | " + c(x.km) + (x.km2 != null ? " → " + c(x.km2) : "") + " | " + c(x.vm) + " / " + c(x.vmax) + " | " + c(x.hora) + " | " + c(x.min) + " min |").join("\n")
+    l.map(x => "| " + new Date(x.t).toLocaleString("es-ES") + " | " + c(x.perro) + " | " + c(QUE[x.que] || x.que) + " | " + c(x.app) + " | " + errLimpio(x.motivo || "") + " | " + c(x.km) + (x.km2 != null ? " → " + c(x.km2) : "") + " | " + c(x.vm) + " / " + c(x.vmax) + " | " + c(x.hora) + " | " + c(x.min) + " min |").join("\n") + resumen
   const titulo = "Aprendizaje app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · " + l.length + (l.length === 1 ? " corrección" : " correcciones")
   try {
     const r = await ghPeticion("POST", "/repos/" + GH_REPO + "/issues", { title: titulo, body: cuerpo }, Keychain.get(KC_GH))
