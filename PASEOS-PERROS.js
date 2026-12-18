@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "78"
+const VERSION_APP = "79"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -2156,7 +2156,7 @@ async function vivoDatos(tok, lista, inicio, rastro, sinPedir) {
       if (!ref) { ref = q; continue }
       const dkm = distanciaKm(ref.latlong, q.latlong), dt = q.time - ref.time
       if (dt <= 0) continue
-      if (dkm * 1000 < Math.max(5, Math.min(25, (q.precSuav != null ? Math.min(q.precSuav, q.pos_uncertainty || 99) : (q.pos_uncertainty || 0)) * 0.6))) { if (dt > 180) ref = q; continue }
+      if (dkm * 1000 < Math.max(20, Math.min(40, (q.precSuav != null ? Math.min(q.precSuav, q.pos_uncertainty || 99) : (q.pos_uncertainty || 0))))) continue // v79: hay que alejarse al menos 20-40 m del último punto contado; antes bastaban 5 m y los saltos del GPS con los perros quietos en el jardín sumaban km
       const v = dkm / (dt / 3600)
       if (v <= 30) { kmO += dkm; movO += Math.min(dt, 120); if (dt >= 5) maxO = Math.max(maxO, v) }
       ref = q
@@ -12238,7 +12238,7 @@ async function principal() {
       for (let i = 0; i < 3; i++) { try { r = await get("/tracker/" + m.id + "/command/" + ruta + "/" + (m.on ? "on" : "off"), tk, true); break } catch (e) { if (!e.limite || i === 2) throw e; await js("toast(" + JSON.stringify("Tractive pide esperar: lo intento otra vez en " + (i + 1) * 10 + " s") + ")"); await esperar((i + 1) * 10000) } }
       if (m.cmd === "led") lucesPoner(m.id, m.on, true)
       const pendiente = r && (r.pending === true || /PENDING/i.test(String(r.state || r.status || "")))
-      if (!aviso && pendiente) aviso = "Orden enviada · el collar de " + nombre + " la hará cuando se conecte"
+      if (!aviso && pendiente) aviso = (VIVO_ON ? "Orden enviada a " + nomBonito(nombre) + " · tarda unos segundos en llegar al collar" : "Orden enviada · el collar de " + nomBonito(nombre) + " la hará cuando se conecte") // v79
       await js("cmdRes(" + JSON.stringify([m.id, m.cmd, true, aviso]) + ")")
     } catch (e) {
       if (e.limite) anotarLimite(e)
