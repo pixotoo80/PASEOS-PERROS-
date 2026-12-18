@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "108"
+const VERSION_APP = "109"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -409,7 +409,7 @@ function aplicarEdic(datos, lista) {
 function leerUsr() {
   const u = leerJSON(F_USR, {}) || {}
   u.objetivo = u.objetivo || {}; u.cartilla = u.cartilla || {}; u.notif = u.notif || {}; u.yo = u.yo || {}
-  u.avisos = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, lluvia: true, caza: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false }, u.avisos || {})
+  u.avisos = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, lluvia: true, caza: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false }, u.avisos || {})
   return u
 }
 function guardarUsr(u) { guardarJSON(F_USR, u) }
@@ -676,33 +676,125 @@ function textoSemana(datos) {
 }
 // v108: el Duelo de la semana en el resumen del domingo. Mismas reglas que la tarjeta Duelo del panel (dueloDia y retoSemana):
 // si cambian allí, hay que cambiarlas aquí. Cada perro con sus propios km: nunca se igualan ni se reparten.
-function textoDueloSemana(datos, lunes, d1, nom) {
-  if (datos.perros.length !== 2) return ""
-  const [A, B] = datos.perros, idx = {}
-  for (const x of datos.paseos) if (x.estado === "ok") (idx[x.dia + "|" + x.perro] = idx[x.dia + "|" + x.perro] || []).push(x)
-  const km = l => l.reduce((a, x) => a + x.km, 0), tm = l => l.reduce((a, x) => a + (x.mov != null ? x.mov : x.fin - x.inicio), 0)
-  const carr = l => l.reduce((a, x) => a + (x.carr || 0), 0), pun = l => l.reduce((m, x) => Math.max(m, x.velMax || 0), 0)
-  const gana = (va, vb, min) => Math.abs(va - vb) > Math.max(min, 0.05 * Math.max(va, vb)) ? (va > vb ? 0 : 1) : -1
-  const PR = [[km, 0.1], [tm, 120], [carr, 10], [pun, 1]], g = [0, 0], dias7 = []
+const DS = {
+  km: l => l.reduce((a, x) => a + x.km, 0), tm: l => l.reduce((a, x) => a + (x.mov != null ? x.mov : x.fin - x.inicio), 0),
+  carr: l => l.reduce((a, x) => a + (x.carr || 0), 0), pun: l => l.reduce((m, x) => Math.max(m, x.velMax || 0), 0),
+  gana: (va, vb, min) => Math.abs(va - vb) > Math.max(min, 0.05 * Math.max(va, vb)) ? (va > vb ? 0 : 1) : -1
+}
+DS.RETOS = [["Más kilómetros en la semana", DS.km, 0.3], ["El paseo más largo", l => l.reduce((m, x) => Math.max(m, x.km), 0), 0.1], ["Más tiempo en marcha", DS.tm, 300],
+  ["Más carreras", DS.carr, 20], ["La punta más alta", DS.pun, 1], ["Más días con 3 kilómetros o más", l => { const d = {}; for (const x of l) d[x.dia] = (d[x.dia] || 0) + x.km; return Object.keys(d).filter(k => d[k] >= 3).length }, 0.5]]
+function dueloIdxS(datos) { const idx = {}; for (const x of datos.paseos) if (x.estado === "ok") (idx[x.dia + "|" + x.perro] = idx[x.dia + "|" + x.perro] || []).push(x); return idx }
+// Días ganados por cada uno en una lista de días (mismas 4 pruebas que el panel)
+function dueloDiasS(datos, idx, dias) {
+  const [A, B] = datos.perros, g = [0, 0], PR = [[DS.km, 0.1], [DS.tm, 120], [DS.carr, 10], [DS.pun, 1]]
   let e = 0
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(lunes); d.setDate(d.getDate() + i); const k = isoDia(d); if (k > d1) break; dias7.push(k)
+  for (const k of dias) {
     const la = idx[k + "|" + A.id] || [], lb = idx[k + "|" + B.id] || []
-    if (!(km(la) > 0) || !(km(lb) > 0)) continue
-    const pts = [0, 0]; for (const [fn, min] of PR) { const w = gana(fn(la), fn(lb), min); if (w >= 0) pts[w]++ }
+    if (!(DS.km(la) > 0) || !(DS.km(lb) > 0)) continue
+    const pts = [0, 0]; for (const [fn, min] of PR) { const w = DS.gana(fn(la), fn(lb), min); if (w >= 0) pts[w]++ }
     if (pts[0] === pts[1]) e++; else g[pts[0] > pts[1] ? 0 : 1]++
   }
-  const partes = []
+  return { g, e }
+}
+// Reto de la semana que empieza el lunes «lunes», contando solo los días de «dias7»
+function retoS(datos, idx, lunes, dias7) {
+  const [A, B] = datos.perros, R = DS.RETOS
+  const n = Math.floor((Date.UTC(lunes.getFullYear(), lunes.getMonth(), lunes.getDate()) / 86400000 + 3) / 7), X = R[((n % R.length) + R.length) % R.length]
+  const la = [].concat(...dias7.map(k => idx[k + "|" + A.id] || [])), lb = [].concat(...dias7.map(k => idx[k + "|" + B.id] || []))
+  if (!la.length && !lb.length) return null
+  return { nombre: X[0], g: DS.gana(X[1](la), X[1](lb), X[2]) }
+}
+function textoDueloSemana(datos, lunes, d1, nom) {
+  if (datos.perros.length !== 2) return ""
+  const [A, B] = datos.perros, idx = dueloIdxS(datos), dias7 = []
+  for (let i = 0; i < 7; i++) { const d = new Date(lunes); d.setDate(d.getDate() + i); const k = isoDia(d); if (k > d1) break; dias7.push(k) }
+  const { g, e } = dueloDiasS(datos, idx, dias7), partes = []
   if (g[0] + g[1] + e) {
     const q = g[0] === g[1] ? "empatados" : "gana " + nom(g[0] > g[1] ? A : B)
     partes.push("Duelo de la semana: " + nom(A) + " " + g[0] + ", " + nom(B) + " " + g[1] + (e ? ", " + e + (e === 1 ? " empate" : " empates") : "") + "; " + q + ".")
   }
-  const RETOS = [["Más kilómetros en la semana", km, 0.3], ["El paseo más largo", l => l.reduce((m, x) => Math.max(m, x.km), 0), 0.1], ["Más tiempo en marcha", tm, 300],
-    ["Más carreras", carr, 20], ["La punta más alta", pun, 1], ["Más días con 3 kilómetros o más", l => { const d = {}; for (const x of l) d[x.dia] = (d[x.dia] || 0) + x.km; return Object.keys(d).filter(k => d[k] >= 3).length }, 0.5]]
-  const n = Math.floor((Date.UTC(lunes.getFullYear(), lunes.getMonth(), lunes.getDate()) / 86400000 + 3) / 7), R = RETOS[((n % RETOS.length) + RETOS.length) % RETOS.length]
-  const la = [].concat(...dias7.map(k => idx[k + "|" + A.id] || [])), lb = [].concat(...dias7.map(k => idx[k + "|" + B.id] || []))
-  if (la.length || lb.length) { const w = gana(R[1](la), R[1](lb), R[2]); partes.push("Reto de la semana, " + R[0].toLowerCase() + ": " + (w < 0 ? "empate." : "lo gana " + nom(w === 0 ? A : B) + ".")) }
+  const R = retoS(datos, idx, lunes, dias7)
+  if (R) partes.push("Reto de la semana, " + R.nombre.toLowerCase() + ": " + (R.g < 0 ? "empate." : "lo gana " + nom(R.g === 0 ? A : B) + "."))
   return partes.join(" ")
+}
+// v109: el día 1 (o la primera vez que se abre la app en el mes), el Duelo del mes anterior: días ganados, retos y su mejor paseo
+function textoDueloMes(datos, ref) {
+  if (!datos || !datos.paseos || !datos.perros || datos.perros.length !== 2) return ""
+  const [A, B] = datos.perros, nom = p => nomBonito(p.nombre), idx = dueloIdxS(datos)
+  const ini = new Date(ref.getFullYear(), ref.getMonth() - 1, 1), fin = new Date(ref.getFullYear(), ref.getMonth(), 0), dias = []
+  for (let d = new Date(ini); d <= fin; d.setDate(d.getDate() + 1)) dias.push(isoDia(d))
+  const mesTxt = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][ini.getMonth()]
+  const { g, e } = dueloDiasS(datos, idx, dias)
+  if (!(g[0] + g[1] + e)) return ""
+  const r = [0, 0]; let re = 0
+  // retos de las semanas que acaban en ese mes
+  const l0 = new Date(ini); l0.setDate(l0.getDate() - ((l0.getDay() + 6) % 7))
+  for (let l = new Date(l0); ; l.setDate(l.getDate() + 7)) {
+    const dom = new Date(l); dom.setDate(dom.getDate() + 6)
+    if (dom > fin) break
+    if (dom < ini) continue
+    const d7 = []; for (let i = 0; i < 7; i++) { const x = new Date(l); x.setDate(x.getDate() + i); d7.push(isoDia(x)) }
+    const X = retoS(datos, idx, new Date(l), d7); if (!X) continue
+    if (X.g < 0) re++; else r[X.g]++
+  }
+  const f = v => v.toFixed(1).replace(".", ",")
+  let t = "En " + mesTxt + ", " + (g[0] === g[1] ? "empate en el Duelo" : nom(g[0] > g[1] ? A : B) + " gana el Duelo") + ": " + nom(A) + " " + g[0] + " días, " + nom(B) + " " + g[1] + (e ? ", " + e + (e === 1 ? " empate" : " empates") : "") + "."
+  if (r[0] + r[1] + re) t += " Retos de la semana: " + nom(A) + " " + r[0] + ", " + nom(B) + " " + r[1] + (re ? ", " + re + (re === 1 ? " empate" : " empates") : "") + "."
+  const mej = []
+  for (const p of [A, B]) {
+    const l = datos.paseos.filter(x => x.perro === p.id && x.estado === "ok" && x.dia >= dias[0] && x.dia <= dias[dias.length - 1])
+    const lg = l.reduce((m, x) => !m || x.km > m.km ? x : m, null)
+    if (lg) mej.push(nom(p) + " " + f(lg.km) + " km")
+  }
+  if (mej.length) t += " Paseo más largo del mes: " + mej.join(", ") + "."
+  return t
+}
+async function avisarDueloMes(datos) {
+  const u = leerUsr(); if (u.avisos.dueloMes === false) return
+  const hoy = new Date(), clave = hoy.getFullYear() + "-" + (hoy.getMonth() + 1)
+  if (u.notif.dueloMes === clave) return
+  if (!u.notif.dueloMes && hoy.getDate() > 3) { u.notif.dueloMes = clave; guardarUsr(u); return } // la primera vez a mitad de mes no se avisa: empieza el día 1 que viene
+  const txt = textoDueloMes(datos, hoy)
+  u.notif.dueloMes = clave; guardarUsr(u)
+  if (!txt) return
+  await avisar("duelo_mes", "🏆 El Duelo del mes", txt)
+  if (config.runsInApp && u.avisos.voz !== false) { try { Speech.speak(txt) } catch (e) {} }
+}
+// v109: aviso cuando uno bate su récord (paseo más largo o punta más alta). La primera vez solo se apuntan, sin avisar.
+// Puntas de más de 40 km/h no se celebran: a eso ya suele ser un fallo del GPS o el coche (ellos corren a 25-30).
+async function avisarRecords(datos) {
+  if (!datos || !datos.paseos || !datos.perros) return
+  const u = leerUsr(), R = u.records = u.records || {}, hace2 = isoDia(new Date(Date.now() - 2 * 86400000)), msgs = []
+  for (const p of datos.perros) {
+    const l = datos.paseos.filter(x => x.perro === p.id && x.estado === "ok")
+    if (!l.length) continue
+    const largo = l.reduce((m, x) => !m || x.km > m.km ? x : m, null)
+    const vel = l.filter(x => (x.velMax || 0) <= 40).reduce((m, x) => !m || (x.velMax || 0) > (m.velMax || 0) ? x : m, null)
+    const ant = R[p.id]
+    R[p.id] = { km: largo.km, vel: vel ? vel.velMax || 0 : 0 }
+    if (!ant) continue // primera vez: solo se apunta
+    const n = nomBonito(p.nombre)
+    if (largo.km > ant.km + 0.1 && largo.dia >= hace2) msgs.push(n + ": paseo más largo, " + largo.km.toFixed(1).replace(".", ",") + " km (antes " + ant.km.toFixed(1).replace(".", ",") + ")")
+    if (vel && vel.velMax > ant.vel + 1 && vel.dia >= hace2) msgs.push(n + ": más rápido que nunca, " + Math.round(vel.velMax) + " km/h (antes " + Math.round(ant.vel) + ")")
+  }
+  guardarUsr(u)
+  if (!msgs.length || u.avisos.records === false) return
+  const txt = msgs.join(". ") + "."
+  await avisar("record_" + Date.now(), "🏆 ¡Nuevo récord!", txt)
+  if (config.runsInApp && u.avisos.voz !== false) { try { Speech.speak("¡Nuevo récord! " + txt) } catch (e) {} }
+}
+// v109: cuando ya hay 10 paseos medidos con el directo, se avisa una vez para que decidas si ver los km estimados sin directo
+async function avisarMedidas() {
+  const u = leerUsr(); if (u.notif.medidas10) return
+  const M = resumenMedidas(); if (!(M.n >= 10) || !M.r60) return
+  if ([M.r60, M.r120, M.r240].some(v => !(v >= 0.4 && v <= 1))) return
+  u.notif.medidas10 = Date.now(); guardarUsr(u)
+  await avisar("medidas10", "📏 Ya hay " + M.n + " paseos medidos", "Sin directo, el collar ve más o menos el " + Math.round(M.r120 * 100) + " % de los km (con una posición cada 2 min). Los km contados no cambian. Si quieres ver también los estimados en cada perro, actívalo en Más › Objetivos y avisos › «Ver km estimados sin directo».")
+}
+async function avisosExtra(datos) {
+  try { await avisarRecords(datos) } catch (e) {}
+  try { await avisarDueloMes(datos) } catch (e) {}
+  try { await avisarMedidas() } catch (e) {}
 }
 async function programarDomingo(datos) {
   try {
@@ -1084,8 +1176,16 @@ async function espejoICloud() {
   if (!fi.fileExists(d)) fi.createDirectory(d, true)
   const hay = {}; try { for (const a of fi.listContents(d)) hay[a] = 1 } catch (e) {}
   let n = 0, completo = true
+  // v109: si en el iPhone la cartilla se ha quedado vacía y en iCloud tiene datos, no se pisa la buena con la vacía
+  let usrMal = false
+  try {
+    const cn = o => Object.keys((o && o.cartilla) || {}).filter(k => { const c = o.cartilla[k] || {}; return (c.peso || []).length || (c.vac || []).length || (c.trat || []).length || c.nac }).length
+    const rf = fi.joinPath(d, "usuario.json")
+    if (hay["usuario.json"] && fi.isFileDownloaded(rf) && cn(leerUsr()) === 0 && cn(JSON.parse(fi.readString(rf))) > 0) { usrMal = true; traza("Copia: la cartilla del iPhone está vacía y la de iCloud no; no se sobrescribe la de iCloud") }
+  } catch (e) {}
   for (const a of fm.listContents(DIR)) {
     if (!/\.json$/.test(a)) continue
+    if (usrMal && a === "usuario.json") continue
     const semanaCerrada = /_(s|a)_\d{4}-\d{2}-\d{2}\.json$/.test(a)
     if (semanaCerrada && hay[a]) continue // una semana cerrada ya subida no cambia: no se vuelve a subir
     if (CANCELADO || n >= 80) { completo = false; break } // como mucho 80 archivos por vez; el resto, en la siguiente
@@ -1093,10 +1193,29 @@ async function espejoICloud() {
     if (n % 5 === 0) await respirar()
   }
   const u = leerUsr(); u.copia = completo ? Date.now() : 0; guardarUsr(u)
-  try { fi.writeString(fi.joinPath(d, "usuario.json"), fm.readString(F_USR)) } catch (e) {}
+  try { if (!usrMal) fi.writeString(fi.joinPath(d, "usuario.json"), fm.readString(F_USR)) } catch (e) {}
+  try { copiaDiaria(fi, d) } catch (e) {}
+  try { // v109: también las fotos (solo las nuevas)
+    const df = fm.joinPath(DIR, "fotos"), cf = fi.joinPath(d, "fotos")
+    if (fm.fileExists(df)) { if (!fi.fileExists(cf)) fi.createDirectory(cf, true); let k = 0; for (const a of fm.listContents(df)) { if (k >= 20) break; if (!fi.fileExists(fi.joinPath(cf, a))) { fi.write(fi.joinPath(cf, a), fm.read(fm.joinPath(df, a))); k++ } } }
+  } catch (e) {}
   fi.writeString(fi.joinPath(d, "copia_info.json"), JSON.stringify({ fecha: Date.now(), archivos: n }))
   return n
   } finally { ESPEJO_EN_CURSO = false }
+}
+// v109: una copia de cada día (los últimos 14) de lo que no se puede volver a sacar de Tractive: tus ajustes y la cartilla,
+// lo que has corregido a mano y lo aprendido. La copia normal se sobrescribe; si un día algo se estropea, aquí queda el de antes.
+// En iCloud Drive › Scriptable › Copia paseos › Diarias › AAAA-MM-DD. Nunca se suben al repositorio (es público).
+const COPIA_DIARIA = ["usuario.json", "correcciones.json", "ediciones.json", "aprende.json", "lugares.json", "medidas_directo.json"]
+function copiaDiaria(fi, d) {
+  const base = fi.joinPath(d, "Diarias"), hoy = isoDia(new Date()), dd = fi.joinPath(base, hoy)
+  if (!fi.fileExists(base)) fi.createDirectory(base, true)
+  if (fi.fileExists(dd)) return false
+  fi.createDirectory(dd, true)
+  for (const a of COPIA_DIARIA) { const f = fm.joinPath(DIR, a); if (fm.fileExists(f)) try { fi.writeString(fi.joinPath(dd, a), fm.readString(f)) } catch (e) {} }
+  const dias = fi.listContents(base).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort()
+  for (const x of dias.slice(0, Math.max(0, dias.length - 14))) { try { fi.remove(fi.joinPath(base, x)) } catch (e) {} }
+  return true
 }
 // Si falta en el iPhone un archivo que está en iCloud, se trae de ahí (sin preguntar a Tractive)
 async function traerDeICloud(nombre) {
@@ -5261,6 +5380,7 @@ function pintarPerrosDia(r) {
       '<div class="n" data-ficha="' + p.id + '"><span class="dot" style="background:' + p.color + '"></span>' + p.nombre + '<span class="fi">ficha ›</span></div>' +
       '<div class="v">' + fmt(sumaKm(l)) + '<small>km</small></div>' +
       '<div class="d">' + (l.length ? l.length + (l.length === 1 ? ' paseo' : ' paseos') + ' · ' + dur(sumaT(l)) : 'Sin paseos') + '</div>' +
+      (function () { if (!(((D.usr || {}).avisos || {}).kmEst)) return ''; var e = kmEstimado(l), k = sumaKm(l); return e > k * 1.02 + 0.05 ? '<div class="z">≈ ' + fmt(e) + ' km estimados</div>' : ''; })() +
       (objetivoDe(p.id) ? '<div class="z">🎯 ' + fmt(Math.min(sumaKm(l), objetivoDe(p.id))) + ' de ' + fmt(objetivoDe(p.id)) + ' km' + (S.off === 0 && rachaDe(p.id) > 1 ? ' · 🔥 ' + rachaDe(p.id) + ' días seguidos' : '') + '</div>' : '') +
       (sd && (sd.noche != null || sd.dia != null) ? '<div class="z">' + ico('moon') + fmtMin((sd.noche || 0) + (sd.dia || 0)) + (sd.calma != null ? ' · ' + ico('sofa') + fmtMin(sd.calma) : '') + '</div>' : '') +
       '<div class="spk">' + serie.map(function (k, i) { return '<i class="' + (i === 6 ? 'h' : '') + '" style="height:' + Math.max(6, k / mx * 100) + '%"></i>'; }).join('') + '</div>' +
@@ -7210,6 +7330,8 @@ function pintarDuelo(r) {
     var anio = rango('anio', 0), Ms = dueloMarcador(rango('semana', 0).dias), Ma = dueloMarcador(anio.dias), R = dueloRachas(anio.dias);
     try { h += htmlReto(); } catch (e) {}
     h += '<div class="duT">📅 Esta semana: ' + (Ms.n ? txtMarcador(Ms) : '<span class="dim">sin duelos todavía</span>') + '</div>';
+    var mp = rango('mes', 1), Mp = dueloMarcador(mp.dias);
+    if (Mp.n) h += '<div class="duT">🗓 En ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][mp.a.getMonth()] + ': ' + txtMarcador(Mp) + '</div>';
     h += '<div class="duT">🏆 En ' + anio.a.getFullYear() + ': ' + (Ma.n ? txtMarcador(Ma) : '<span class="dim">sin duelos todavía</span>') + '</div>';
     if (R.act.g >= 0 && R.act.n >= 2) { var P = R.act.g === 0 ? A : B; h += '<div class="duT">🔥 <b style="color:' + P.color + '">' + esc(nomC(P)) + '</b> lleva ' + R.act.n + ' días seguidos ganando</div>'; }
     if (R.mejor[0] || R.mejor[1]) h += '<div class="duT dim">Mejor racha del año: ' + esc(nomC(A)) + ' ' + nDias(R.mejor[0]) + ' · ' + esc(nomC(B)) + ' ' + nDias(R.mejor[1]) + '</div>';
@@ -11097,7 +11219,7 @@ setInterval(function () { try { pintarBiciFab(); } catch (e) {} }, 60000);
 // ---------- Objetivos y avisos ----------
 var AJ = null;
 function pintarAjustes() {
-  var u = D.usr || {}, av = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false }, u.avisos || {});
+  var u = D.usr || {}, av = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false }, u.avisos || {});
   if (!AJ) AJ = { objetivo: Object.assign({}, u.objetivo || {}), avisos: av };
   var a = AJ.avisos;
   var sw = function (k, t, sub) { return '<button class="ajSw' + (a[k] ? ' on' : '') + '" data-sw="' + k + '"><span><b>' + t + '</b><em>' + sub + '</em></span><i></i></button>'; };
@@ -11123,6 +11245,7 @@ function pintarAjustes() {
     '<div class="ajFila"><span><b>Aviso de batería baja</b><em>Cuando un collar baje de este nivel</em></span><div class="ajHoras" style="margin:0">' + [0, 10, 20, 30].map(function (b) { return '<button data-bat="' + b + '"' + ((a.bateria || 0) === b ? ' class="on"' : '') + '>' + (b ? b + ' %' : 'No') + '</button>'; }).join('') + '</div></div>' +
     sw('zonas', 'Aviso si salen de casa', 'Marca tu casa en el mapa con «📍 Lugar» → «🏠 Casa»') +
     sw('cargar', 'Recordatorio de carga al llegar a casa', 'Si a un collar le queda poca batería para el próximo paseo') +
+    sw('kmEst', 'Ver km estimados sin directo', 'Junto a los km de cada perro, cuántos serían contando lo que el collar no ve sin directo. Sale cuando ya hay 10 paseos medidos con el directo (' + ((D.medKm || {}).n || 0) + ' de 10). Los km contados no cambian') +
     sw('actividad', 'Aviso cuando empiecen a moverse', 'Aunque no tengas el directo: te avisa (y habla si la app está abierta) cuando los collares detectan que se han puesto en marcha') +
     '<div class="ajSec">🩺 Salud</div>' +
     sw('cartilla', 'Recordatorios de la cartilla', 'Vacunas y desparasitaciones') +
@@ -11132,6 +11255,8 @@ function pintarAjustes() {
     sw('semanal', 'Resumen semanal en PDF', 'Cada lunes, al abrir la app, se guarda el de la semana anterior') +
     sw('mensual', 'Informe mensual en PDF', 'Al empezar cada mes se guarda el del mes anterior (actividad, sueño, peso y notas)') +
     sw('domingo', 'Resumen del domingo', 'Cada domingo a las 21:00, su semana. Si tocas el aviso, te la lee en voz alta') +
+    sw('dueloMes', 'El Duelo del mes', 'El día 1, quién ganó el Duelo el mes anterior: días, retos y su paseo más largo (y en voz alta si la app está abierta)') +
+    sw('records', 'Aviso de récords', 'Cuando uno hace su paseo más largo o va más rápido que nunca (hasta 40 km/h: más que eso suele ser un fallo del GPS)') +
     '<div class="ajSec">🌦 Tiempo</div>' +
     sw('calor', 'Aviso de calor', 'Por la mañana, si va a hacer calor, con las mejores horas para pasear') +
     sw('caza', 'Recordatorio de caza', 'De septiembre a febrero, al empezar un paseo en jueves, sábado, domingo o festivo: chaleco naranja') +
@@ -11151,7 +11276,7 @@ function pintarAjustes() {
     '<div class="ajFila"><span><b>Tu teléfono</b><em>Sale en el cartel si se pierde un perro</em></span></div><div class="cAdd" style="margin:-4px 0 6px"><input id="ajTel" type="tel" placeholder="600 000 000" value="' + esc((D.usr || {}).telefono || '') + '"></div>' +
     '<div class="dim" style="margin:10px 0 12px;line-height:1.45">Los avisos se comprueban cada vez que se ejecuta el script: al abrir la app, al refrescarse el widget o con la automatización de Atajos.</div>' +
     '<button class="ajGuardar" id="ajGuardar">Guardar</button>' +
-    '<div class="ajFila" style="margin-top:14px"><span><b>Copia de seguridad</b><em id="copiaTxt">' + ((D.usr || {}).copia ? 'Última copia: ' + haceTxt(D.usr.copia / 1000) + ' · se hace sola cada 3 días' : 'Aún no hay copia · se hace sola cada 3 días') + '</em></span></div>' +
+    '<div class="ajFila" style="margin-top:14px"><span><b>Copia de seguridad</b><em id="copiaTxt">' + ((D.usr || {}).copia ? 'Última copia: ' + haceTxt(D.usr.copia / 1000) : 'Aún no hay copia') + ' · se hace sola en iCloud Drive › Scriptable › Copia paseos al abrir la app, y además se guarda una de cada día (las de los últimos 14 días) en la carpeta «Diarias», por si algo se estropea</em></span></div>' +
     '<div class="ajHoras"><button id="cpHacer">Hacer copia ahora</button><button id="cpProbar">Comprobar copia</button><button id="cpRest">Restaurar copia</button></div>' +
     '<div class="dim" style="line-height:1.45">Se guarda en iCloud Drive › Scriptable › Copia paseos: historial, correcciones, cartilla, lugares y ajustes. Si cambias de iPhone, instala el script y pulsa «Restaurar copia».</div>';
   $('aj').innerHTML = h;
@@ -12271,7 +12396,7 @@ async function principal() {
         await saludPerros(tk, await perrosCache(tk))
       }
       try {
-        const gg = leerGuardado(); if (gg) { await revisarObjetivos(kmHoyDe(gg), gg.perros); await avisarTendencias(gg.tendencias); await programarDomingo(gg); try { await sincCompartido(); await programarTareas(gg) } catch (e) {} }
+        const gg = leerGuardado(); if (gg) { await revisarObjetivos(kmHoyDe(gg), gg.perros); await avisarTendencias(gg.tendencias); await programarDomingo(gg); await avisosExtra(gg); try { await sincCompartido(); await programarTareas(gg) } catch (e) {} }
         try { if (copiaVieja()) await espejoICloud() } catch (e) {}
         const tk2 = await login(), l2 = await perrosCache(tk2); await revisarCollares(await estadoCollares(tk2, l2), l2)
       } catch (e) {}
@@ -12496,6 +12621,7 @@ async function principal() {
       try { await revisarObjetivos(kmHoyDe(datos), datos.perros) } catch (e) {}
       try { await avisarTendencias(datos.tendencias) } catch (e) {}
       try { await programarDomingo(datos) } catch (e) {}
+      try { await avisosExtra(datos) } catch (e) {}
       try { const rc = await sincCompartido(); if (rc.cambioLocal) datos.usr = leerUsr(); if (hayPanel) await js("compEstado(" + JSON.stringify(rc) + ")") } catch (e) {}
       try { await programarTareas(datos) } catch (e) {}
       try { await sincronizarCalendario(datos) } catch (e) {}

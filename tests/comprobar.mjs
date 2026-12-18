@@ -77,6 +77,8 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
   fs.writeFileSync(${JSON.stringify(path.join(TMP, 'panel.html'))}, htmlPanel(datos, libs));
   let sem=''; try { sem=textoSemana(datos); } catch(e) { sem='ERROR '+e.message; }
   fs.writeFileSync(${JSON.stringify(path.join(TMP, 'semana.txt'))}, sem);
+  let mes=''; try { mes=textoDueloMes(datos, new Date()); } catch(e) { mes='ERROR '+e.message; }
+  fs.writeFileSync(${JSON.stringify(path.join(TMP, 'mes.txt'))}, mes);
   process.exit(0);
 })();
 `
@@ -92,6 +94,8 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
   else if (new Date().getDay() === 1 && new Date().getHours() < 9) bien('resumen del domingo (lunes temprano: sin duelo aún)')
   else if (!/Duelo de la semana/.test(sem) || !/Reto de la semana/.test(sem)) mal('el resumen del domingo no trae el Duelo')
   else bien('resumen del domingo con el Duelo')
+  const mes = fs.readFileSync(path.join(TMP, 'mes.txt'), 'utf8')
+  if (/^ERROR/.test(mes) || !/Duelo/.test(mes)) mal('el Duelo del mes falla: ' + mes); else bien('Duelo del mes')
 
   const b = await pw.chromium.launch()
   try {
