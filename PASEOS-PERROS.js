@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "69"
+const VERSION_APP = "70"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -333,6 +333,8 @@ function aligerar(datos) {
 // Bloqueo tras un 429: espera 1, 2, 5 y como mucho 10 min (antes llegaba a 30 min y la app se quedaba sin actualizar media hora).
 // Si Tractive dice cuánto esperar (Retry-After), se le hace caso. Los fallos de hace más de 1 h no cuentan.
 const MAX_BLOQUEO_MS = 10 * 60000
+let TENSO_C = null
+function tractiveTenso() { if (TENSO_C && Date.now() - TENSO_C.t < 10000) return TENSO_C.v; let v = false; try { const s = leerJSON(F_SYNC, {}); v = !!(s.t429 && Date.now() - s.t429 < 20 * 60000) } catch (e) {} TENSO_C = { t: Date.now(), v }; return v }
 function bloqueado() {
   const s = leerJSON(F_SYNC, {})
   if (!s.bloqueadoHasta) return 0
@@ -344,7 +346,7 @@ function anotarLimite(e) {
   if (!s.tFallo || Date.now() - s.tFallo > 3600000) s.fallos = 0
   s.fallos = (s.fallos || 0) + 1
   const min = [1, 2, 5, 10][Math.min(s.fallos, 4) - 1]
-  s.tFallo = Date.now(); s.retryAfter = e.espera || 0
+  s.tFallo = Date.now(); s.t429 = Date.now(); TENSO_C = null; s.retryAfter = e.espera || 0
   s.bloqueadoHasta = Date.now() + Math.max(min * 60000, (e.espera || 0) * 1000)
   guardarJSON(F_SYNC, s)
   return s.bloqueadoHasta
@@ -9673,19 +9675,27 @@ function wmo(c) { return WMO[c] || ['🌡', '']; }
 window.ponerYoLugar = function (n) { TY.lugar = n || ''; if ($('tyLugar') && TY.lugar) $('tyLugar').textContent = '📍 ' + TY.lugar; return 'ok'; };
 function abrirTiempoYo() {
   pintarRecientesTY();
-  if (!YO && !TY.sitio) {
-    $('tyLugar').textContent = '📍 Buscando dónde estás…';
-    if (Date.now() - TY.pedido > 10000) { TY.pedido = Date.now(); COLA.push({ tipo: 'ahora' }); }
-    clearTimeout(TY.esp); TY.esp = setTimeout(function () { if (TAB === 'tiempo') abrirTiempoYo(); }, 2500);
+  // v70: si aún no sé dónde estás, se pide una ubicación rápida y mientras se usa la última conocida (o la de los perros)
+  var yo = YO || TY.guardado || aproxPerros();
+  if (!YO && !TY.sitio && Date.now() - TY.pedido > 15000) { TY.pedido = Date.now(); COLA.push({ tipo: 'yoRapido' }); }
+  if (!YO && !TY.sitio) { clearTimeout(TY.esp); TY.esp = setTimeout(function () { if (TAB === 'tiempo') abrirTiempoYo(); }, 3000); }
+  if (!yo && !TY.sitio) {
+    $('tyLugar').textContent = TY.err ? '⚠️ ' + TY.err : '📍 Buscando dónde estás…';
   } else {
-    if (TY.lugar && !TY.sitio) $('tyLugar').textContent = '📍 ' + TY.lugar;
-    var dest = TY.sitio || YO;
+    if (!TY.sitio) $('tyLugar').textContent = YO ? '📍 ' + (TY.lugar || 'Donde estás') : (TY.err ? '⚠️ ' + TY.err + ' · ' : '📍 ') + (yo.tipo === 'perros' ? 'Donde están los perros' : 'Tu última ubicación') + ' (buscando la de ahora…)';
+    var dest = TY.sitio || yo;
     if (!TY.datos || Date.now() - TY.t > 15 * 60000 || (TY.datos && Math.abs(TY.datos.latitude - dest.lat) + Math.abs(TY.datos.longitude - dest.lon) > 0.05)) cargarTiempoYo(); else pintarTiempoYo();
   }
   iniciarRadar();
 }
+function aproxPerros() {
+  try { var l = (AHORA && AHORA.collares) || [], q = l.filter(function (x) { return x && x.pos; })[0]; if (q) return { lat: q.pos.lat, lon: q.pos.lon, tipo: 'perros' }; } catch (e) {}
+  return null;
+}
+window.yoGuardado = function (y) { if (y && y.lat != null) { TY.guardado = { lat: y.lat, lon: y.lon, t: y.t, tipo: 'guardada' }; if (TAB === 'tiempo') abrirTiempoYo(); } return 'ok'; };
+window.tyError = function (t) { TY.err = t; if (TAB === 'tiempo' && !YO) abrirTiempoYo(); return 'ok'; };
 function cargarTiempoYo() {
-  var dest = TY.sitio || YO; if (!dest) return;
+  var dest = TY.sitio || YO || TY.guardado || aproxPerros(); if (!dest) return;
   var la = dest.lat.toFixed(3), lo = dest.lon.toFixed(3);
   fetch('https://api.open-meteo.com/v1/forecast?latitude=' + la + '&longitude=' + lo + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,is_day&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&minutely_15=precipitation&forecast_days=' + (TY.sitio ? 16 : 7) + '&timezone=auto')
     .then(function (r) { return r.json(); })
@@ -9771,11 +9781,11 @@ function iniciarRadar() {
     TY.mapa = L.map('tyRadar', { zoomControl: false, attributionControl: false, maxZoom: 10, minZoom: 4 });
     L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(TY.mapa);
     nuevaCapa('oscuro').addTo(TY.mapa);
-    TY.mapa.setView(YO ? [YO.lat, YO.lon] : [43.46, -3.81], 8);
+    var c0 = YO || TY.sitio || TY.guardado || aproxPerros(); TY.mapa.setView(c0 ? [c0.lat, c0.lon] : [43.46, -3.81], 8);
     TY.mapa.attributionControl = true;
     $('tyPlay').onclick = function () { if (TY.play) pararRadar(); else animarRadar(); };
-    $('tyCentrar').onclick = function () { var c = TY.sitio || YO; if (c) TY.mapa.setView([c.lat, c.lon], 8); };
-  } else if (YO && !TY.centrado) { TY.mapa.setView([YO.lat, YO.lon], 8); }
+    $('tyCentrar').onclick = function () { var c = TY.sitio || YO || TY.guardado || aproxPerros(); if (c) TY.mapa.setView([c.lat, c.lon], 8); };
+  } else if (YO && !TY.centrado && !TY.sitio) { TY.mapa.setView([YO.lat, YO.lon], 8); }
   if (YO) TY.centrado = true;
   setTimeout(function () { if (TY.mapa) TY.mapa.invalidateSize(); }, 80);
   if (YO) { if (!TY.yoM) TY.yoM = L.circleMarker([YO.lat, YO.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#3B82F6', fillOpacity: 1, interactive: false }).addTo(TY.mapa); }
@@ -11303,6 +11313,7 @@ function mensajeLimite(e) {
 // Mira un archivo pequeñito (version.txt) en github.com/pixotoo80/PASEOS-PERROS- y, si hay versión nueva,
 // se baja el script entero y se sustituye a sí mismo. Con la app abierta se vuelve a abrir ya actualizada.
 let ACT_P = null
+const F_YO = fm.joinPath(DIR, "yo.json") // v70: tu última ubicación (para el tiempo y el radar al abrir)
 let FIRMA_PANEL = ""
 const GH_RAW = "https://raw.githubusercontent.com/pixotoo80/PASEOS-PERROS-/main/"
 async function autoActualizar() {
@@ -11537,6 +11548,7 @@ async function principal() {
     traza("Cargando el panel…")
     modo = await cargarPanel(wv, guardado, libs, BASE)
     hayPanel = true
+    try { const y0 = leerJSON(F_YO, null); if (y0 && Date.now() - y0.t < 7 * 86400000) Timer.schedule(2500, false, () => { js("typeof yoGuardado==='function'&&yoGuardado(" + JSON.stringify(y0) + ")") }) } catch (e) {}
     try { FIRMA_PANEL = guardado.paseos.length + "|" + guardado.dias.length + "|" + (guardado.paseos.length ? guardado.paseos[guardado.paseos.length - 1].fin + "|" + guardado.paseos.filter(x => x.estado === "ok").length : "") + "|" + (guardado.salud ? JSON.stringify(guardado.salud).length : 0) + "|" + JSON.stringify(guardado.tendencias || []).length + "|" + (guardado.correcciones || []).length } catch (e) {}
     traza("Panel cargado (" + modo + ")" + (modo === "archivo" ? " · datos " + Math.round(fm.fileSize(F_PDATOS)) + " KB" : ""))
     if (VISUAL_SEGURO) await js("(function(){var s=document.createElement('style');s.textContent='*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important;transition:none!important;filter:none!important}';document.head.appendChild(s);setTimeout(function(){try{toast('🛟 Abierta en modo seguro: sin efectos y con los últimos 90 días')}catch(e){}},800)})()")
@@ -11650,6 +11662,19 @@ async function principal() {
       else if (m.tipo === "refrescar") { refrescar = true; ultEstado = 0 }
       else if (m.tipo === "lugares") lugares = m.lista
       else if (m.tipo === "ahora") { ultEstado = 0; if (bloqueado() || vivo) tuUbicacion(false).catch(() => {}) }
+      else if (m.tipo === "yoRapido") {
+        // v70: para el tiempo y el radar basta saber la zona: ubicación rápida (wifi/antena), aunque estés bajo techo
+        try {
+          Location.setAccuracyToKilometer()
+          const l = await Promise.race([Location.current(), esperar(10000).then(() => null)])
+          if (l) {
+            ultYo = { lat: +l.latitude.toFixed(5), lon: +l.longitude.toFixed(5), t: Date.now() }; guardarJSON(F_YO, ultYo)
+            await jsT("ponerYo(" + JSON.stringify({ lat: l.latitude, lon: l.longitude, prec: l.horizontalAccuracy, t: Date.now() }) + ")")
+            try { const g = await Promise.race([Location.reverseGeocode(l.latitude, l.longitude, "es_ES"), esperar(5000).then(() => null)]), q = g && g[0]; if (q) await jsT("typeof ponerYoLugar==='function'&&ponerYoLugar(" + JSON.stringify([q.locality || q.subLocality || q.name, q.administrativeArea].filter(Boolean).join(", ")) + ")") } catch (e) {}
+            tuUbicacion(false).catch(() => {}) // y luego, con más precisión
+          } else await jsT("typeof tyError==='function'&&tyError('El iPhone no da tu ubicación ahora mismo')")
+        } catch (e) { await jsT("typeof tyError==='function'&&tyError(" + JSON.stringify("Scriptable no tiene permiso de ubicación: Ajustes › Privacidad › Localización › Scriptable › «Al usar la app»") + ")") }
+      }
       else if (m.tipo === "vivoPre") {
         // Al entrar en Directo se despiertan ya los collares (tardan en encender el GPS): al pulsar «empezar» ya van mandando
         if (!vivo && !VIVO_ON && Date.now() - ultPre > 240000 && !bloqueado()) {
@@ -12063,7 +12088,7 @@ async function principal() {
     try {
       if (precisa) Location.setAccuracyToBest(); else Location.setAccuracyToTenMeters()
       const l = await Promise.race([Location.current(), esperar(precisa ? 8000 : 6000).then(() => { throw new Error("tiempo") })])
-      if (l) ultYo = { lat: +l.latitude.toFixed(5), lon: +l.longitude.toFixed(5), t: Date.now() }
+      if (l) { ultYo = { lat: +l.latitude.toFixed(5), lon: +l.longitude.toFixed(5), t: Date.now() }; try { guardarJSON(F_YO, ultYo) } catch (e) {} }
       if (abierto && hayPanel && l) await jsT("ponerYo(" + JSON.stringify({ lat: l.latitude, lon: l.longitude, prec: l.horizontalAccuracy, t: Date.now() }) + ")")
       // v53: nombre del sitio donde estás (para la pestaña Tiempo); se busca como mucho cada 10 min o si te has movido
       if (l && abierto && hayPanel && (!lugarYo || Date.now() - lugarYo.t > 600000 || distanciaKm([lugarYo.lat, lugarYo.lon], [l.latitude, l.longitude]) > 2)) {
@@ -12201,7 +12226,7 @@ async function principal() {
     if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // en paralelo: antes cada recogida esperaba hasta 8 s al GPS del móvil
     try {
       const tk = await login(), lista = await perrosCache(tk)
-      const pedir = final || Date.now() - (vivo.ultPedido || 0) > 20000
+      const pedir = final || Date.now() - (vivo.ultPedido || 0) > (tractiveTenso() ? 45000 : 30000)
       const d = await vivoDatos(tk, lista, vivo.inicio, vivo.rastro, !pedir)
       if (pedir) vivo.ultPedido = Date.now()
       vivo.ultD = d
@@ -12349,8 +12374,9 @@ async function principal() {
     // Los 3 primeros minutos del directo, el recorrido se recoge cada 12 s (luego cada 20 s): empieza a contar antes
     // v54: los km se recalculan cada 6 s con lo recogido (a Tractive se le pide el recorrido cada 20 s), y la posición
     // de cada collar se pide cada 5 s los 3 primeros minutos (luego cada 7 s): empieza a contar mucho antes
+    // v70: si Tractive ha pedido esperar hace poco (429), se le pregunta más despacio para no volver a quedar bloqueados minutos
     if (vivo && Date.now() - ultVivo > 6000) tickVivo()
-    else if (vivo && Date.now() - ultRapido > (Date.now() - vivo.inicio < 180000 ? 5000 : 7000)) rapidoVivo()
+    else if (vivo && Date.now() - ultRapido > (tractiveTenso() ? 10000 : (Date.now() - vivo.inicio < 180000 ? 6000 : 8000))) rapidoVivo()
   }
   // Al cerrar con el directo puesto se avisa a Tractive, pero como mucho 6 s: si no, el script se quedaba colgado por detrás
   if (vivo) { try { await Promise.race([(async () => { const tk = await login(); await vivoComando(tk, await perrosCache(tk), false) })(), esperar(6000)]) } catch (e) {} }
