@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "109"
+const VERSION_APP = "110"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -2151,6 +2151,13 @@ function tileGuardado(k) {
   })
   return memoTiles[k]
 }
+// v110: una pista corta de lo que contestó o falló un servidor de OpenStreetMap, para el registro de errores.
+// Sin cifras (la consulta lleva coordenadas y el repositorio es público) y sin etiquetas HTML.
+function pistaOSM(t) {
+  const s = String(t || "").replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ").replace(/[0-9]/g, "").replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ .,:'-]/g, " ").replace(/\s+/g, " ").trim()
+  if (!s) return ""
+  return " «" + s.slice(0, 50) + "»"
+}
 async function bajarTile(k) {
   const [y, x] = k.split("_").map(Number)
   const bb = [y * TILE, x * TILE, (y + 1) * TILE, (x + 1) * TILE].map(v => v.toFixed(4)).join(",")
@@ -2172,18 +2179,24 @@ async function bajarTile(k) {
     try {
       const req = new Request(url)
       req.method = "POST"
-      req.headers = { "Content-Type": "application/x-www-form-urlencoded" }
+      // v110: la incidencia 6 (v107) volvió con «respuesta rara» y «sin conexión» aunque otros servidores sí contestaban.
+      // Otro enfoque: la app se identifica (los servidores públicos de Overpass piden un User-Agent propio y algunos
+      // frenan o cortan a los genéricos), pide JSON y el error dice QUÉ contestó (sin números: nunca coordenadas)
+      req.headers = { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json", "User-Agent": "PASEOS-PERROS/" + VERSION_APP + " (Scriptable; iPhone)" }
       req.body = "data=" + encodeURIComponent(q)
       req.timeoutInterval = Math.min(18, quedan)  // si OpenStreetMap va lento, se deja para la próxima vez
       const d = await req.load()
       const st = req.response && req.response.statusCode
       if (st && st !== 200) { motivos.push(nom + ": " + st); r = null; continue }
-      try { r = JSON.parse(d.toRawString()) } catch (e) { r = null; motivos.push(nom + ": respuesta rara"); continue }
+      let txt = ""
+      try { txt = d.toRawString() || "" } catch (e) {}
+      try { r = JSON.parse(txt) } catch (e) { r = null; motivos.push(nom + ": respuesta rara" + pistaOSM(txt)); continue }
       if (r && Array.isArray(r.elements)) { bajarTile.bueno = url; break }
       motivos.push(nom + ": sin datos"); r = null
-    } catch (e) { r = null; motivos.push(nom + ": " + (/time|tiempo|agot/i.test(String(e && e.message || e)) ? "tardó" : "sin conexión")) }
+    } catch (e) { r = null; const m = String(e && e.message || e); motivos.push(nom + ": " + (/time|tiempo|agot/i.test(m) ? "tardó" : "sin conexión" + pistaOSM(m))) }
   }
-  if (!r || !Array.isArray(r.elements)) throw new Error("OpenStreetMap no respondió (" + motivos.join(" · ") + ")")
+  // v110: ordenados, para que el mismo fallo no salga como dos errores distintos solo porque cambió el orden
+  if (!r || !Array.isArray(r.elements)) throw new Error("OpenStreetMap no respondió (" + motivos.sort().join(" · ") + ")")
   const lineas = r.elements.filter(e => Array.isArray(e.geometry)).map(e => e.geometry.map(g => [+g.lat.toFixed(5), +g.lon.toFixed(5)]))
   guardarJSON(fm.joinPath(DIR_CAR, k + ".json"), lineas)
   delete memoTiles[k]
