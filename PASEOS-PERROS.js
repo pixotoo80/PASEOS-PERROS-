@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "81"
+const VERSION_APP = "82"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -2994,7 +2994,7 @@ body.dia #mapa{height:52vh}
 .popB button{flex:1 1 40%;border:1px solid rgba(16,24,32,.14);background:rgba(16,24,32,.06);color:#15202B;border-radius:10px;padding:9px 6px;font-size:12px;font-weight:700;white-space:nowrap}
 .popB .popDel{color:#8C4338}
 .popB .popDel.seguro{background:#FF5B4D;border-color:#FF5B4D;color:#fff}
-.hEd{width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid;box-shadow:0 1px 6px rgba(16,24,40,0.16);transition:transform .15s}
+.hEd{width:24px;height:24px;border-radius:50%;background:#fff;border:4px solid;box-shadow:0 1px 6px rgba(16,24,40,0.16);transition:transform .15s}
 .hEd.on{background:#F2B33D;transform:scale(1.3)}
 .edKm{font-size:24px;font-weight:800;letter-spacing:-.5px;margin:8px 0 6px}.edKm small{font-size:12px;color:var(--sub);font-weight:600;margin-left:6px}
 .edBtns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.edBtns button{flex:1 1 30%;border:1px solid var(--line2);background:var(--bg);border-radius:10px;padding:9px 4px;font-size:12px;font-weight:700;color:var(--txt);white-space:nowrap}
@@ -3166,6 +3166,8 @@ body.tab-directo #vivo:not(.on) .dirInicio{display:block}
 .vDiag{display:none;font-size:11px;line-height:1.5;color:var(--sub);background:rgba(16,24,32,.04);border-radius:10px;padding:8px 10px;margin-top:8px}
 #vivo.det .vDiag{display:block}
 .hEd.ini{background:#FF5A5A!important;border-color:#fff!important;transform:scale(1.25)}
+.edPrin{display:block;width:100%;margin:8px 0 6px;border:0;border-radius:12px;padding:12px;background:#FF5A5A;color:#fff;font:inherit;font-weight:700;font-size:15px}
+.edTrozo{font-size:14px;margin:6px 0 8px;line-height:1.4}.edTrozo b{color:#FF5A5A}
 .edElegir{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:1px solid var(--line2);background:rgba(16,24,32,.04);color:var(--txt);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:14px}
 .edElegir em{font-style:normal;color:#5A5F65}
 .edCoche{background:#FF5A5A!important;color:#fff!important;border-color:#FF5A5A!important}
@@ -3429,7 +3431,7 @@ body.mapaGrande .mapaCerrar{display:flex;position:absolute;z-index:700;top:calc(
 body.mapaGrande .mapaTit2{display:block;position:absolute;z-index:650;top:calc(env(safe-area-inset-top) + 16px);left:66px;right:66px;text-align:center;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--txt);border-radius:14px;padding:7px 10px;font-weight:800;font-size:13.5px;pointer-events:none}
 body.mapaGrande .mapaTit2 span{display:block;font-size:11px;font-weight:600;color:#565A60}
 body.mapaGrande .capasMapa{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:3100;margin:0;background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(16,24,32,.14)}
-body.mapaGrande #editForm,body.mapaGrande #lugForm{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 66px);z-index:3100;max-height:46vh;overflow:auto}
+body.mapaGrande #editForm,body.mapaGrande #lugForm{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 66px);z-index:3100;max-height:40vh;overflow:auto}
 body.mapaGrande #editForm .lugForm,body.mapaGrande #lugForm .lugForm{margin:0;background:rgba(255,255,255,.96);box-shadow:0 8px 30px rgba(16,24,40,0.16)}
 body.mapaGrande .leaflet-control-attribution{margin-bottom:calc(env(safe-area-inset-bottom) + 62px)!important}
 .leaflet-control-attribution{background:rgba(255,255,255,.55)!important;color:#6B7280!important;font-size:8.5px!important;line-height:1.5!important;padding:0 6px!important;border-radius:8px 0 0 0;box-shadow:none!important}
@@ -4028,7 +4030,7 @@ body.dia #mapa{height:52vh}
 .popB button{flex:1 1 40%;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#F3F6F8;border-radius:10px;padding:9px 6px;font-size:12px;font-weight:700;white-space:nowrap}
 .popB .popDel{color:#FF7A66}
 .popB .popDel.seguro{background:#FF5B4D;border-color:#FF5B4D;color:#fff}
-.hEd{width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid;box-shadow:0 1px 6px rgba(0,0,0,.45);transition:transform .15s}
+.hEd{width:24px;height:24px;border-radius:50%;background:#fff;border:4px solid;box-shadow:0 1px 6px rgba(0,0,0,.45);transition:transform .15s}
 .hEd.on{background:#F2B33D;transform:scale(1.3)}
 .edKm{font-size:24px;font-weight:800;letter-spacing:-.5px;margin:8px 0 6px}.edKm small{font-size:12px;color:var(--sub);font-weight:600;margin-left:6px}
 .edBtns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.edBtns button{flex:1 1 30%;border:1px solid var(--line2);background:var(--bg);border-radius:10px;padding:9px 4px;font-size:12px;font-weight:700;color:var(--txt);white-space:nowrap}
@@ -4200,6 +4202,8 @@ body.tab-directo #vivo:not(.on) .dirInicio{display:block}
 .vDiag{display:none;font-size:11px;line-height:1.5;color:var(--sub);background:rgba(255,255,255,.04);border-radius:10px;padding:8px 10px;margin-top:8px}
 #vivo.det .vDiag{display:block}
 .hEd.ini{background:#FF5A5A!important;border-color:#fff!important;transform:scale(1.25)}
+.edPrin{display:block;width:100%;margin:8px 0 6px;border:0;border-radius:12px;padding:12px;background:#FF5A5A;color:#fff;font:inherit;font-weight:700;font-size:15px}
+.edTrozo{font-size:14px;margin:6px 0 8px;line-height:1.4}.edTrozo b{color:#FF5A5A}
 .edElegir{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--txt);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:14px}
 .edElegir em{font-style:normal;color:#A3ADB8}
 .edCoche{background:#FF5A5A!important;color:#fff!important;border-color:#FF5A5A!important}
@@ -4463,7 +4467,7 @@ body.mapaGrande .mapaCerrar{display:flex;position:absolute;z-index:700;top:calc(
 body.mapaGrande .mapaTit2{display:block;position:absolute;z-index:650;top:calc(env(safe-area-inset-top) + 16px);left:66px;right:66px;text-align:center;background:rgba(10,13,15,.82);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;border-radius:14px;padding:7px 10px;font-weight:800;font-size:13.5px;pointer-events:none}
 body.mapaGrande .mapaTit2 span{display:block;font-size:11px;font-weight:600;color:#9CA3AF}
 body.mapaGrande .capasMapa{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:3100;margin:0;background:rgba(10,13,15,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14)}
-body.mapaGrande #editForm,body.mapaGrande #lugForm{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 66px);z-index:3100;max-height:46vh;overflow:auto}
+body.mapaGrande #editForm,body.mapaGrande #lugForm{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 66px);z-index:3100;max-height:40vh;overflow:auto}
 body.mapaGrande #editForm .lugForm,body.mapaGrande #lugForm .lugForm{margin:0;background:rgba(20,26,30,.96);box-shadow:0 8px 30px rgba(0,0,0,.5)}
 body.mapaGrande .leaflet-control-attribution{margin-bottom:calc(env(safe-area-inset-bottom) + 62px)!important}
 .leaflet-control-attribution{background:rgba(255,255,255,.55)!important;color:#6B7280!important;font-size:8.5px!important;line-height:1.5!important;padding:0 6px!important;border-radius:8px 0 0 0;box-shadow:none!important}
@@ -5291,6 +5295,10 @@ function mapaGrande(on) {
   var ya = document.body.classList.contains('mapaGrande');
   if (ya === on) return;
   document.body.classList.toggle('mapaGrande', on);
+  // v82: el alto fijo del mapa de Recorridos (puesto con !important en línea) ganaba al de pantalla completa y dejaba media pantalla en negro
+  var mEl = $('mapa');
+  if (on) { if (mEl) mEl.style.removeProperty('height'); }
+  else if (TAB === 'rutas' && RT.modo === 'rec') setTimeout(ajustarAltoMapaRec, 0);
   if (on) {
     var r = rango(S.tipo, S.off), e = etiquetaPeriodo(r);
     $('mapaTit2').innerHTML = esc($('mapaTit').textContent + ' · ' + e[0]) + '<span>' + esc(S.perro === 'todos' ? 'Los dos' : PERROS[S.perro].nombre) + ' · toca un trayecto para ver sus datos</span>';
@@ -8593,7 +8601,7 @@ function editarTrayecto(x) {
   var tol = 4, pts = simplificar(x.ruta, tol);
   while (pts.length > 60 && tol < 200) { tol *= 1.5; pts = simplificar(x.ruta, tol); }
   capaSel.clearLayers();
-  EDIT = { x: x, pts: pts, base: Math.max(0.001, kmDe(pts)), sel: -1, ini: -1, salto: 0, capa: L.layerGroup().addTo(mapa) };
+  EDIT = { x: x, pts: pts, base: Math.max(0.001, kmDe(pts)), sel: -1, a: -1, b: -1, modo: null, hist: [], salto: 0, capa: L.layerGroup().addTo(mapa) };
   pintarEdicion(); pintarFormEdit();
   if (document.body.classList.contains('mapaGrande')) mapa.fitBounds(pts, { padding: [70, 40], maxZoom: 18 });
   else mapaGrande(true);
@@ -8612,57 +8620,113 @@ $('edDiaBtn').onclick = function () {
   Array.prototype.forEach.call(f.querySelectorAll('[data-ei]'), function (b) { b.onclick = function () { var x = l[+b.getAttribute('data-ei')]; f.innerHTML = ''; editarTrayecto(x); }; });
   $('edElNo').onclick = function () { f.innerHTML = ''; };
 };
+// v82: editor más cómodo. «Quitar un trozo»: tocas en la línea dónde empieza y dónde acaba lo que sobra (coche, salto del GPS),
+// se ve en rojo con sus km y se quita con un botón. Hay «Deshacer» para cada cambio y la app sugiere el trozo más raro.
+function edGuardarHist() { var E = EDIT; E.hist = E.hist || []; E.hist.push({ pts: E.pts.map(function (q) { return q.slice(); }), salto: E.salto || 0 }); if (E.hist.length > 30) E.hist.shift(); }
+function edMarcar(idx) {
+  var E = EDIT;
+  if (E.a < 0 || E.b >= 0) { E.a = idx; E.b = -1; }
+  else if (idx === E.a) { E.a = -1; }
+  else E.b = idx;
+}
+function edKmTrozo() {
+  var E = EDIT; if (E.a < 0 || E.b < 0) return 0;
+  var a = Math.min(E.a, E.b), b = Math.max(E.a, E.b);
+  return E.x.km * kmDe(E.pts.slice(a, b + 1)) / E.base;
+}
+// Trozo sospechoso: tramo largo de la ruta original con saltos grandes entre puntos (típico del coche o de un salto del GPS)
+function edSospechoso() {
+  var E = EDIT, r = E.x.ruta, mejor = null, i0 = -1, km = 0;
+  for (var i = 1; i <= r.length; i++) {
+    var d = i < r.length ? distM(r[i - 1], r[i]) : 0;
+    if (d >= 180) { if (i0 < 0) { i0 = i - 1; km = 0; } km += d / 1000; }
+    else if (i0 >= 0) { if (km >= 0.8 && (!mejor || km > mejor.km)) mejor = { i: i0, j: i - 1, km: km }; i0 = -1; }
+  }
+  if (!mejor) return null;
+  var cerca = function (q) { var bi = 0, bd = Infinity; E.pts.forEach(function (p, k) { var dd = distM(p, q); if (dd < bd) { bd = dd; bi = k; } }); return bi; };
+  var a = cerca(r[mejor.i]), b = cerca(r[mejor.j]);
+  return a === b ? null : { a: Math.min(a, b), b: Math.max(a, b), km: mejor.km };
+}
 function pintarEdicion() {
   var E = EDIT; if (!E) return;
   E.capa.clearLayers();
-  var c = PERROS[E.x.perro].color;
+  var c = PERROS[E.x.perro].color, trozo = E.modo === 'trozo';
   var borde = L.polyline(E.pts, { color: '#fff', weight: 11, opacity: 0.9, interactive: false }).addTo(E.capa);
-  var linea = L.polyline(E.pts, { color: c, weight: 6, opacity: 1 }).addTo(E.capa);
-  // Tocar la línea añade un punto ahí
+  var linea = L.polyline(E.pts, { color: c, weight: trozo ? 10 : 6, opacity: 1 }).addTo(E.capa);
+  if (trozo && E.a >= 0 && E.b >= 0) {
+    var a = Math.min(E.a, E.b), b = Math.max(E.a, E.b);
+    L.polyline(E.pts.slice(a, b + 1), { color: '#FF5A5A', weight: 8, opacity: 1, dashArray: '10 8', interactive: false }).addTo(E.capa);
+  }
+  // Tocar la línea: en «Quitar un trozo» marca el principio o el final; si no, añade un punto ahí
   linea.on('click', function (ev) {
     L.DomEvent.stop(ev);
     var ll = [ev.latlng.lat, ev.latlng.lng], lat0 = ll[0], p = xyM(ll, lat0), mejor = 1, bd = Infinity;
     for (var i = 1; i < E.pts.length; i++) { var d = distSegM(p, xyM(E.pts[i - 1], lat0), xyM(E.pts[i], lat0)); if (d < bd) { bd = d; mejor = i; } }
-    E.pts.splice(mejor, 0, [+ll[0].toFixed(6), +ll[1].toFixed(6)]); E.sel = mejor;
+    // Si cae casi encima de un punto que ya existe, se usa ese
+    var idx = -1;
+    if (distM(ll, E.pts[mejor - 1]) < 12) idx = mejor - 1; else if (distM(ll, E.pts[mejor]) < 12) idx = mejor;
+    if (idx < 0) {
+      if (!trozo) edGuardarHist();
+      E.pts.splice(mejor, 0, [+ll[0].toFixed(6), +ll[1].toFixed(6)]); idx = mejor;
+      if (E.a >= mejor) E.a++; if (E.b >= mejor) E.b++;
+    }
+    if (trozo) edMarcar(idx); else E.sel = idx;
     pintarEdicion(); pintarFormEdit();
   });
   E.pts.forEach(function (q, i) {
-    var m = L.marker(q, { draggable: true, zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="hEd' + (i === E.sel ? ' on' : '') + (i === E.ini ? ' ini' : '') + '" style="border-color:' + c + '"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(E.capa);
+    var marca = trozo ? (i === E.a || i === E.b) : i === E.sel;
+    // En «Quitar un trozo» solo se ven los dos extremos elegidos (más limpio y sin mover puntos sin querer)
+    if (trozo && !marca) return;
+    var m = L.marker(q, { draggable: !trozo, zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="hEd' + (marca ? (trozo ? ' ini' : ' on') : '') + '" style="border-color:' + c + '"></div>', iconSize: [24, 24], iconAnchor: [12, 12] }) }).addTo(E.capa);
+    m.on('dragstart', function () { edGuardarHist(); });
     m.on('drag', function (ev) { var p = ev.target.getLatLng(); E.pts[i] = [+p.lat.toFixed(6), +p.lng.toFixed(6)]; linea.setLatLngs(E.pts); borde.setLatLngs(E.pts); });
     m.on('dragend', function () { E.sel = i; pintarEdicion(); pintarFormEdit(); });
-    m.on('click', function () { E.sel = E.sel === i ? -1 : i; pintarEdicion(); pintarFormEdit(); });
+    m.on('click', function () { if (trozo) edMarcar(i); else E.sel = E.sel === i ? -1 : i; pintarEdicion(); pintarFormEdit(); });
   });
 }
 function pintarFormEdit() {
   var f = $('editForm');
   if (!EDIT) { f.innerHTML = ''; return; }
-  var E = EDIT, p = PERROS[E.x.perro];
-  f.innerHTML = '<div class="lugForm"><b>✏️ Editando el trayecto de ' + esc(nomC(p)) + '</b>' +
-    '<div class="dim" style="margin-top:4px;line-height:1.45">Arrastra los puntos para ponerlos donde fue de verdad. Toca la línea para añadir un punto. Toca un punto para elegirlo y quitarlo o cortar ahí. Si hay un trozo de coche en medio: elige donde empieza, pulsa «✂ Tramo desde aquí», elige donde acaba y quítalo.</div>' +
-    '<div class="edKm">' + fmt(kmEdit(), 2) + ' km<small>antes ' + fmt(E.x.km, 2) + ' km</small></div>' +
-    (E.ini >= 0 && E.sel >= 0 && E.sel !== E.ini ? '<div class="edBtns"><button id="edTramoSi" class="edCoche">🚗 Quitar el tramo marcado</button><button id="edTramoNo">Cancelar tramo</button></div>'
-      : E.ini >= 0 ? '<div class="dim" style="margin-bottom:10px">Ahora toca el punto donde acaba el trozo de coche.</div><div class="edBtns"><button id="edTramoNo">Cancelar tramo</button></div>'
-      : E.sel >= 0 ? '<div class="edBtns"><button id="edQuitar">Quitar punto</button><button id="edTramo">✂ Tramo desde aquí</button><button id="edAntes">✂ Quitar lo de antes</button><button id="edDespues">✂ Quitar lo de después</button></div>'
-      : '<div class="dim" style="margin-bottom:10px">Ningún punto elegido.</div>') +
-    '<div class="bb"><button class="no1" id="edNo">Cancelar</button><button class="ok1" id="edSi">Guardar</button></div></div>';
+  var E = EDIT, p = PERROS[E.x.perro], h = '';
+  var cab = '<div class="lugForm"><b>✏️ ' + esc(nomC(p)) + ' · ' + hora(E.x.inicio) + '–' + hora(E.x.fin) + '</b>' +
+    '<div class="edKm">' + fmt(kmEdit(), 2) + ' km<small>antes ' + fmt(E.x.km, 2) + ' km</small></div>';
+  var deshacer = E.hist && E.hist.length ? '<button id="edDeshacer">↶ Deshacer</button>' : '';
+  if (E.modo === 'trozo') {
+    if (E.a < 0) h = '<div class="edTrozo">Toca en la línea <b>dónde empieza</b> lo que sobra (por ejemplo, donde subisteis al coche). Puedes ampliar el mapa con dos dedos.</div>';
+    else if (E.b < 0) h = '<div class="edTrozo">Ahora toca <b>dónde acaba</b> (donde bajasteis del coche).</div>';
+    else h = '<div class="edTrozo">El trozo en <b>rojo</b> mide ' + fmt(edKmTrozo(), 2) + ' km. Si lo quitas, el paseo queda en <b>' + fmt(Math.max(0, kmEdit() - edKmTrozo()), 2) + ' km</b>.</div>' +
+      '<button class="edPrin" id="edTrozoSi">🗑 Quitar el trozo rojo</button><div class="dim" style="margin-bottom:6px">¿No es ese? Toca otros dos sitios de la línea.</div>';
+    h += '<div class="bb"><button class="no1" id="edTrozoNo">Volver</button>' + deshacer + '</div></div>';
+  } else {
+    var sos = edSospechoso();
+    h = '<button class="edPrin" id="edTrozo">✂ Quitar un trozo (coche, salto del GPS…)</button>' +
+      (sos ? '<div class="edBtns"><button id="edSos">🔎 Marcar el trozo raro (' + fmt(sos.km, 1) + ' km)</button></div>' : '') +
+      '<div class="dim" style="margin:4px 0 8px;line-height:1.45">Para retocar: arrastra un punto, o toca la línea para añadir uno.</div>' +
+      (E.sel >= 0 ? '<div class="edBtns"><button id="edQuitar">Quitar punto</button><button id="edAntes">✂ Quitar lo de antes</button><button id="edDespues">✂ Quitar lo de después</button></div>' : '') +
+      '<div class="bb"><button class="no1" id="edNo">Cancelar</button>' + deshacer + '<button class="ok1" id="edSi">Guardar</button></div></div>';
+  }
+  f.innerHTML = cab + h;
   var hecho = function () { pintarEdicion(); pintarFormEdit(); };
-  if ($('edTramo')) $('edTramo').onclick = function () { E.ini = E.sel; E.sel = -1; hecho(); };
-  if ($('edTramoNo')) $('edTramoNo').onclick = function () { E.ini = -1; hecho(); };
-  if ($('edTramoSi')) $('edTramoSi').onclick = function () {
-    var a = Math.min(E.ini, E.sel), b = Math.max(E.ini, E.sel);
-    if (b - a < 1) { toast('Elige dos puntos distintos'); return; }
-    // Lo de en medio se quita; el salto entre los dos puntos se dibuja pero no cuenta en los km
+  if ($('edDeshacer')) $('edDeshacer').onclick = function () { var u = E.hist.pop(); if (!u) return; E.pts = u.pts; E.salto = u.salto; E.sel = -1; E.a = E.b = -1; hecho(); };
+  if ($('edTrozo')) $('edTrozo').onclick = function () { E.modo = 'trozo'; E.sel = -1; E.a = E.b = -1; hecho(); };
+  if ($('edSos')) $('edSos').onclick = function () { var q = edSospechoso(); if (!q) return; E.modo = 'trozo'; E.sel = -1; E.a = q.a; E.b = q.b; hecho(); mapa.fitBounds(E.pts.slice(q.a, q.b + 1), { padding: [70, 40], maxZoom: 17 }); };
+  if ($('edTrozoNo')) $('edTrozoNo').onclick = function () { E.modo = null; E.a = E.b = -1; hecho(); };
+  if ($('edTrozoSi')) $('edTrozoSi').onclick = function () {
+    var a = Math.min(E.a, E.b), b = Math.max(E.a, E.b);
+    if (b - a < 1) { toast('Elige dos sitios distintos'); return; }
+    edGuardarHist();
+    // Lo de en medio se quita; el salto entre los dos extremos se dibuja pero no cuenta en los km
     E.salto = (E.salto || 0) + distM(E.pts[a], E.pts[b]) / 1000;
-    E.pts = E.pts.slice(0, a + 1).concat(E.pts.slice(b)); E.ini = -1; E.sel = a; hecho();
-    toast('🚗 Tramo quitado (' + fmt(kmEdit(), 2) + ' km de paseo)');
+    E.pts = E.pts.slice(0, a + 1).concat(E.pts.slice(b)); E.modo = null; E.a = E.b = -1; E.sel = -1; hecho();
+    toast('🗑 Trozo quitado · quedan ' + fmt(kmEdit(), 2) + ' km. Pulsa Guardar para terminar');
   };
   if (E.sel >= 0 && $('edQuitar')) {
-    $('edQuitar').onclick = function () { if (E.pts.length > 2) { E.pts.splice(E.sel, 1); E.sel = -1; } else toast('Un trayecto necesita al menos dos puntos'); hecho(); };
-    $('edAntes').onclick = function () { if (E.sel >= E.pts.length - 1) { toast('Elige un punto que no sea el último'); return; } E.pts = E.pts.slice(E.sel); E.sel = 0; hecho(); };
-    $('edDespues').onclick = function () { if (E.sel < 1) { toast('Elige un punto que no sea el primero'); return; } E.pts = E.pts.slice(0, E.sel + 1); E.sel = E.pts.length - 1; hecho(); };
+    $('edQuitar').onclick = function () { if (E.pts.length > 2) { edGuardarHist(); E.pts.splice(E.sel, 1); E.sel = -1; } else toast('Un trayecto necesita al menos dos puntos'); hecho(); };
+    $('edAntes').onclick = function () { if (E.sel >= E.pts.length - 1) { toast('Elige un punto que no sea el último'); return; } edGuardarHist(); E.pts = E.pts.slice(E.sel); E.sel = 0; hecho(); };
+    $('edDespues').onclick = function () { if (E.sel < 1) { toast('Elige un punto que no sea el primero'); return; } edGuardarHist(); E.pts = E.pts.slice(0, E.sel + 1); E.sel = E.pts.length - 1; hecho(); };
   }
-  $('edNo').onclick = salirEdicion;
-  $('edSi').onclick = function () {
+  if ($('edNo')) $('edNo').onclick = salirEdicion;
+  if ($('edSi')) $('edSi').onclick = function () {
     var km = +kmEdit().toFixed(3), x = E.x;
     var y = D.paseos.filter(function (q) { return q.perro === x.perro && q.inicio === x.inicio; })[0] || x;
     var ed = { perro: y.perro, inicio: y.inicio, fin: y.fin, ruta: E.pts, km: km };
