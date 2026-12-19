@@ -87,6 +87,16 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
   let cg=''; try { const t0=1e9, quieto=[], anda=[], anda2=[]; for(let k=0;k<60;k++){ const t=t0+k*4; quieto.push({time:t,latlong:[40,-3]}); anda.push({time:t,latlong:[40+k*0.00005,-3]}); anda2.push({time:t,latlong:[40+k*0.00005,-3.0001]}); }
     const a=congeladoVivo(quieto,anda,t0+236), b=congeladoVivo(anda2,anda,t0+236); cg=(a&&a.congelado?'si':'no')+','+(b&&b.congelado?'si':'no'); } catch(e) { cg='ERROR '+e.message; }
   fs.writeFileSync(${JSON.stringify(path.join(TMP, 'congelado.txt'))}, cg);
+  // pasos cortos: quieto con temblor de 6 m → casi 0 km; andando despacio (0,9 m/s, 30 min) en línea con curvas suaves → casi todo
+  let pc=''; try { let sd=3; const r=()=>{sd=(sd*16807)%2147483647; return sd/2147483647-0.5;}; const t0=1.7e9, ky=1/110540, kx=1/(111320*Math.cos(40*Math.PI/180));
+    const quieto=[], anda=[]; let x=0,y=0,ang=0, real=0;
+    for(let k=0;k<450;k++){ const t=t0+k*4; quieto.push({time:t,latlong:[40+r()*12*ky,-3+r()*12*kx],pos_uncertainty:8});
+      ang+=r()*0.25; const dx=Math.cos(ang)*3.6, dy=Math.sin(ang)*3.6; x+=dx; y+=dy; real+=3.6; anda.push({time:t,latlong:[40+(y+r()*4)*ky,-3+(x+r()*4)*kx],pos_uncertainty:8}); }
+    const km=l=>analizar(l,800).filter(z=>z.estado==='ok').reduce((a,z)=>a+z.km,0);
+    pc=km(quieto).toFixed(3)+','+km(anda).toFixed(3)+','+(real/1000).toFixed(3); } catch(e) { pc='ERROR '+e.message; }
+  fs.writeFileSync(${JSON.stringify(path.join(TMP, 'pasos.txt'))}, pc);
+  let qd=''; try { const l=[{perro:'a',inicio:0,fin:1000,n:50},{perro:'b',inicio:10,fin:990,n:40},{perro:'a',inicio:20,fin:990,n:60},{perro:'a',inicio:2000,fin:3000,n:5}]; const nq=quitarDobles(l); qd=nq+':'+l.map(x=>x.perro+x.n).join(','); } catch(e) { qd='ERROR '+e.message; }
+  fs.writeFileSync(${JSON.stringify(path.join(TMP, 'dobles.txt'))}, qd);
   process.exit(0);
 })();
 `
@@ -106,6 +116,10 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
   if (/^ERROR/.test(mes) || !/Duelo/.test(mes)) mal('el Duelo del mes falla: ' + mes); else bien('Duelo del mes')
   const ex = fs.readFileSync(path.join(TMP, 'exact.txt'), 'utf8')
   if (/^ERROR/.test(ex) || !/La semana pasada/.test(ex)) mal('el informe de exactitud falla: ' + ex); else bien('informe de exactitud')
+  const pc = fs.readFileSync(path.join(TMP, 'pasos.txt'), 'utf8').split(',').map(Number)
+  if (!(pc[0] < 0.05 && pc[1] > 0.85 * pc[2] && pc[1] < 1.1 * pc[2])) mal('pasos cortos: quieto ' + pc[0] + ' km, andando ' + pc[1] + ' de ' + pc[2] + ' km'); else bien('pasos cortos: quieto ' + pc[0] + ' km · andando despacio ' + pc[1] + ' de ' + pc[2] + ' km')
+  const qd = fs.readFileSync(path.join(TMP, 'dobles.txt'), 'utf8')
+  if (qd !== '1:b40,a60,a5') mal('quitar trayectos repetidos falla: ' + qd); else bien('un mismo rato no cuenta dos veces')
   const cg = fs.readFileSync(path.join(TMP, 'congelado.txt'), 'utf8')
   if (cg !== 'si,no') mal('el aviso de collar congelado en el directo falla: ' + cg); else bien('aviso de collar congelado en el directo')
 

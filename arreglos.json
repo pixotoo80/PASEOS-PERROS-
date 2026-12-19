@@ -1,4 +1,5 @@
 [
+ {"fecha":"2026-12-19","v":"119","que":"Pausa en el directo; aviso en voz si un collar se cae; resumen al llegar a casa; batería y copia de iCloud a la vista; pasos cortos en línea cuentan; un mismo rato no cuenta dos veces; vuelve la estimación de km sin directo"},
  {"fecha":"2026-12-19","v":"118","que":"Al terminar el paseo en directo vuelve a hablar: dice los minutos, los km de cada uno y quién ha andado más, y te llega una notificación con los km"},
  {"fecha":"2026-12-19","v":"117","que":"Si en el directo el collar de un perro se queda clavado en un sitio mientras el otro avanza (por eso Choco no pasaba de 0,38 km), la app te avisa, le vuelve a pedir el GPS y te dice si es la zona de ahorro. Quitado lo del Garmin"},
  {"fecha":"2026-12-19","v":"116","que":"Tus km del Garmin: la app ya entiende km o solo pasos que llegan del Atajo, y explica paso a paso cómo pasarlos desde Garmin Connect y Salud"},
@@ -37,6 +38,5 @@
  {"fecha":"2026-12-18","v":"80","que":"La luz y el pitido pasan los primeros: ya no dicen que esperes durante el directo"},
  {"fecha":"2026-12-18","v":"79","que":"Con los perros quietos en el jardín, los saltos del GPS ya no suman km"},
  {"fecha":"2026-12-18","v":"78","que":"La app aprende sola el ritmo que aguanta Tractive para que no corte"},
- {"fecha":"2026-12-18","v":"77","que":"Tras un corte de Tractive el directo vuelve poco a poco y cuentas con el GPS del iPhone"},
- {"fecha":"2026-12-18","v":"75","que":"El directo pide menos datos a Tractive y la app arranca 3 s antes"}
+ {"fecha":"2026-12-18","v":"77","que":"Tras un corte de Tractive el directo vuelve poco a poco y cuentas con el GPS del iPhone"}
 ]
