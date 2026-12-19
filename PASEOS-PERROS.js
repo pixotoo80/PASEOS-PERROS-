@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "117"
+const VERSION_APP = "118"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -9156,8 +9156,7 @@ function terminarVivo() {
   try {
     var res = ((VIVO.datos || {}).perros || []).filter(function (x) { return PERROS[x.id]; }).map(function (x) { return nomC(PERROS[x.id]) + ' ' + String((x.km || 0).toFixed(1)).replace('.', ',') + ' kilómetros'; });
     var min = Math.round((Date.now() - VIVO.inicio) / 60000);
-    hablar('Paseo terminado. ' + min + ' minutos.' + (res.length ? ' ' + nombresJuntos(res) + '.' : ''));
-    VIVO.resumenPend = Date.now(); // v66: cuando lleguen los datos finales, resumen completo en voz
+    // v118: la voz del final la dice el script (vozFinPaseo) con los km finales: aquí ya no se habla, para no pisarla
   } catch (e) {}
   COLA.push({ tipo: 'vivo', on: false });
   VIVO.activo = false; VIVO.fin = Date.now();
@@ -13712,6 +13711,27 @@ async function principal() {
     if (ok) await js("typeof luzAutoOn==='function'&&luzAutoOn()")
     else vivo.luz = false // si no se pudo, se vuelve a intentar en la siguiente recogida
   }
+  // v118: «cuando terminó el paseo en directo no habla nadie». Antes la voz final dependía de la pantalla: un «Paseo
+  // terminado» al pulsar y, si los datos finales llegaban en menos de 90 s, otro «Resumen» que pisaba al primero.
+  // Ahora lo dice el script, una sola vez, con los km finales de cada uno, esperando a que acabe de hablar antes de
+  // apagar luces y avisar a la familia. Y llega también una notificación con los km (por si el móvil está en silencio).
+  async function vozFinPaseo(lista) {
+    if (!vivo) return
+    const nk = v => (+v).toFixed(1).replace(".", ","), kmV = v => v < 1 ? Math.round(v * 100) * 10 + " metros" : nk(v) + " kilómetros"
+    const min = Math.max(1, Math.round((Date.now() - vivo.inicio) / 60000))
+    const l = (vivo.ultD || []).map(x => ({ x, p: lista.find(q => q.id === x.id) })).filter(o => o.p && o.x).sort((a, b) => (b.x.km || 0) - (a.x.km || 0))
+    let txt = "Paseo terminado. " + min + (min === 1 ? " minuto." : " minutos.")
+    for (const o of l) {
+      let t = " " + nomBonito(o.p.nombre) + " ha hecho " + kmV(o.x.km || 0)
+      if (o.x.velMax >= 10 && o.x.velMax <= 45) t += ", con una punta de " + Math.round(o.x.velMax) + " kilómetros por hora"
+      txt += t + "."
+    }
+    if (l.length > 1) { const dif = (l[0].x.km || 0) - (l[1].x.km || 0); txt += dif > Math.max(0.1, 0.05 * (l[0].x.km || 0)) ? " Ha andado más " + nomBonito(l[0].p.nombre) + ", " + kmV(dif) + " más." : " Han andado lo mismo, igualados." } // misma regla que el Duelo
+    const u0 = leerUsr()
+    if (u0.avisos.voz !== false) { try { await Promise.race([Promise.resolve(Speech.speak(txt)), esperar(25000)]) } catch (e) {} }
+    try { await avisar("finPaseo_" + vivo.inicio, "🐾 Paseo terminado · " + min + " min", l.map(o => nomBonito(o.p.nombre) + " " + (o.x.km || 0).toFixed(2).replace(".", ",") + " km").join(" · ") || "Paseo terminado") } catch (e) {}
+    traza("Voz al terminar: " + txt)
+  }
   let cadenaVivo = Promise.resolve()
   async function cambiarVivo(on, inicio) {
     if (!on) escribirDirecto({ fin: true, t: Date.now() })
@@ -13728,6 +13748,7 @@ async function principal() {
         traza("Directo encendido")
         luzAuto().catch(e => anotarError("Luces", e)) }
       else if (vivo) { while (vivoEnCurso) await esperar(200); await tickVivo(true); try { marcarDirecto(false) } catch (e) {}
+        try { await vozFinPaseo(lista) } catch (e) { anotarError("Directo · voz al terminar", e) }
         try {
           const u0 = leerUsr(), ini = vivo.inicio, res = (vivo.ultD || []).map(x => { const p = lista.find(q => q.id === x.id); return p ? p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase() + " " + x.km.toFixed(1).replace(".", ",") + " km" : null }).filter(Boolean)
           if (u0.yoNombre) {
