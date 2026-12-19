@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "129"
+const VERSION_APP = "130"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -14173,7 +14173,8 @@ async function principal() {
     if (!on) escribirDirecto({ fin: true, t: Date.now() })
     // Al terminar, lo primero es borrar la marca de «paseo en marcha»: si no, al cerrar la app antes de que
     // acabe de recoger los últimos datos (o si Tractive da error), la próxima vez el paseo se reanudaba solo
-    if (!on) { if (vivo) vivo.terminando = true; cerrarMarcaVivo(); borrarCacheAbierta(); quitarAvisos(["guardiaVivo"]).catch(() => {}) } // v121: desde ya no empieza ninguna recogida nueva (las que van a medias se esperan)
+    if (!on) { if (vivo) vivo.terminando = true; cerrarMarcaVivo(); try { marcarDirecto(false) } catch (e) {} borrarCacheAbierta(); quitarAvisos(["guardiaVivo"]).catch(() => {}) } // v121: desde ya no empieza ninguna recogida nueva (las que van a medias se esperan)
+    // v130: el rato del directo se cierra ya al tocar «terminar» (antes, solo tras la última recogida: si cerrabas la app justo después, quedaba abierto 6 h y los viajes de después se calculaban con las reglas del directo)
     try {
       if (on && !vivo) { vivo = { inicio: inicio || Date.now(), rastro: {}, liveOn: Date.now() }; VIVO_ON = true; ultRapido = 0; ultVivo = Date.now() - 10000 }
       const tk = await login(), lista = await perrosCache(tk)
