@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "115"
+const VERSION_APP = "116"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -647,6 +647,29 @@ const kmTxt = n => (+n).toFixed(1).replace(".", ",") + " km"
 const nomBonito = n => String(n || "").charAt(0).toUpperCase() + String(n || "").slice(1).toLowerCase()
 // Objetivo diario: aviso por la tarde si aún falta, y una felicitación al cumplirlo
 // ---------- Resumen del domingo: un aviso a las 21:00 con su semana (al tocarlo, la app lo lee en voz alta) ----------
+// v115: tus km (Garmin → app Salud → Atajo «Mis km para los perros»). Acepta, de más a menos completo:
+//   «yo: 2026-12-19 5,2 2026-12-18 3,1»  (días con fecha) · «yo: 5,2 km pasos 8450» (hoy: distancia y pasos)
+//   «yo: 5,2» (km de hoy) · «pasos: 8450» o «yo: pasos 8450» (pasos de hoy; se pasan a km con tu zancada, 0,75 m si no la cambias)
+// Garmin a veces guarda en Salud los pasos pero no la distancia: si la distancia llega a 0, se usan los pasos.
+function leerYo(param, u) {
+  u.yo = u.yo || {}; u.yoPasos = u.yoPasos || {}
+  const txt = String(param).replace(/^(yo|pasos):\s*/, m => m.indexOf("pasos") === 0 ? "pasos " : ""), hoy = isoDia(new Date())
+  const zancada = +u.zancada > 0.3 && +u.zancada < 1.5 ? +u.zancada : 0.75
+  const num = t => { const m = String(t || "").match(/\d+(?:[.,]\d+)?/); return m ? parseFloat(m[0].replace(",", ".")) : null }
+  let n = 0
+  const re = /(\d{4}-\d{2}-\d{2})[^\d]+(\d+(?:[.,]\d+)?)/g; let mm
+  while ((mm = re.exec(txt))) { let v = parseFloat(mm[2].replace(",", ".")); if (v > 200) v = v / 1000; if (v >= 0) { u.yo[mm[1]] = +v.toFixed(2); n++ } }
+  if (n) { u.yoT = Date.now(); u.yoFuente = "distancia"; return "Guardados tus km de " + n + (n === 1 ? " día" : " días") }
+  const ip = txt.indexOf("pasos")
+  let km = num(ip >= 0 ? txt.slice(0, ip) : txt)
+  if (km != null && km > 200) km = km / 1000 // venía en metros
+  let pasos = null
+  if (ip >= 0) { const m = txt.slice(ip).match(/\d[\d.,]*/); if (m) pasos = parseInt(m[0].replace(/[.,]/g, ""), 10) }
+  if (pasos != null && pasos > 0) u.yoPasos[hoy] = pasos
+  if (km != null && km > 0) { u.yo[hoy] = +km.toFixed(2); u.yoT = Date.now(); u.yoFuente = "distancia"; return "Guardados tus km de hoy: " + km.toFixed(1).replace(".", ",") + " km" }
+  if (pasos != null && pasos > 0) { const k = pasos * zancada / 1000; u.yo[hoy] = +k.toFixed(2); u.yoT = Date.now(); u.yoFuente = "pasos"; return "Guardados tus pasos de hoy: " + pasos + " (≈ " + k.toFixed(1).replace(".", ",") + " km)" }
+  return "No me ha llegado ningún dato. Mira que Garmin Connect tenga permiso para escribir en la app Salud (Pasos y Distancia) y que el Atajo mande el número."
+}
 function textoSemana(datos) {
   if (!datos || !datos.paseos || !datos.perros) return ""
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
@@ -8071,6 +8094,7 @@ document.addEventListener('click', function (e) {
 (function () { try { if (!localStorage.getItem('pp_pleg_v107')) { ['cargaCard', 'rutaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'temaCard', 'stravaCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v107', '1'); } } catch (e) {} })();
 // v108: lo mismo en Actividad (la semana ocupaba ~8 pantallas; «Retos y medallas» casi 2): lo secundario empieza plegado
 (function () { try { if (!localStorage.getItem('pp_pleg_v108')) { ['medCard', 'carrCard', 'explCard', 'olfCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v108', '1'); } } catch (e) {} })();
+(function () { try { if (!localStorage.getItem('pp_pleg_v115')) { if (!Object.keys(((D.usr || {}).yo) || {}).length) PLEG.yoCard = false; localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v115', '1'); } } catch (e) {} })(); // v115: sin tus km aún, «Tú y ellos» abierta para ver cómo conectarlo
 setTimeout(aplicarPleg, 0);
 // ---------- ¿Es de noche? (para el mapa del directo) ----------
 function esNocheP() {
@@ -12130,7 +12154,7 @@ function pintarYo(r) {
   var dias = r.dias.filter(function (d) { return Y[d] != null; });
   if (S.tipo === 'dia' || !dias.length) {
     $('yoCard').style.display = S.tipo !== 'dia' && !Object.keys(Y).length ? $('yoCard').style.display : 'none';
-    c.innerHTML = Object.keys(Y).length ? '' : '<div class="dim" style="line-height:1.5">Aún no tengo tus km. Crea el Atajo «Mis km para los perros» (te lo explico en el chat) y aquí verás cuánto andan ellos por cada km tuyo.</div>';
+    c.innerHTML = Object.keys(Y).length ? htmlYoAyuda() : '<div class="dim" style="line-height:1.5">Aún no me ha llegado ningún km tuyo.</div>' + htmlYoAyuda(true);
     return;
   }
   var tuKm = dias.reduce(function (a, d) { return a + Y[d]; }, 0);
@@ -12139,7 +12163,22 @@ function pintarYo(r) {
     var k = sumaKm(paseosEn(r, true, p.id).filter(function (x) { return Y[x.dia] != null; }));
     h += '<div class="cmpR"><span><span class="dot" style="background:' + p.color + '"></span>' + esc(nomC(p)) + '</span><b>' + fmt(k) + ' km' + (tuKm > 0 ? ' <small style="color:var(--sub);font-weight:700">· ' + fmt(k / tuKm, 1) + ' × tú</small>' : '') + '</b></div>';
   });
-  c.innerHTML = h + '</div><div class="hpie" style="margin:8px 0 0">Comparado solo en los ' + dias.length + ' días con tus datos. Corriendo sueltos andan más que tú; con correa, más o menos lo mismo.</div>';
+  c.innerHTML = h + '</div><div class="hpie" style="margin:8px 0 0">Comparado solo en los ' + dias.length + ' días con tus datos. Corriendo sueltos andan más que tú; con correa, más o menos lo mismo.</div>' + htmlYoAyuda();
+}
+// v115: de dónde salen tus km y cómo conectarlo (Garmin no deja a apps pequeñas conectarse directamente)
+function htmlYoAyuda(abierto) {
+  var u = D.usr || {}, t = u.yoT ? 'Último dato recibido: ' + haceTxt(u.yoT / 1000) + (u.yoFuente === 'pasos' ? ' (con tus pasos)' : '') : 'Todavía no ha llegado ningún dato del Atajo.';
+  return '<div class="hpie" style="margin:8px 0 0"><b>' + t + '</b></div>' +
+    '<details class="dDet"' + (abierto ? ' open' : '') + '><summary>Cómo pasar tus km del Garmin</summary><div class="dim" style="font-size:13px;line-height:1.55">' +
+    'La app no puede conectarse directamente a Garmin (Garmin solo deja a empresas). El camino es: <b>Garmin Connect → app Salud del iPhone → Atajo → esta app</b>.<br>' +
+    '<b>1.</b> En Garmin Connect: Más › Ajustes › Apps conectadas › Apple Salud: actívalo. En Ajustes del iPhone › Salud › Acceso a datos y dispositivos › Connect: deja activados <i>Pasos</i> y <i>Distancia andando y corriendo</i>. Lo de la obra, si no grabas actividad, solo llega como pasos.<br>' +
+    '<b>2.</b> En la app Atajos, crea uno llamado «Mis km para los perros» con estas acciones:<br>' +
+    '· <i>Buscar muestras de salud</i>: Distancia andando y corriendo, fecha de inicio «es hoy».<br>· <i>Calcular estadísticas</i>: Suma.<br>' +
+    '· <i>Buscar muestras de salud</i>: Pasos, fecha de inicio «es hoy».<br>· <i>Calcular estadísticas</i>: Suma.<br>' +
+    '· <i>Texto</i>: <code>yo: [la primera suma] pasos [la segunda suma]</code><br>' +
+    '· <i>Ejecutar script</i> (de Scriptable): PASEOS PERROS, parámetro: el Texto. Quita «Ejecutar en la app».<br>' +
+    '<b>3.</b> En Atajos › Automatización › nueva › Hora del día: todos los días a las 23:30 → ejecutar «Mis km para los perros», sin preguntar.<br>' +
+    'Si la distancia llega a 0, se usan los pasos (con una zancada de 0,75 m).</div></details>';
 }
 // ---------- Lugares: cuántas veces y cuántos km en cada sitio ----------
 function pintarLugStats(r) {
@@ -12693,13 +12732,10 @@ async function principal() {
   }
   let leerResumen = !!((args.queryParameters || {}).resumen)
   // Tus km desde Salud (Garmin), mandados por el Atajo «Mis km para los perros»: texto que empieza por «yo:»
-  if (param.indexOf("yo:") === 0) {
-    const u = leerUsr(); let n = 0
-    const re = /(\d{4}-\d{2}-\d{2})[^\d]+(\d+(?:[.,]\d+)?)/g
-    let mm
-    while ((mm = re.exec(param))) { let v = parseFloat(mm[2].replace(",", ".")); if (v > 200) v = v / 1000; if (v >= 0) { u.yo[mm[1]] = +v.toFixed(2); n++ } }
+  if (param.indexOf("yo:") === 0 || param.indexOf("pasos:") === 0) {
+    const u = leerUsr(), r = leerYo(param, u)
     guardarUsr(u)
-    Script.setShortcutOutput(n ? "Guardados tus km de " + n + (n === 1 ? " día" : " días") : "No encontré fechas con km en lo que mandó el atajo")
+    Script.setShortcutOutput(r)
     return
   }
   // Desde Atajos sin «Ejecutar en la app» no se puede abrir el panel ni mostrar avisos: sin parámetro, se actualiza en segundo plano
