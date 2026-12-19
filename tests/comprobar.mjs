@@ -83,6 +83,10 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
   fs.writeFileSync(${JSON.stringify(path.join(TMP, 'mes.txt'))}, mes);
   let ex=''; try { const lp=new Date(); lp.setHours(0,0,0,0); lp.setDate(lp.getDate()-((lp.getDay()+6)%7)-7); ex=textoExactitudSemana(datos, lp); } catch(e) { ex='ERROR '+e.message; }
   fs.writeFileSync(${JSON.stringify(path.join(TMP, 'exact.txt'))}, ex);
+  // collar congelado: Choco sin moverse (mismo punto) y Moa andando a su lado → aviso; los dos andando → nada
+  let cg=''; try { const t0=1e9, quieto=[], anda=[], anda2=[]; for(let k=0;k<60;k++){ const t=t0+k*4; quieto.push({time:t,latlong:[40,-3]}); anda.push({time:t,latlong:[40+k*0.00005,-3]}); anda2.push({time:t,latlong:[40+k*0.00005,-3.0001]}); }
+    const a=congeladoVivo(quieto,anda,t0+236), b=congeladoVivo(anda2,anda,t0+236); cg=(a&&a.congelado?'si':'no')+','+(b&&b.congelado?'si':'no'); } catch(e) { cg='ERROR '+e.message; }
+  fs.writeFileSync(${JSON.stringify(path.join(TMP, 'congelado.txt'))}, cg);
   process.exit(0);
 })();
 `
@@ -102,6 +106,8 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
   if (/^ERROR/.test(mes) || !/Duelo/.test(mes)) mal('el Duelo del mes falla: ' + mes); else bien('Duelo del mes')
   const ex = fs.readFileSync(path.join(TMP, 'exact.txt'), 'utf8')
   if (/^ERROR/.test(ex) || !/La semana pasada/.test(ex)) mal('el informe de exactitud falla: ' + ex); else bien('informe de exactitud')
+  const cg = fs.readFileSync(path.join(TMP, 'congelado.txt'), 'utf8')
+  if (cg !== 'si,no') mal('el aviso de collar congelado en el directo falla: ' + cg); else bien('aviso de collar congelado en el directo')
 
   const b = await pw.chromium.launch()
   try {

@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "116"
+const VERSION_APP = "117"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -647,29 +647,6 @@ const kmTxt = n => (+n).toFixed(1).replace(".", ",") + " km"
 const nomBonito = n => String(n || "").charAt(0).toUpperCase() + String(n || "").slice(1).toLowerCase()
 // Objetivo diario: aviso por la tarde si aún falta, y una felicitación al cumplirlo
 // ---------- Resumen del domingo: un aviso a las 21:00 con su semana (al tocarlo, la app lo lee en voz alta) ----------
-// v115: tus km (Garmin → app Salud → Atajo «Mis km para los perros»). Acepta, de más a menos completo:
-//   «yo: 2026-12-19 5,2 2026-12-18 3,1»  (días con fecha) · «yo: 5,2 km pasos 8450» (hoy: distancia y pasos)
-//   «yo: 5,2» (km de hoy) · «pasos: 8450» o «yo: pasos 8450» (pasos de hoy; se pasan a km con tu zancada, 0,75 m si no la cambias)
-// Garmin a veces guarda en Salud los pasos pero no la distancia: si la distancia llega a 0, se usan los pasos.
-function leerYo(param, u) {
-  u.yo = u.yo || {}; u.yoPasos = u.yoPasos || {}
-  const txt = String(param).replace(/^(yo|pasos):\s*/, m => m.indexOf("pasos") === 0 ? "pasos " : ""), hoy = isoDia(new Date())
-  const zancada = +u.zancada > 0.3 && +u.zancada < 1.5 ? +u.zancada : 0.75
-  const num = t => { const m = String(t || "").match(/\d+(?:[.,]\d+)?/); return m ? parseFloat(m[0].replace(",", ".")) : null }
-  let n = 0
-  const re = /(\d{4}-\d{2}-\d{2})[^\d]+(\d+(?:[.,]\d+)?)/g; let mm
-  while ((mm = re.exec(txt))) { let v = parseFloat(mm[2].replace(",", ".")); if (v > 200) v = v / 1000; if (v >= 0) { u.yo[mm[1]] = +v.toFixed(2); n++ } }
-  if (n) { u.yoT = Date.now(); u.yoFuente = "distancia"; return "Guardados tus km de " + n + (n === 1 ? " día" : " días") }
-  const ip = txt.indexOf("pasos")
-  let km = num(ip >= 0 ? txt.slice(0, ip) : txt)
-  if (km != null && km > 200) km = km / 1000 // venía en metros
-  let pasos = null
-  if (ip >= 0) { const m = txt.slice(ip).match(/\d[\d.,]*/); if (m) pasos = parseInt(m[0].replace(/[.,]/g, ""), 10) }
-  if (pasos != null && pasos > 0) u.yoPasos[hoy] = pasos
-  if (km != null && km > 0) { u.yo[hoy] = +km.toFixed(2); u.yoT = Date.now(); u.yoFuente = "distancia"; return "Guardados tus km de hoy: " + km.toFixed(1).replace(".", ",") + " km" }
-  if (pasos != null && pasos > 0) { const k = pasos * zancada / 1000; u.yo[hoy] = +k.toFixed(2); u.yoT = Date.now(); u.yoFuente = "pasos"; return "Guardados tus pasos de hoy: " + pasos + " (≈ " + k.toFixed(1).replace(".", ",") + " km)" }
-  return "No me ha llegado ningún dato. Mira que Garmin Connect tenga permiso para escribir en la app Salud (Pasos y Distancia) y que el Atajo mande el número."
-}
 function textoSemana(datos) {
   if (!datos || !datos.paseos || !datos.perros) return ""
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
@@ -2612,6 +2589,21 @@ async function vivoComando(tok, lista, on) {
     est[p.id] = e
   }))
   return est
+}
+// v117: un collar «congelado» en el directo: en los últimos 4 min no se aleja más de 25 m mientras el otro, que ha pasado
+// a menos de 150 m, recorre 150 m o más. Devuelve null si no hay posiciones suficientes para decidir.
+function quietoEnVivo(r, desde) {
+  const v = (r || []).filter(q => q.time >= desde); if (v.length < 8 || v[0].time - desde > 60) return null
+  const u = v[v.length - 1]; let max = 0, rec = 0
+  for (let i = 0; i < v.length; i++) { max = Math.max(max, distanciaKm(v[i].latlong, u.latlong) * 1000); if (i) rec += distanciaKm(v[i - 1].latlong, v[i].latlong) * 1000 }
+  return { max, rec, u, sensor: u.sensor_used || "", prec: u.pos_uncertainty }
+}
+function congeladoVivo(rA, rB, ahoraS) {
+  const desde = ahoraS - 240, a = quietoEnVivo(rA, desde), b = quietoEnVivo(rB, desde)
+  if (!a || !b) return null
+  // juntos: el otro ha pasado a menos de 150 m del sitio donde se ha quedado «clavado» (el congelado se queda atrás)
+  const juntos = (rB || []).some(q => q.time >= desde && distanciaKm(a.u.latlong, q.latlong) * 1000 <= 150)
+  return { a, b, congelado: juntos && a.max <= 25 && b.max >= 150 && b.rec >= 150 }
 }
 async function vivoDatos(tok, lista, inicio, rastro, sinPedir) {
   const res = []
@@ -5722,7 +5714,6 @@ function pintarKmDe(r) {
   var porPerro = function (lst) { var o = {}; lst.forEach(function (x) { o[x.perro] = (o[x.perro] || 0) + x.km; }); return D.perros.filter(function (p) { return o[p.id]; }).map(function (p) { return nomC(p) + ' ' + fmt(o[p.id]); }).join(' · ') || '—'; };
   var yo = ((D.usr || {}).yo || {})[r.ia];
   var h = '<div class="kdRes"><div><b style="color:#6FD08C">' + fmt(sumaKm(si)) + ' km</b><span>Suman · ' + porPerro(si) + '</span></div></div>';
-  if (yo != null) h += '<div class="kdD" style="margin:-4px 0 8px">🚶 Tú, según el Garmin: <b>' + fmt(yo) + ' km</b>. Es normal que ellos hagan bastante más (van y vuelven).</div>';
   h += '<div class="kdD" style="margin:-2px 0 6px">Toca un trayecto para verlo en el mapa. Si uno está mal, cámbialo aquí mismo.</div>';
   // v57: lo que no suma (coche…) va aparte, dentro de un desplegable «Coche» cerrado
   var hNo = '', nNo = 0;
@@ -8094,7 +8085,6 @@ document.addEventListener('click', function (e) {
 (function () { try { if (!localStorage.getItem('pp_pleg_v107')) { ['cargaCard', 'rutaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'temaCard', 'stravaCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v107', '1'); } } catch (e) {} })();
 // v108: lo mismo en Actividad (la semana ocupaba ~8 pantallas; «Retos y medallas» casi 2): lo secundario empieza plegado
 (function () { try { if (!localStorage.getItem('pp_pleg_v108')) { ['medCard', 'carrCard', 'explCard', 'olfCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v108', '1'); } } catch (e) {} })();
-(function () { try { if (!localStorage.getItem('pp_pleg_v115')) { if (!Object.keys(((D.usr || {}).yo) || {}).length) PLEG.yoCard = false; localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v115', '1'); } } catch (e) {} })(); // v115: sin tus km aún, «Tú y ellos» abierta para ver cómo conectarlo
 setTimeout(aplicarPleg, 0);
 // ---------- ¿Es de noche? (para el mapa del directo) ----------
 function esNocheP() {
@@ -8931,6 +8921,7 @@ function pintarMapaVivo() {
       var ladoV = ladoEtiqueta(p.id, u.lat, u.lon, function (id) { return VIVO.ult[id]; });
       if (VIVO.activo || viejo) {
         var tv = viejo ? '📍 ' + haceCorto(Math.round((ahora - u.t) / 60)) : (vA != null ? (vA < 1 ? 'quieto' : fmt(vA) + ' km/h') : '— km/h');
+        if (!viejo && VIVO.congelado && VIVO.congelado[p.id]) tv = '⚠️ sin GPS';
         var dv = ((VIVO.datos || {}).perros || []).filter(function (z) { return z.id === p.id; })[0];
         c.pin.unbindTooltip().bindTooltip(htmlPill(p, tv, !viejo && vA != null && vA >= 1, dv ? fmt(dv.km || 0, 2) + ' km' : null), { permanent: true, direction: ladoV.direction, offset: ladoV.offset, className: 'pillP' });
       } else c.pin.unbindTooltip().bindTooltip(txt, { direction: 'top', offset: [0, -14], className: 'velTip' });
@@ -9361,6 +9352,13 @@ window.vivoDiag = function (g) {
   var parados = D.perros.filter(function (p) { var tp = g.pos && g.pos[p.id]; return !tp || ahora / 1000 - tp > 120; });
   if (VIVO.activo && parados.length && ahora - VIVO.inicio > 60000 && !(VIVO.est && D.perros.some(function (p) { return VIVO.est[p.id] && VIVO.est[p.id].ahorro; })))
     $('vSub').textContent = 'El collar de ' + nombresJuntos(parados.map(nomC)) + ' no está mandando posiciones nuevas. Puede tardar 1–2 min en arrancar el modo en vivo, o estar sin cobertura.';
+  return 'ok';
+};
+window.vivoCongelado = function (o) {
+  if (!VIVO) return 'ok';
+  VIVO.congelado = VIVO.congelado || {};
+  if (o.txt) { VIVO.congelado[o.id] = o.txt; $('vSub').textContent = '⚠️ ' + o.txt; toast('⚠️ ' + o.txt); try { if (typeof hablar === 'function') hablar(o.txt.split(':')[0]); } catch (e) {} }
+  else { delete VIVO.congelado[o.id]; var p = D.perros.filter(function (q) { return q.id === o.id; })[0]; if (p) toast('✅ El collar de ' + nomC(p) + ' vuelve a moverse'); }
   return 'ok';
 };
 window.vivoEstado = function (o) {
@@ -12150,11 +12148,12 @@ function pintarComparativa(r) {
 }
 // ---------- Tus km (Salud / Garmin) frente a los suyos ----------
 function pintarYo(r) {
+  if ($('yoCard')) $('yoCard').style.display = 'none'; return; // v117: el usuario no quiere lo del Garmin en la app
   var c = $('yo'), Y = (D.usr || {}).yo || {};
   var dias = r.dias.filter(function (d) { return Y[d] != null; });
   if (S.tipo === 'dia' || !dias.length) {
     $('yoCard').style.display = S.tipo !== 'dia' && !Object.keys(Y).length ? $('yoCard').style.display : 'none';
-    c.innerHTML = Object.keys(Y).length ? htmlYoAyuda() : '<div class="dim" style="line-height:1.5">Aún no me ha llegado ningún km tuyo.</div>' + htmlYoAyuda(true);
+    c.innerHTML = Object.keys(Y).length ? '' : '<div class="dim" style="line-height:1.5">Aún no tengo tus km. Crea el Atajo «Mis km para los perros» (te lo explico en el chat) y aquí verás cuánto andan ellos por cada km tuyo.</div>';
     return;
   }
   var tuKm = dias.reduce(function (a, d) { return a + Y[d]; }, 0);
@@ -12163,22 +12162,7 @@ function pintarYo(r) {
     var k = sumaKm(paseosEn(r, true, p.id).filter(function (x) { return Y[x.dia] != null; }));
     h += '<div class="cmpR"><span><span class="dot" style="background:' + p.color + '"></span>' + esc(nomC(p)) + '</span><b>' + fmt(k) + ' km' + (tuKm > 0 ? ' <small style="color:var(--sub);font-weight:700">· ' + fmt(k / tuKm, 1) + ' × tú</small>' : '') + '</b></div>';
   });
-  c.innerHTML = h + '</div><div class="hpie" style="margin:8px 0 0">Comparado solo en los ' + dias.length + ' días con tus datos. Corriendo sueltos andan más que tú; con correa, más o menos lo mismo.</div>' + htmlYoAyuda();
-}
-// v115: de dónde salen tus km y cómo conectarlo (Garmin no deja a apps pequeñas conectarse directamente)
-function htmlYoAyuda(abierto) {
-  var u = D.usr || {}, t = u.yoT ? 'Último dato recibido: ' + haceTxt(u.yoT / 1000) + (u.yoFuente === 'pasos' ? ' (con tus pasos)' : '') : 'Todavía no ha llegado ningún dato del Atajo.';
-  return '<div class="hpie" style="margin:8px 0 0"><b>' + t + '</b></div>' +
-    '<details class="dDet"' + (abierto ? ' open' : '') + '><summary>Cómo pasar tus km del Garmin</summary><div class="dim" style="font-size:13px;line-height:1.55">' +
-    'La app no puede conectarse directamente a Garmin (Garmin solo deja a empresas). El camino es: <b>Garmin Connect → app Salud del iPhone → Atajo → esta app</b>.<br>' +
-    '<b>1.</b> En Garmin Connect: Más › Ajustes › Apps conectadas › Apple Salud: actívalo. En Ajustes del iPhone › Salud › Acceso a datos y dispositivos › Connect: deja activados <i>Pasos</i> y <i>Distancia andando y corriendo</i>. Lo de la obra, si no grabas actividad, solo llega como pasos.<br>' +
-    '<b>2.</b> En la app Atajos, crea uno llamado «Mis km para los perros» con estas acciones:<br>' +
-    '· <i>Buscar muestras de salud</i>: Distancia andando y corriendo, fecha de inicio «es hoy».<br>· <i>Calcular estadísticas</i>: Suma.<br>' +
-    '· <i>Buscar muestras de salud</i>: Pasos, fecha de inicio «es hoy».<br>· <i>Calcular estadísticas</i>: Suma.<br>' +
-    '· <i>Texto</i>: <code>yo: [la primera suma] pasos [la segunda suma]</code><br>' +
-    '· <i>Ejecutar script</i> (de Scriptable): PASEOS PERROS, parámetro: el Texto. Quita «Ejecutar en la app».<br>' +
-    '<b>3.</b> En Atajos › Automatización › nueva › Hora del día: todos los días a las 23:30 → ejecutar «Mis km para los perros», sin preguntar.<br>' +
-    'Si la distancia llega a 0, se usan los pasos (con una zancada de 0,75 m).</div></details>';
+  c.innerHTML = h + '</div><div class="hpie" style="margin:8px 0 0">Comparado solo en los ' + dias.length + ' días con tus datos. Corriendo sueltos andan más que tú; con correa, más o menos lo mismo.</div>';
 }
 // ---------- Lugares: cuántas veces y cuántos km en cada sitio ----------
 function pintarLugStats(r) {
@@ -12430,7 +12414,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="recsCard"><h2>Récords del periodo</h2><div class="recs" id="recs"></div></div>
 <div class="card" id="revCard"><h2>Revisar trayectos dudosos <span class="sub" id="revSub"></span></h2><div class="dim" style="margin:-4px 0 6px;line-height:1.45">La app no está segura de estos. Confírmalos o corrígelos: así aprende y cada vez acierta más.</div><div id="rev"></div></div>
 <div class="card" id="compCard"><h2>Choco y Moa <span class="sub">comparados</span></h2><div id="comp"></div></div>
-<div class="card" id="yoCard"><h2>Tú y ellos <span class="sub">tus km del Garmin</span></h2><div id="yo"></div></div>
+<div class="card" id="yoCard" style="display:none"><div id="yo"></div></div>
 <div class="card" id="favCard"><h2>Rutas favoritas <span class="sub" id="favSub"></span></h2><div id="fav"></div></div>
 <div class="card" id="vsCard"><h2>Comparado con el año pasado</h2><div id="vsC"></div></div>
 <div class="card" id="histCard"><h2>Últimos avisos <span class="sub">lo que te ha mandado la app</span></h2><div id="histC"><div class="dim">Cargando…</div></div></div>
@@ -12732,10 +12716,13 @@ async function principal() {
   }
   let leerResumen = !!((args.queryParameters || {}).resumen)
   // Tus km desde Salud (Garmin), mandados por el Atajo «Mis km para los perros»: texto que empieza por «yo:»
-  if (param.indexOf("yo:") === 0 || param.indexOf("pasos:") === 0) {
-    const u = leerUsr(), r = leerYo(param, u)
+  if (param.indexOf("yo:") === 0) {
+    const u = leerUsr(); let n = 0
+    const re = /(\d{4}-\d{2}-\d{2})[^\d]+(\d+(?:[.,]\d+)?)/g
+    let mm
+    while ((mm = re.exec(param))) { let v = parseFloat(mm[2].replace(",", ".")); if (v > 200) v = v / 1000; if (v >= 0) { u.yo[mm[1]] = +v.toFixed(2); n++ } }
     guardarUsr(u)
-    Script.setShortcutOutput(r)
+    Script.setShortcutOutput(n ? "Guardados tus km de " + n + (n === 1 ? " día" : " días") : "No encontré fechas con km en lo que mandó el atajo")
     return
   }
   // Desde Atajos sin «Ejecutar en la app» no se puede abrir el panel ni mostrar avisos: sin parámetro, se actualiza en segundo plano
@@ -13607,6 +13594,35 @@ async function principal() {
     if (vivo) { vivo.tras429 = true; vivo.ritmoT = 0 } // v77: al volver se prueba primero solo la posición; el modo en vivo se renueva a su hora (antes se reenviaba de golpe y Tractive volvía a cortar)
     if (abierto) await js("vivoAviso(" + JSON.stringify("⏳ Tractive pide ir más despacio · vuelvo a probar a las " + horaCorta(pausaVivo) + " (intento " + fallosVivo + ")") + ")")
   }
+  // v117: «a Choco no lo cuenta desde 0,38»: su collar seguía mandando posiciones con hora nueva pero SIEMPRE en el
+  // mismo sitio (sin GPS: wifi, antena o zona de ahorro) mientras Moa avanzaba a su lado. Sus km no subían y nadie avisaba.
+  // Ahora, si en los últimos 4 min un collar no se aleja más de 25 m y el otro sí recorre 150 m o más, se avisa,
+  // se le vuelve a pedir el modo en vivo y se mira si está en la zona de ahorro. Nunca se copian km del otro perro.
+  async function revisarCongelado(tk, lista) {
+    if (!vivo || lista.length < 2 || Date.now() - vivo.inicio < 300000) return
+    vivo.congelado = vivo.congelado || {}
+    for (let i = 0; i < lista.length; i++) {
+      const p = lista[i], cz = congeladoVivo(vivo.rastro[p.id], vivo.rastro[lista[1 - i].id], Date.now() / 1000), a = cz && cz.a; if (!a) continue
+      const congelado = cz.congelado
+      if (congelado && !vivo.congelado[p.id]) {
+        vivo.congelado[p.id] = Date.now(); vivo.liveOn = 0 // se le vuelve a pedir el modo en vivo en la siguiente recogida
+        let ahorro = false; try { const h = await get("/device_hw_report/" + p.id, tk, true); ahorro = !!(h && h.power_saving_zone_id) } catch (e) {}
+        const sinGps = a.sensor && !/GPS/i.test(a.sensor)
+        const nom = nomBonito(p.nombre), otro = nomBonito(lista[1 - i].nombre)
+        const txt = "El collar de " + nom + " no se mueve aunque " + otro + " sí avanza a su lado: sus km no están subiendo. " +
+          (ahorro ? "Su collar cree que está en la zona de ahorro (wifi): ahí no usa el GPS. Revisa en Tractive las zonas de ahorro de " + nom + "." :
+            sinGps ? "Su collar está dando la posición sin GPS (" + a.sensor + "). Le vuelvo a pedir el modo en vivo." :
+            "Le vuelvo a pedir el modo en vivo. Si sigue igual, mira que el collar esté bien puesto y con batería." + " (Si de verdad está quieto, no hagas caso.)")
+        diagV.err = txt; traza("Directo: collar de " + nom + " congelado (" + (ahorro ? "ahorro" : a.sensor || "?") + ", ±" + (a.prec || "?") + " m)")
+        anotarError("Directo · collar de " + nom + " sin moverse", new Error(ahorro ? "zona de ahorro" : sinGps ? "sin GPS: " + a.sensor : "posición fija"))
+        if (abierto) await js("vivoCongelado(" + JSON.stringify({ id: p.id, txt }) + ")")
+        else try { await avisar("congelado_" + p.id + "_" + vivo.inicio, "⚠️ " + nom + ": su collar no se mueve", txt) } catch (e) {}
+      } else if (!congelado && vivo.congelado[p.id] && a.max > 40) {
+        delete vivo.congelado[p.id]
+        if (abierto) await js("vivoCongelado(" + JSON.stringify({ id: p.id, txt: null }) + ")")
+      }
+    }
+  }
   // Cada ~4 s: solo la última posición de cada collar, para ir dibujando el recorrido como un GPS
   async function rapidoVivo() {
     if (!puedeVivo()) return
@@ -13628,8 +13644,11 @@ async function principal() {
       if (!vivo.ritmoT) vivo.ritmoT = Date.now(); if (Date.now() - vivo.ritmoT > 1800000) { vivo.ritmoT = Date.now(); if (!tractiveTenso()) ritmoCambiar(0.9, "media hora sin cortes") }
       // Si los collares llevan 90 s sin mandar posiciones nuevas, se les vuelve a pedir el modo en vivo
       // (antes solo una vez al principio; si se les caía a mitad del paseo, ya no se recuperaba)
-      for (const o of out) vivo.ultNueva = Math.max(vivo.ultNueva || 0, o.t * 1000)
-      const silencio = Date.now() - Math.max(vivo.ultNueva || 0, vivo.inicio)
+      // v117: el silencio se mira por collar: antes bastaba con que UNO mandara posiciones para no reintentar el del otro
+      vivo.ultNuevaP = vivo.ultNuevaP || {}
+      for (const o of out) { vivo.ultNueva = Math.max(vivo.ultNueva || 0, o.t * 1000); vivo.ultNuevaP[o.id] = Math.max(vivo.ultNuevaP[o.id] || 0, o.t * 1000) }
+      const silencio = Date.now() - Math.max(Math.min(...lista.map(p => vivo.ultNuevaP[p.id] || 0)), vivo.inicio)
+      try { await revisarCongelado(tk, lista) } catch (e) {}
       if (silencio > 90000 && Date.now() - (vivo.ultReintento || 0) > 90000) {
         vivo.ultReintento = Date.now(); vivo.liveOn = 0; vivo.reintentos = (vivo.reintentos || 0) + 1
         diagV.err = "Sin posiciones nuevas desde hace " + Math.round(silencio / 60000) + " min: vuelvo a pedir el modo en vivo (" + vivo.reintentos + ")"
