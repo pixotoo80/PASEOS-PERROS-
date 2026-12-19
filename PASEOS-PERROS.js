@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "125"
+const VERSION_APP = "126"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -2336,7 +2336,6 @@ function procesarCadena(k, tramos, maxRuta) {
       // Tiempo en marcha: los ratos casi parado solo suman 2 min como mucho
       const mov = validos.reduce((a, s) => a + (s.v >= 1.5 ? s.dt : Math.min(s.dt, 120)), 0)
       const horasMov = mov / 3600
-      const velMax = velSostenida(p.saltos) // v125: punta sostenida (≥2 pasos y ≥20 s, en línea recta), no un salto suelto del GPS
       // Carreras en libertad: ratos seguidos a 15–40 km/h (más rápido sería el coche, y eso ya se descarta antes)
       let carr = 0, nCarr = 0, carrMax = 0, carrKm = 0, run = 0
       for (const s of validos.concat([{ v: 0, dt: 0, d: 0 }])) {
@@ -2394,6 +2393,11 @@ function procesarCadena(k, tramos, maxRuta) {
       else if (vm > A.velMediaMaxPaseo) { estado = "coche"; motivo = "Media de " + vm.toFixed(1).replace(".", ",") + " km/h" }
       else if (km >= A.kmRectoCoche && recto / km >= A.rectitudCoche && vm >= A.velMediaRecto) { estado = "coche"; motivo = "Recto de un sitio a otro a " + vm.toFixed(1).replace(".", ",") + " km/h" }
       else if (km > A.maxKmPorPaseo) estado = "largo"
+      // v125: punta sostenida (≥2 pasos y ≥20 s, en línea recta), no un salto suelto del GPS.
+      // v126: pero velSostenida no pasa de 40 km/h, y en los viajes en coche salía «media 71 · máx 2 km/h»; además «Marcar los de la
+      // zona como paseo» usa máx ≤ 40 para no tocar los coches de verdad. Fuera de los paseos «ok», la máxima de siempre.
+      let velMax = velSostenida(p.saltos)
+      if (estado !== "ok") velMax = Math.max(velMax, validos.filter(s => s.dt >= 15).reduce((m, s) => Math.max(m, s.v), 0))
       tramos.push({
         inicio, fin,
         mov: Math.round(mov),
@@ -2430,6 +2434,9 @@ function tileGuardado(k) {
   const f = fm.joinPath(DIR_CAR, k + ".json")
   const lineas = fm.fileExists(f) ? leerJSON(f, null) : null
   if (!lineas) { memoTiles[k] = null; return null }
+  // v126: un cuadro guardado VACÍO antes de la v126 puede ser un fallo de Overpass (con [maxsize] pequeño, si se queda sin memoria
+  // contesta «elements: []» y un aviso en «remark», y se guardaba como «aquí no hay autovías» para siempre). Se vuelve a pedir una vez.
+  if (Array.isArray(lineas) && !lineas.length && !vacioVerificado(k)) { memoTiles[k] = null; return null }
   memoTiles[k] = lineas.map(r => {
     let a = 90, b = -90, c = 180, d = -180
     for (const q of r) { a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]) }
@@ -2439,17 +2446,30 @@ function tileGuardado(k) {
 }
 // v110: una pista corta de lo que contestó o falló un servidor de OpenStreetMap, para el registro de errores.
 // Sin cifras (la consulta lleva coordenadas y el repositorio es público) y sin etiquetas HTML.
+const F_CAR_VACIOS = fm.joinPath(DIR_CAR, "_vacios_ok.json")
+let vaciosOk = null
+function vacioVerificado(k, marcar) {
+  if (!vaciosOk) vaciosOk = leerJSON(F_CAR_VACIOS, null) || {}
+  if (marcar) { vaciosOk[k] = 1; try { guardarJSON(F_CAR_VACIOS, vaciosOk) } catch (e) {} }
+  return !!vaciosOk[k]
+}
 function pistaOSM(t) {
-  const s = String(t || "").replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ").replace(/[0-9]/g, "").replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ .,:'-]/g, " ").replace(/\s+/g, " ").trim()
+  let s0 = String(t || "")
+  // v126: la página de error de Overpass («OSM3S Response») empieza siempre con la nota de la licencia de OpenStreetMap,
+  // y la pista se cortaba antes del error de verdad. Se quita esa nota para que se vea qué falló.
+  if (/OSM3S|data included in this document/i.test(s0)) s0 = s0.replace(/<title>[\s\S]*?<\/title>/i, " ").replace(/[\s\S]*?ODbL\.?/i, " ")
+  const s = s0.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ").replace(/[0-9]/g, "").replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ .,:'-]/g, " ").replace(/\s+/g, " ").trim()
   if (!s) return ""
-  return " «" + s.slice(0, 50) + "»"
+  return " «" + s.slice(0, 70) + "»"
 }
 async function bajarTile(k) {
   const [y, x] = k.split("_").map(Number)
   const bb = [y * TILE, x * TILE, (y + 1) * TILE, (x + 1) * TILE].map(v => v.toFixed(4)).join(",")
   // v98: [timeout] y [maxsize] pequeños: Overpass admite antes las consultas que piden poco cuando va cargado (con 25 s y sin maxsize
   // reservaba 512 MB y, si estaba lleno, la rechazaba o la ponía a la cola hasta que el iPhone se cansaba de esperar)
-  const q = '[out:json][timeout:15][maxsize:16777216];(way["highway"~"^(motorway|motorway_link|trunk|trunk_link)$"](' + bb + ');way["highway"~"^(primary|primary_link)$"]["ref"~"^N-"](' + bb + '););out geom;'
+  // v126: si Overpass dice que se queda sin memoria o sin tiempo, el siguiente servidor se pide con más margen
+  let mem = 16777216, tmo = 15
+  const consulta = () => '[out:json][timeout:' + tmo + '][maxsize:' + mem + '];(way["highway"~"^(motorway|motorway_link|trunk|trunk_link)$"](' + bb + ');way["highway"~"^(primary|primary_link)$"]["ref"~"^N-"](' + bb + '););out geom;'
   // v88: si el servidor principal de OpenStreetMap no responde, se prueba otro (sin el mapa de carreteras no se corta la autovía)
   // v91: 18 s por servidor, otro servidor público y primero el que respondió la última vez
   // v98: volvió a fallar (×4 en v96, incidencia 3). Otro enfoque: un servidor más (maps.mail.ru), se lee el código de respuesta
@@ -2469,14 +2489,18 @@ async function bajarTile(k) {
       // Otro enfoque: la app se identifica (los servidores públicos de Overpass piden un User-Agent propio y algunos
       // frenan o cortan a los genéricos), pide JSON y el error dice QUÉ contestó (sin números: nunca coordenadas)
       req.headers = { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json", "User-Agent": "PASEOS-PERROS/" + VERSION_APP + " (Scriptable; iPhone)" }
-      req.body = "data=" + encodeURIComponent(q)
-      req.timeoutInterval = Math.min(18, quedan)  // si OpenStreetMap va lento, se deja para la próxima vez
+      req.body = "data=" + encodeURIComponent(consulta())
+      req.timeoutInterval = Math.min(tmo + 3, quedan)  // si OpenStreetMap va lento, se deja para la próxima vez
       const d = await req.load()
       const st = req.response && req.response.statusCode
       if (st && st !== 200) { motivos.push(nom + ": " + st); r = null; continue }
       let txt = ""
       try { txt = d.toRawString() || "" } catch (e) {}
-      try { r = JSON.parse(txt) } catch (e) { r = null; motivos.push(nom + ": respuesta rara" + pistaOSM(txt)); continue }
+      const masMargen = m => { if (/memory|memoria/i.test(m)) mem = 134217728; if (/timed out|timeout/i.test(m)) tmo = 25 }
+      try { r = JSON.parse(txt) } catch (e) { r = null; masMargen(txt); motivos.push(nom + ": respuesta rara" + pistaOSM(txt)); continue }
+      // v126: con [out:json], un error de Overpass (sin memoria, sin tiempo) llega como 200 con «remark» y la lista vacía o a medias:
+      // antes se guardaba como si el cuadro no tuviera autovías
+      if (r && r.remark && /error|timed out|memory/i.test(String(r.remark))) { masMargen(String(r.remark)); motivos.push(nom + ": error de Overpass" + pistaOSM(r.remark)); r = null; continue }
       if (r && Array.isArray(r.elements)) { bajarTile.bueno = url; break }
       motivos.push(nom + ": sin datos"); r = null
     } catch (e) { r = null; const m = String(e && e.message || e); motivos.push(nom + ": " + (/time|tiempo|agot/i.test(m) ? "tardó" : "sin conexión" + pistaOSM(m))) }
@@ -2485,6 +2509,7 @@ async function bajarTile(k) {
   if (!r || !Array.isArray(r.elements)) throw new Error("OpenStreetMap no respondió (" + motivos.sort().join(" · ") + ")")
   const lineas = r.elements.filter(e => Array.isArray(e.geometry)).map(e => e.geometry.map(g => [+g.lat.toFixed(5), +g.lon.toFixed(5)]))
   guardarJSON(fm.joinPath(DIR_CAR, k + ".json"), lineas)
+  if (!lineas.length) vacioVerificado(k, true)
   delete memoTiles[k]
   tileGuardado(k)
 }

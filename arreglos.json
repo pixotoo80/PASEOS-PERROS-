@@ -1,4 +1,6 @@
 [
+ {"fecha":"2026-12-19","v":"126","que":"Los viajes en coche vuelven a mostrar su velocidad máxima real (salía «máx 2 km/h» con media de 70) y «Marcar los de la zona como paseo» vuelve a dejar fuera los coches de verdad."},
+ {"fecha":"2026-12-19","v":"126","que":"Cuando el mapa de autovías falla, ya no se guarda esa zona como «sin autovías»: se vuelve a pedir con más margen, y las zonas que se guardaron vacías se comprueban otra vez."},
  {"fecha":"2026-12-19","v":"125","que":"La medalla «Rayo» y la velocidad máxima ya no salen de un salto del GPS: hace falta correr de verdad al menos 20 s seguidos. Un sprint real de 25-30 km/h sí cuenta (antes, si los puntos llegaban muy seguidos, no contaba)."},
  {"fecha":"2026-12-19","v":"124","que":"El botón 🚩 ya indica bien la salida y el aviso de media vuelta no se repite cuando la app se cierra y se vuelve a abrir a mitad del paseo"},
  {"fecha":"2026-12-19","v":"123","que":"Revisión de cada paseo en directo frente a lo guardado, calendario de exactitud del mes, media de las pruebas con recorrido medido, botón para volver a la salida, aviso de media vuelta y peso con km en la ficha"},
@@ -36,7 +38,5 @@
  {"fecha":"2026-12-18","v":"89","que":"Vuelven a contar las carreras rápidas (hasta 30 km/h) y los caminos junto a la carretera; la ficha dice cuántos km no se han contado"},
  {"fecha":"2026-12-18","v":"88","que":"Lo que va por autovía o nacional ya no cuenta como paseo, aunque empiece o acabe en un lugar de paseo como La Roda"},
  {"fecha":"2026-12-18","v":"87","que":"Tus correcciones y los fallos se envían para revisar cada 30 minutos"},
- {"fecha":"2026-12-18","v":"86","que":"El mapa abre ya centrado en las rutas del día, sin tener que hacer zoom"},
- {"fecha":"2026-12-18","v":"85","que":"La app aprende: el trozo de coche que quitas a mano lo corta sola la próxima vez, y tus correcciones sirven para mejorarla"},
- {"fecha":"2026-12-18","v":"84","que":"Si el directo sigue encendido en el coche, ese viaje ya no se suma como paseo; las carreras rápidas en La Roda o el monte siguen contando"}
+ {"fecha":"2026-12-18","v":"86","que":"El mapa abre ya centrado en las rutas del día, sin tener que hacer zoom"}
 ]
