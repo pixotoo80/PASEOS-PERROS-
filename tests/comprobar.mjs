@@ -100,6 +100,15 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
   let sz=''; try { const ps=[]; const d0=Date.now()/1000; for(let i=0;i<6;i++){ const ini=d0-86400*(i+1), dia=isoDia(new Date(ini*1000)), r=[[40,-3],[40.01,-3]]; ps.push({perro:'choco',dia,inicio:ini,fin:ini+3600,km:2.1,estado:'ok',ruta:r},{perro:'moa',dia,inicio:ini+60,fin:ini+3600,km:3.0,estado:'ok',ruta:r}); }
     const S=sesgoCollaresS({perros:[{id:'choco',nombre:'CHOCO'},{id:'moa',nombre:'MOA'}],paseos:ps},14); sz=S.n+':'+(S.menos&&S.menos.id)+':'+S.pc; } catch(e) { sz='ERROR '+e.message; }
   fs.writeFileSync(${JSON.stringify(path.join(TMP, 'sesgo.txt'))}, sz);
+  // punta: andando con saltos del GPS (se va 150 m en 15 s y vuelve poco a poco) → no llega a 25; con un sprint real de 27 km/h durante 30 s → sí
+  let vp=''; try { const t0=1.7e9, ky=1/110540, kx=1/(111320*Math.cos(40*Math.PI/180)); const pmax=l=>analizar(l,800).filter(z=>z.estado==='ok').reduce((m,z)=>Math.max(m,z.velMax||0),0);
+    const salto=[], sprint=[]; let x=0,t=t0;
+    for(let k=0;k<240;k++){ t+=15; x+=1.4*15; const f=k%20, des=f>=10&&f<16?150*(1-(f-10)/6):0; salto.push({time:t,latlong:[40+des*ky,-3+x*kx],pos_uncertainty:10}); }
+    x=0; t=t0; for(let k=0;k<120;k++){ t+=10; x+=1.4*10; sprint.push({time:t,latlong:[40,-3+x*kx],pos_uncertainty:8}); }
+    for(let k=0;k<10;k++){ t+=3; x+=7.5*3; sprint.push({time:t,latlong:[40,-3+x*kx],pos_uncertainty:6}); }
+    for(let k=0;k<120;k++){ t+=10; x+=1.4*10; sprint.push({time:t,latlong:[40,-3+x*kx],pos_uncertainty:8}); }
+    vp=pmax(salto).toFixed(1)+','+pmax(sprint).toFixed(1); } catch(e) { vp='ERROR '+e.message; }
+  fs.writeFileSync(${JSON.stringify(path.join(TMP, 'punta.txt'))}, vp);
   process.exit(0);
 })();
 `
@@ -125,6 +134,8 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
   if (sz !== '6:choco:30') mal('comparar los dos collares falla: ' + sz); else bien('detecta el collar que cuenta menos yendo juntos')
   const qd = fs.readFileSync(path.join(TMP, 'dobles.txt'), 'utf8')
   if (qd !== '1:b40,a60,a5') mal('quitar trayectos repetidos falla: ' + qd); else bien('un mismo rato no cuenta dos veces')
+  const vp = fs.readFileSync(path.join(TMP, 'punta.txt'), 'utf8').split(',').map(Number)
+  if (!(vp[0] < 25 && vp[1] >= 23 && vp[1] <= 31)) mal('velocidad punta: con saltos del GPS ' + vp[0] + ' km/h, con sprint real ' + vp[1] + ' km/h'); else bien('punta: un salto del GPS no da «Rayo» (' + vp[0] + ' km/h) y un sprint real sí (' + vp[1] + ' km/h)')
   const cg = fs.readFileSync(path.join(TMP, 'congelado.txt'), 'utf8')
   if (cg !== 'si,no') mal('el aviso de collar congelado en el directo falla: ' + cg); else bien('aviso de collar congelado en el directo')
 

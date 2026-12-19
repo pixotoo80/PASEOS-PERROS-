@@ -1,202 +1,42 @@
 [
- {
-  "fecha": "2026-12-19",
-  "v": "124",
-  "que": "El botón 🚩 ya indica bien la salida y el aviso de media vuelta no se repite cuando la app se cierra y se vuelve a abrir a mitad del paseo"
- },
- {
-  "fecha": "2026-12-19",
-  "v": "123",
-  "que": "Revisión de cada paseo en directo frente a lo guardado, calendario de exactitud del mes, media de las pruebas con recorrido medido, botón para volver a la salida, aviso de media vuelta y peso con km en la ficha"
- },
- {
-  "fecha": "2026-12-19",
-  "v": "122",
-  "que": "La app pregunta a Tractive bastante menos (batería y estado cada 10 min, no vuelve a bajar la semana si el collar no ha mandado nada nuevo), así choca menos con su límite; en Más se ve cuántas preguntas lleva hoy"
- },
- {
-  "fecha": "2026-12-19",
-  "v": "121",
-  "que": "Arreglado un fallo al terminar el paseo en directo: una recogida de datos que iba a medias se quedaba colgada y daba error"
- },
- {
-  "fecha": "2026-12-19",
-  "v": "120",
-  "que": "Avisa si un collar cuenta menos que el otro yendo juntos, si tiene muchas posiciones sin GPS o está en una zona de ahorro fuera de casa; prueba con un recorrido medido; aviso si iOS corta el directo; ahorro de batería con los perros quietos; ranking de vuestros sitios"
- },
- {
-  "fecha": "2026-12-19",
-  "v": "119",
-  "que": "Pausa en el directo; aviso en voz si un collar se cae; resumen al llegar a casa; batería y copia de iCloud a la vista; pasos cortos en línea cuentan; un mismo rato no cuenta dos veces; vuelve la estimación de km sin directo"
- },
- {
-  "fecha": "2026-12-19",
-  "v": "118",
-  "que": "Al terminar el paseo en directo vuelve a hablar: dice los minutos, los km de cada uno y quién ha andado más, y te llega una notificación con los km"
- },
- {
-  "fecha": "2026-12-19",
-  "v": "117",
-  "que": "Si en el directo el collar de un perro se queda clavado en un sitio mientras el otro avanza (por eso Choco no pasaba de 0,38 km), la app te avisa, le vuelve a pedir el GPS y te dice si es la zona de ahorro. Quitado lo del Garmin"
- },
- {
-  "fecha": "2026-12-19",
-  "v": "116",
-  "que": "Tus km del Garmin: la app ya entiende km o solo pasos que llegan del Atajo, y explica paso a paso cómo pasarlos desde Garmin Connect y Salud"
- },
- {
-  "fecha": "2026-12-19",
-  "v": "115",
-  "que": "Si cerrabas la app justo al terminar un paseo, al volver ya no te pregunta si quieres seguir un paseo que ya habías terminado, y los km de ese paseo no se ponen a cero"
- },
- {
-  "fecha": "2026-12-19",
-  "v": "114",
-  "que": "Al volver a la app tras pasar a segundo plano, los km de hoy, el Duelo y el directo ya no se ponen a cero: salen al momento con lo último que se contó"
- },
- {
-  "fecha": "2026-12-19",
-  "v": "113",
-  "que": "Los km de hoy y el Duelo de hoy se actualizan en vivo durante el directo; sin directo, mientras se mueven, se actualiza cada 2 min en vez de cada 5"
- },
- {
-  "fecha": "2026-12-19",
-  "v": "112",
-  "que": "Zonas de correr: la app las propone sola al ver tus correcciones; aviso para cargar el collar antes de vuestra hora de salir; informe de exactitud cada lunes"
- },
- {
-  "fecha": "2026-12-19",
-  "v": "111",
-  "que": "Arreglos automáticos arriba del todo en Más; nueva tarjeta «¿Cuadran los km?» con un punto de color por día; aviso si los km de los dos no cuadran y aviso si un collar falla"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "110",
-  "que": "La comprobación de autovías con el mapa de carreteras se identifica mejor ante los servidores para que fallen menos, y si fallan se apunta qué contestaron"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "109",
-  "que": "Avisos de récord, el Duelo del mes el día 1, aviso al tener 10 paseos medidos con opción de ver los km estimados, y copia diaria en iCloud de tus ajustes y la cartilla"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "108",
-  "que": "5 pestañas abajo (Mapa, Tiempo y Llamar dentro), Actividad más compacta, ficha de cada perro, retos semanales del Duelo, Duelo en el resumen del domingo, aviso de directo también corriendo, arranque más rápido y pruebas automáticas"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "107",
-  "que": "App más compacta y limpia: lo secundario plegado, ajustes por apartados, lo técnico al final, títulos sin emojis, km estimados sin directo y aviso de batería baja en el directo"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "106",
-  "que": "El Duelo sale más arriba: en Hoy, justo debajo de los km de cada uno, y en Actividad, debajo del resumen"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "105",
-  "que": "Pantalla más cuidada: la tarjeta de km de hoy ya no se corta, los títulos se leen enteros, los textos nombran bien la pestaña «Más» y el Duelo sale también en Actividad"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "104",
-  "que": "La voz del directo dice en cada kilómetro los km, la media y el ritmo de los dos juntos, quién va delante y cuándo uno adelanta al otro"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "103",
-  "que": "Nuevo «Duelo» entre Choco y Moa: cada día compiten en distancia, tiempo, carreras y velocidad, con marcador de la semana y del año y rachas"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "102",
-  "que": "La app empieza a medir cuántos km se pierden en los paseos sin directo, usando tus paseos en directo (de momento solo mide, no cambia ningún km)"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "101",
-  "que": "Cuando un trayecto no suma por ser coche, el motivo que se ve es el de verdad (antes a veces decía «pocas posiciones» sin serlo)"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "100",
-  "que": "Cuando corriges un trayecto, la app apunta bien lo que había decidido ella, para aprender de sus fallos"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "99",
-  "que": "En Actividad, los trayectos del día salen de lo último a lo primero"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "98",
-  "que": "Si el mapa de carreteras no responde, se pide de otra forma más ligera, a un servidor más, y se espera un poco antes de insistir"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "97",
-  "que": "«Reparar ahora» manda también el detalle de los paseos de hoy de cada perro (sin ubicaciones) para encontrar la diferencia de km"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "96",
-  "que": "Cada perro vuelve a contar sus propios km, y el temblor del GPS en el directo ya no suma km de más"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "93",
-  "que": "La app manda cada día un resumen de km de cada perro (sin ubicaciones) para encontrar por qué Choco suma menos que Moa"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "92",
-  "que": "Los arreglos de km (autovía, carreras rápidas) se aplican también a las 3 últimas semanas, no solo a esta"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "91",
-  "que": "Si el mapa de carreteras tarda, se espera más y se prueba otro servidor, para no dejar sin revisar los viajes por autovía"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "90",
-  "que": "Cuando un paseo se parte por pasar junto a una autovía, cada trozo enseña bien sus km no contados y sus colores de ritmo"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "89",
-  "que": "Vuelven a contar las carreras rápidas (hasta 30 km/h) y los caminos junto a la carretera; la ficha dice cuántos km no se han contado"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "88",
-  "que": "Lo que va por autovía o nacional ya no cuenta como paseo, aunque empiece o acabe en un lugar de paseo como La Roda"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "87",
-  "que": "Tus correcciones y los fallos se envían para revisar cada 30 minutos"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "86",
-  "que": "El mapa abre ya centrado en las rutas del día, sin tener que hacer zoom"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "85",
-  "que": "La app aprende: el trozo de coche que quitas a mano lo corta sola la próxima vez, y tus correcciones sirven para mejorarla"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "84",
-  "que": "Si el directo sigue encendido en el coche, ese viaje ya no se suma como paseo; las carreras rápidas en La Roda o el monte siguen contando"
- },
- {
-  "fecha": "2026-12-18",
-  "v": "82",
-  "que": "Corregir una ruta es más fácil: tocas dónde empieza y acaba lo que sobra y se quita, con botón para deshacer"
- }
+ {"fecha":"2026-12-19","v":"125","que":"La medalla «Rayo» y la velocidad máxima ya no salen de un salto del GPS: hace falta correr de verdad al menos 20 s seguidos. Un sprint real de 25-30 km/h sí cuenta (antes, si los puntos llegaban muy seguidos, no contaba)."},
+ {"fecha":"2026-12-19","v":"124","que":"El botón 🚩 ya indica bien la salida y el aviso de media vuelta no se repite cuando la app se cierra y se vuelve a abrir a mitad del paseo"},
+ {"fecha":"2026-12-19","v":"123","que":"Revisión de cada paseo en directo frente a lo guardado, calendario de exactitud del mes, media de las pruebas con recorrido medido, botón para volver a la salida, aviso de media vuelta y peso con km en la ficha"},
+ {"fecha":"2026-12-19","v":"122","que":"La app pregunta a Tractive bastante menos (batería y estado cada 10 min, no vuelve a bajar la semana si el collar no ha mandado nada nuevo), así choca menos con su límite; en Más se ve cuántas preguntas lleva hoy"},
+ {"fecha":"2026-12-19","v":"121","que":"Arreglado un fallo al terminar el paseo en directo: una recogida de datos que iba a medias se quedaba colgada y daba error"},
+ {"fecha":"2026-12-19","v":"120","que":"Avisa si un collar cuenta menos que el otro yendo juntos, si tiene muchas posiciones sin GPS o está en una zona de ahorro fuera de casa; prueba con un recorrido medido; aviso si iOS corta el directo; ahorro de batería con los perros quietos; ranking de vuestros sitios"},
+ {"fecha":"2026-12-19","v":"119","que":"Pausa en el directo; aviso en voz si un collar se cae; resumen al llegar a casa; batería y copia de iCloud a la vista; pasos cortos en línea cuentan; un mismo rato no cuenta dos veces; vuelve la estimación de km sin directo"},
+ {"fecha":"2026-12-19","v":"118","que":"Al terminar el paseo en directo vuelve a hablar: dice los minutos, los km de cada uno y quién ha andado más, y te llega una notificación con los km"},
+ {"fecha":"2026-12-19","v":"117","que":"Si en el directo el collar de un perro se queda clavado en un sitio mientras el otro avanza (por eso Choco no pasaba de 0,38 km), la app te avisa, le vuelve a pedir el GPS y te dice si es la zona de ahorro. Quitado lo del Garmin"},
+ {"fecha":"2026-12-19","v":"116","que":"Tus km del Garmin: la app ya entiende km o solo pasos que llegan del Atajo, y explica paso a paso cómo pasarlos desde Garmin Connect y Salud"},
+ {"fecha":"2026-12-19","v":"115","que":"Si cerrabas la app justo al terminar un paseo, al volver ya no te pregunta si quieres seguir un paseo que ya habías terminado, y los km de ese paseo no se ponen a cero"},
+ {"fecha":"2026-12-19","v":"114","que":"Al volver a la app tras pasar a segundo plano, los km de hoy, el Duelo y el directo ya no se ponen a cero: salen al momento con lo último que se contó"},
+ {"fecha":"2026-12-19","v":"113","que":"Los km de hoy y el Duelo de hoy se actualizan en vivo durante el directo; sin directo, mientras se mueven, se actualiza cada 2 min en vez de cada 5"},
+ {"fecha":"2026-12-19","v":"112","que":"Zonas de correr: la app las propone sola al ver tus correcciones; aviso para cargar el collar antes de vuestra hora de salir; informe de exactitud cada lunes"},
+ {"fecha":"2026-12-19","v":"111","que":"Arreglos automáticos arriba del todo en Más; nueva tarjeta «¿Cuadran los km?» con un punto de color por día; aviso si los km de los dos no cuadran y aviso si un collar falla"},
+ {"fecha":"2026-12-18","v":"110","que":"La comprobación de autovías con el mapa de carreteras se identifica mejor ante los servidores para que fallen menos, y si fallan se apunta qué contestaron"},
+ {"fecha":"2026-12-18","v":"109","que":"Avisos de récord, el Duelo del mes el día 1, aviso al tener 10 paseos medidos con opción de ver los km estimados, y copia diaria en iCloud de tus ajustes y la cartilla"},
+ {"fecha":"2026-12-18","v":"108","que":"5 pestañas abajo (Mapa, Tiempo y Llamar dentro), Actividad más compacta, ficha de cada perro, retos semanales del Duelo, Duelo en el resumen del domingo, aviso de directo también corriendo, arranque más rápido y pruebas automáticas"},
+ {"fecha":"2026-12-18","v":"107","que":"App más compacta y limpia: lo secundario plegado, ajustes por apartados, lo técnico al final, títulos sin emojis, km estimados sin directo y aviso de batería baja en el directo"},
+ {"fecha":"2026-12-18","v":"106","que":"El Duelo sale más arriba: en Hoy, justo debajo de los km de cada uno, y en Actividad, debajo del resumen"},
+ {"fecha":"2026-12-18","v":"105","que":"Pantalla más cuidada: la tarjeta de km de hoy ya no se corta, los títulos se leen enteros, los textos nombran bien la pestaña «Más» y el Duelo sale también en Actividad"},
+ {"fecha":"2026-12-18","v":"104","que":"La voz del directo dice en cada kilómetro los km, la media y el ritmo de los dos juntos, quién va delante y cuándo uno adelanta al otro"},
+ {"fecha":"2026-12-18","v":"103","que":"Nuevo «Duelo» entre Choco y Moa: cada día compiten en distancia, tiempo, carreras y velocidad, con marcador de la semana y del año y rachas"},
+ {"fecha":"2026-12-18","v":"102","que":"La app empieza a medir cuántos km se pierden en los paseos sin directo, usando tus paseos en directo (de momento solo mide, no cambia ningún km)"},
+ {"fecha":"2026-12-18","v":"101","que":"Cuando un trayecto no suma por ser coche, el motivo que se ve es el de verdad (antes a veces decía «pocas posiciones» sin serlo)"},
+ {"fecha":"2026-12-18","v":"100","que":"Cuando corriges un trayecto, la app apunta bien lo que había decidido ella, para aprender de sus fallos"},
+ {"fecha":"2026-12-18","v":"99","que":"En Actividad, los trayectos del día salen de lo último a lo primero"},
+ {"fecha":"2026-12-18","v":"98","que":"Si el mapa de carreteras no responde, se pide de otra forma más ligera, a un servidor más, y se espera un poco antes de insistir"},
+ {"fecha":"2026-12-18","v":"97","que":"«Reparar ahora» manda también el detalle de los paseos de hoy de cada perro (sin ubicaciones) para encontrar la diferencia de km"},
+ {"fecha":"2026-12-18","v":"96","que":"Cada perro vuelve a contar sus propios km, y el temblor del GPS en el directo ya no suma km de más"},
+ {"fecha":"2026-12-18","v":"93","que":"La app manda cada día un resumen de km de cada perro (sin ubicaciones) para encontrar por qué Choco suma menos que Moa"},
+ {"fecha":"2026-12-18","v":"92","que":"Los arreglos de km (autovía, carreras rápidas) se aplican también a las 3 últimas semanas, no solo a esta"},
+ {"fecha":"2026-12-18","v":"91","que":"Si el mapa de carreteras tarda, se espera más y se prueba otro servidor, para no dejar sin revisar los viajes por autovía"},
+ {"fecha":"2026-12-18","v":"90","que":"Cuando un paseo se parte por pasar junto a una autovía, cada trozo enseña bien sus km no contados y sus colores de ritmo"},
+ {"fecha":"2026-12-18","v":"89","que":"Vuelven a contar las carreras rápidas (hasta 30 km/h) y los caminos junto a la carretera; la ficha dice cuántos km no se han contado"},
+ {"fecha":"2026-12-18","v":"88","que":"Lo que va por autovía o nacional ya no cuenta como paseo, aunque empiece o acabe en un lugar de paseo como La Roda"},
+ {"fecha":"2026-12-18","v":"87","que":"Tus correcciones y los fallos se envían para revisar cada 30 minutos"},
+ {"fecha":"2026-12-18","v":"86","que":"El mapa abre ya centrado en las rutas del día, sin tener que hacer zoom"},
+ {"fecha":"2026-12-18","v":"85","que":"La app aprende: el trozo de coche que quitas a mano lo corta sola la próxima vez, y tus correcciones sirven para mejorarla"},
+ {"fecha":"2026-12-18","v":"84","que":"Si el directo sigue encendido en el coche, ese viaje ya no se suma como paseo; las carreras rápidas en La Roda o el monte siguen contando"}
 ]

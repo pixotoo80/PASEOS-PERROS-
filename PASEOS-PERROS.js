@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "124"
+const VERSION_APP = "125"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -2165,6 +2165,25 @@ function trozosCocheAprendidos() {
   return l
 }
 function dentroCaja(q, c) { return q[0] >= c.a && q[0] <= c.b && q[1] >= c.c && q[1] <= c.d }
+// v125: velocidad punta de verdad. Antes bastaba UN paso de 15 s (o de 5 s en directo) para dar la punta,
+// y un salto del GPS de ida y vuelta daba 25-30 km/h sin que el perro corriera (medalla «Rayo» falsa).
+// Ahora: al menos 2 pasos seguidos y 20 s, contando la distancia en línea recta del primero al último punto
+// (un salto de ida y vuelta se anula solo). Una carrera real de 25-30 km/h sí sale.
+function velSostenida(saltos) {
+  let m = 0
+  for (let i = 0; i < saltos.length; i++) {
+    if (saltos[i].falso || !saltos[i].a) continue
+    let dt = 0
+    for (let j = i; j < saltos.length; j++) {
+      const s = saltos[j]
+      if (s.falso || !s.b) break
+      dt += s.dt
+      if (dt > 600) break
+      if (j > i && dt >= 20) { const v = distanciaKm(saltos[i].a, s.b) / (dt / 3600); if (v <= 40) m = Math.max(m, v); break }
+    }
+  }
+  return m
+}
 function procesarCadena(k, tramos, maxRuta) {
   const A = AJUSTES
   {
@@ -2173,7 +2192,7 @@ function procesarCadena(k, tramos, maxRuta) {
     for (let i = 1; i < k.length; i++) {
       const d = distanciaKm(k[i - 1].latlong, k[i].latlong)
       const dt = k[i].time - k[i - 1].time
-      saltos.push({ d, dt, v: dt > 0 ? d / (dt / 3600) : 999, coche: false })
+      saltos.push({ d, dt, v: dt > 0 ? d / (dt / 3600) : 999, coche: false, a: k[i - 1].latlong, b: k[i].latlong })
     }
 
     // 4) Coche: ir seguido a más de velSostenida durante más de X min o más de kmMinCoche.
@@ -2317,7 +2336,7 @@ function procesarCadena(k, tramos, maxRuta) {
       // Tiempo en marcha: los ratos casi parado solo suman 2 min como mucho
       const mov = validos.reduce((a, s) => a + (s.v >= 1.5 ? s.dt : Math.min(s.dt, 120)), 0)
       const horasMov = mov / 3600
-      const velMax = validos.filter(s => s.dt >= 15).reduce((m, s) => Math.max(m, s.v), 0)
+      const velMax = velSostenida(p.saltos) // v125: punta sostenida (≥2 pasos y ≥20 s, en línea recta), no un salto suelto del GPS
       // Carreras en libertad: ratos seguidos a 15–40 km/h (más rápido sería el coche, y eso ya se descarta antes)
       let carr = 0, nCarr = 0, carrMax = 0, carrKm = 0, run = 0
       for (const s of validos.concat([{ v: 0, dt: 0, d: 0 }])) {
@@ -2776,7 +2795,7 @@ async function vivoDatos(tok, lista, inicio, rastro, sinPedir, pausas) {
     if (rastro && !sinPedir && pts.length) rastro[p.id] = pts.slice()
     const actual = r.length ? r[r.length - 1] : null
     const todos = pts.length >= 2 ? analizar(pts, 800) : [], ok = todos.filter(t => t.estado === "ok")
-    let km = ok.reduce((a, t) => a + t.km, 0), mov = ok.reduce((a, t) => a + t.mov, 0), maxO = 0
+    let km = ok.reduce((a, t) => a + t.km, 0), mov = ok.reduce((a, t) => a + t.mov, 0), maxO = 0, pasosO = []
     // Cuentakilómetros directo: puntos con buena precisión, pasos de al menos 6 m y a menos de 30 km/h
     let kmO = 0, movO = 0, ref = null, ref0 = null
     for (const q of filtroGPS(pts.filter(puntoValido).sort((a, b) => a.time - b.time))) {
@@ -2786,9 +2805,11 @@ async function vivoDatos(tok, lista, inicio, rastro, sinPedir, pausas) {
       if (dt <= 0) continue
       if (dkm * 1000 < Math.max(20, Math.min(40, (q.precSuav != null ? Math.min(q.precSuav, q.pos_uncertainty || 99) : (q.pos_uncertainty || 0)))) && !avanzaRecto(ref0 ? [ref0, ref] : [ref], q, dkm * 1000, AJUSTES)) continue // v79: hay que alejarse al menos 20-40 m del último punto contado; antes bastaban 5 m y los saltos del GPS con los perros quietos en el jardín sumaban km
       const v = dkm / (dt / 3600)
-      if (v <= 30) { kmO += dkm; movO += Math.min(dt, 120); if (dt >= 5) maxO = Math.max(maxO, v) }
+      if (v <= 30) { kmO += dkm; movO += Math.min(dt, 120) }
+      pasosO.push({ dt, a: ref.latlong, b: q.latlong, falso: v > 30 })
       ref0 = ref; ref = q
     }
+    maxO = velSostenida(pasosO) // v125: antes un solo paso de 5 s ya daba la punta
     const hayCoche = todos.some(t => t.estado === "coche")
     if (!hayCoche && kmO > km) { km = kmO; mov = movO }
     let velAct = null
@@ -7568,7 +7589,7 @@ function medallasDe(pid) {
     [[100, 'km100'], [500, 'km500'], [1000, 'km1000'], [2000, 'km2000']].forEach(function (m) { if (tot >= m[0]) dar(m[1], x.dia); });
     if (porMes[x.dia.slice(0, 7)] >= 100) dar('mes100', x.dia);
     if (x.km >= 5) dar('largo5', x.dia); if (x.km >= 8) dar('largo8', x.dia);
-    if ((x.velMax || 0) >= 25) dar('veloz', x.dia);
+    if (!x.vivo && (x.velMax || 0) >= 25) dar('veloz', x.dia); // v125: no con la punta provisional del directo
     var hIni = new Date(x.inicio * 1000).getHours(); if (hIni >= 4 && hIni < 7) dar('madrugador', x.dia); if (hIni >= 22) dar('nocturno', x.dia);
   });
   var seg = 0, segO = 0;
