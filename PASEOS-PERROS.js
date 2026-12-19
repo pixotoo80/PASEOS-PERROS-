@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "126"
+const VERSION_APP = "127"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -2337,11 +2337,19 @@ function procesarCadena(k, tramos, maxRuta) {
       const mov = validos.reduce((a, s) => a + (s.v >= 1.5 ? s.dt : Math.min(s.dt, 120)), 0)
       const horasMov = mov / 3600
       // Carreras en libertad: ratos seguidos a 15–40 km/h (más rápido sería el coche, y eso ya se descarta antes)
-      let carr = 0, nCarr = 0, carrMax = 0, carrKm = 0, run = 0
-      for (const s of validos.concat([{ v: 0, dt: 0, d: 0 }])) {
-        if (s.v >= 15 && s.v <= 40 && s.dt >= 3 && s.dt <= 120) { run += s.dt; carr += s.dt; carrKm += s.d; continue }
-        if (run >= 8) { nCarr++; carrMax = Math.max(carrMax, run) }
-        run = 0
+      // v127: un salto del GPS que va y vuelve no es una carrera: el rato rápido tiene que alejarse de verdad
+      //       (al menos 2 pasos seguidos, en línea recta a 12 km/h o más) y el punto siguiente no puede volver atrás.
+      let carr = 0, nCarr = 0, carrMax = 0, carrKm = 0, run = 0, runN = 0, runKm = 0, runA = null, runB = null
+      const sv = validos.concat([{ v: 0, dt: 0, d: 0 }])
+      for (let i = 0; i < sv.length; i++) {
+        const s = sv[i]
+        if (s.v >= 15 && s.v <= 40 && s.dt >= 3 && s.dt <= 120) { if (!run) runA = s.a; run += s.dt; runN++; runKm += s.d; runB = s.b; continue }
+        if (run) {
+          const neto = runA && runB ? distanciaKm(runA, runB) : runKm
+          const vuelve = runA && s.b && runKm > 0 && distanciaKm(runA, s.b) < 0.5 * runKm
+          if (runN >= 2 && neto / (run / 3600) >= 12 && !vuelve) { carr += run; carrKm += runKm; if (run >= 8) { nCarr++; carrMax = Math.max(carrMax, run) } }
+        }
+        run = 0; runN = 0; runKm = 0; runA = runB = null
       }
       const recto = distanciaKm(p.puntos[0].latlong, p.puntos[p.puntos.length - 1].latlong)
       const enLugar = LUGARES.length ? p.puntos.filter(q => lugarDe(q.latlong)).length / p.puntos.length >= 0.5 : false
@@ -2840,7 +2848,11 @@ async function vivoDatos(tok, lista, inicio, rastro, sinPedir, pausas) {
     let velAct = null
     if (pts.length >= 2) {
       const a = pts[pts.length - 2], b = pts[pts.length - 1], dt = b.time - a.time
-      if (dt > 0 && Date.now() / 1000 - b.time < 120) velAct = distanciaKm(a.latlong, b.latlong) / (dt / 3600)
+      // v127: la velocidad de «ahora» se mide en los últimos 15-60 s (en línea recta), no entre dos puntos sueltos que bailan
+      let a2 = a
+      for (let i = pts.length - 2; i >= 0 && b.time - pts[i].time <= 60; i--) { a2 = pts[i]; if (b.time - pts[i].time >= 15) break }
+      const dt2 = b.time - a2.time
+      if (dt > 0 && Date.now() / 1000 - b.time < 120) velAct = dt2 > 0 ? distanciaKm(a2.latlong, b.latlong) / (dt2 / 3600) : distanciaKm(a.latlong, b.latlong) / (dt / 3600)
     }
     const u = pts.length ? pts[pts.length - 1] : actual
     res.push({
@@ -3833,7 +3845,7 @@ body.tab-directo #vivo:not(.on) .dirInicio{display:block}
 .diEsc{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:8px;border:1px solid rgba(255,90,80,.45);border-radius:14px;padding:11px;font-weight:800;font-size:14.5px;color:#FF6A5C;background:rgba(255,90,80,.10)}
 .diGo{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;border:0;border-radius:16px;padding:15px;font-weight:800;font-size:17px;color:#FFFFFF;background:linear-gradient(135deg,#5BE596,#2FBF6E)}
 .diGo .i{width:18px;height:18px}
-.diPie{font-size:11.5px;color:var(--dim);margin-top:8px;text-align:center}
+.diPie{font-size:11.5px;color:var(--dim);margin-top:8px;text-align:center;padding:0 50px}
 .vmini{pointer-events:auto;border:1px solid var(--line2);background:rgba(255,255,255,.85);color:var(--txt);border-radius:999px;width:42px;height:42px;font-size:18px;box-shadow:0 4px 14px rgba(16,24,40,0.16)}
 .vMarcas{display:none;gap:6px;pointer-events:auto;flex-wrap:wrap}.vMarcas.on{display:flex}
 .vMarcas button{border:1px solid var(--line2);background:rgba(255,255,255,.9);color:var(--txt);border-radius:999px;padding:9px 12px;font-weight:700;font-size:13px}
@@ -4910,7 +4922,7 @@ body.tab-directo #vivo:not(.on) .dirInicio{display:block}
 .diEsc{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:8px;border:1px solid rgba(255,90,80,.45);border-radius:14px;padding:11px;font-weight:800;font-size:14.5px;color:#FF6A5C;background:rgba(255,90,80,.10)}
 .diGo{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;border:0;border-radius:16px;padding:15px;font-weight:800;font-size:17px;color:#05140B;background:linear-gradient(135deg,#5BE596,#2FBF6E)}
 .diGo .i{width:18px;height:18px}
-.diPie{font-size:11.5px;color:var(--dim);margin-top:8px;text-align:center}
+.diPie{font-size:11.5px;color:var(--dim);margin-top:8px;text-align:center;padding:0 50px}
 .vmini{pointer-events:auto;border:1px solid var(--line2);background:rgba(10,13,15,.85);color:#fff;border-radius:999px;width:42px;height:42px;font-size:18px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 .vMarcas{display:none;gap:6px;pointer-events:auto;flex-wrap:wrap}.vMarcas.on{display:flex}
 .vMarcas button{border:1px solid var(--line2);background:rgba(10,13,15,.9);color:#fff;border-radius:999px;padding:9px 12px;font-weight:700;font-size:13px}

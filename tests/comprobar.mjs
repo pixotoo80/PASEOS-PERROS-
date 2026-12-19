@@ -107,7 +107,7 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     x=0; t=t0; for(let k=0;k<120;k++){ t+=10; x+=1.4*10; sprint.push({time:t,latlong:[40,-3+x*kx],pos_uncertainty:8}); }
     for(let k=0;k<10;k++){ t+=3; x+=7.5*3; sprint.push({time:t,latlong:[40,-3+x*kx],pos_uncertainty:6}); }
     for(let k=0;k<120;k++){ t+=10; x+=1.4*10; sprint.push({time:t,latlong:[40,-3+x*kx],pos_uncertainty:8}); }
-    vp=pmax(salto).toFixed(1)+','+pmax(sprint).toFixed(1); } catch(e) { vp='ERROR '+e.message; }
+    const pc2=l=>analizar(l,800).filter(z=>z.estado==='ok').reduce((m,z)=>m+(z.carr||0),0); vp=pmax(salto).toFixed(1)+','+pmax(sprint).toFixed(1)+','+pc2(salto)+','+pc2(sprint); } catch(e) { vp='ERROR '+e.message; }
   fs.writeFileSync(${JSON.stringify(path.join(TMP, 'punta.txt'))}, vp);
   process.exit(0);
 })();
@@ -135,6 +135,7 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
   const qd = fs.readFileSync(path.join(TMP, 'dobles.txt'), 'utf8')
   if (qd !== '1:b40,a60,a5') mal('quitar trayectos repetidos falla: ' + qd); else bien('un mismo rato no cuenta dos veces')
   const vp = fs.readFileSync(path.join(TMP, 'punta.txt'), 'utf8').split(',').map(Number)
+  if (!(vp[2] === 0 && vp[3] >= 20)) mal('carreras: con saltos del GPS ' + vp[2] + ' s, con sprint real ' + vp[3] + ' s'); else bien('carreras: los saltos del GPS no cuentan como carrera (' + vp[2] + ' s) y el sprint real sí (' + vp[3] + ' s)')
   if (!(vp[0] < 25 && vp[1] >= 23 && vp[1] <= 31)) mal('velocidad punta: con saltos del GPS ' + vp[0] + ' km/h, con sprint real ' + vp[1] + ' km/h'); else bien('punta: un salto del GPS no da «Rayo» (' + vp[0] + ' km/h) y un sprint real sí (' + vp[1] + ' km/h)')
   const cg = fs.readFileSync(path.join(TMP, 'congelado.txt'), 'utf8')
   if (cg !== 'si,no') mal('el aviso de collar congelado en el directo falla: ' + cg); else bien('aviso de collar congelado en el directo')
@@ -159,8 +160,10 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     if (!(await p.evaluate(() => { const c = document.getElementById('exCard'); return !!(c && c.offsetParent && document.querySelectorAll('#exC .exD').length) }))) mal('«¿Cuadran los km?» no sale en Hoy'); else bien('¿Cuadran los km? en Hoy')
     // Directo: los km de Hoy y el Duelo de hoy tienen que subir solos con cada dato del directo
     const vivoOk = await p.evaluate(() => {
+      // los paseos de prueba que empiecen dentro del rato del directo se sustituyen por él: se quitan antes de medir (si no, la prueba depende de la hora)
+      const ini0 = Date.now() - 20 * 60000; D.paseos = D.paseos.filter(x => x.inicio < ini0 / 1000 - 60); todo();
       irTab('hoy'); const km0 = parseFloat(document.querySelector('.hoyHero .big').textContent.replace(',', '.'));
-      VIVO = { activo: true, inicio: Date.now() - 20 * 60000, trazo: {}, ult: {}, datos: null };
+      VIVO = { activo: true, inicio: ini0, trazo: {}, ult: {}, datos: null };
       try { ponerVivo({ perros: [{ id: 'choco', km: 2.4, mov: 900, velMax: 24, ruta: [], n: 90 }, { id: 'moa', km: 2.1, mov: 880, velMax: 27, ruta: [], n: 88 }] }); } catch (e) {}
       const km1 = parseFloat(document.querySelector('.hoyHero .big').textContent.replace(',', '.')), du = document.getElementById('dueloSub').textContent;
       D.paseos = D.paseos.filter(x => !x.vivo); VIVO = null; VIVO_V++; todo();
