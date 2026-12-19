@@ -131,6 +131,18 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       return km1 > km0 + 4 && /directo/.test(du) ? 'ok' : 'km ' + km0 + ' → ' + km1 + ', duelo «' + du + '»';
     })
     if (vivoOk !== 'ok') mal('Hoy no se actualiza en vivo con el directo: ' + vivoOk); else bien('Hoy y el Duelo en vivo con el directo')
+    // Volver a la app tras cerrarse en segundo plano a mitad de paseo: los marcadores no pueden volver a cero
+    const volverOk = await p.evaluate(() => {
+      irTab('hoy'); const base = JSON.parse(JSON.stringify(D)), km0 = parseFloat(document.querySelector('.hoyHero .big').textContent.replace(',', '.'));
+      VIVO = null; VIVO_PREV = null;
+      actualizar(Object.assign({}, base, { generado: Date.now() - 30 * 60000, vivoPrev: { inicio: Date.now() - 25 * 60000, t: Date.now() - 60000, perros: [{ id: 'choco', km: 3.1, mov: 1200, velMax: 25, n: 100 }, { id: 'moa', km: 2.9, mov: 1180, velMax: 27, n: 98 }] } }));
+      const km1 = parseFloat(document.querySelector('.hoyHero .big').textContent.replace(',', '.'));
+      // y cuando llegan los datos calculados después, se quita (no se cuenta dos veces)
+      actualizar(Object.assign({}, base, { generado: Date.now(), vivoPrev: null }));
+      const km2 = parseFloat(document.querySelector('.hoyHero .big').textContent.replace(',', '.'));
+      return km1 > km0 + 5.5 && Math.abs(km2 - km0) < 0.05 ? 'ok' : km0 + ' → ' + km1 + ' → ' + km2;
+    })
+    if (volverOk !== 'ok') mal('al volver a la app los km de hoy no se conservan: ' + volverOk); else bien('al volver a la app se conservan los km del directo')
     if (!(await p.evaluate(() => /Zona de correr/.test((document.getElementById('exC') || {}).textContent || '')))) mal('no propone la zona de correr'); else bien('propone zona de correr')
     await p.evaluate(() => irTab('paseos')); await p.waitForTimeout(600)
     await p.click('button[data-t="semana"]', { force: true }); await p.waitForTimeout(1000)

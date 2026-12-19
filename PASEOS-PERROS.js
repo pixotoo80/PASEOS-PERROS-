@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "113"
+const VERSION_APP = "114"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -270,6 +270,16 @@ const F_PERROS = fm.joinPath(DIR, "perros.json")
 const F_LUGARES = fm.joinPath(DIR, "lugares.json")
 const F_SALUD = fm.joinPath(DIR, "salud.json")
 const F_VIVO = fm.joinPath(DIR, "vivo.json")
+// v114: vivo.json guarda también los últimos km de cada perro del directo. Si la app se cierra en segundo plano, al volver
+// Hoy, el Duelo y el directo salen con esos números al momento (antes salían a cero hasta recoger todo otra vez).
+// Al terminar el paseo no se borra: se marca «fin» (así no se ofrece seguirlo) y se ignora en cuanto hay datos calculados después.
+function cerrarMarcaVivo() {
+  try { const v = leerJSON(F_VIVO, null); if (v && v.perros && v.perros.length) { v.fin = v.fin || Date.now(); guardarJSON(F_VIVO, v) } else if (fm.fileExists(F_VIVO)) fm.remove(F_VIVO) } catch (e) {}
+}
+function vivoPrevio() {
+  try { const v = leerJSON(F_VIVO, null); if (v && v.perros && v.perros.length && v.t && Date.now() - v.t < 6 * 3600000) return v } catch (e) {}
+  return null
+}
 const F_WIDGET = fm.joinPath(DIR, "widget.json")       // resumen pequeño para el widget
 const F_PANEL = fm.joinPath(DIR, "panel.html")
 const F_PDATOS = fm.joinPath(DIR, "panel_datos.js")
@@ -5308,6 +5318,7 @@ var mapa = null, capaRutas = null, capaSel = null, capaLug = null, capasBase = {
 var LUG = (D.lugares || []).slice(), modoLugar = false, nuevoLugar = null;
 var AHORA = null, YO = null, capaAhora = null;
 var VIVO = null, mapaV = null, capaV = null, tReloj = null, vEncuadre = false;
+var VIVO_V = 0, VIVO_PREV = null; // v113/v114: Hoy en vivo con el directo (y con lo último guardado si la app se cerró)
 var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 var MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 var NOMBRE_PERIODO = { dia: 'el día anterior', semana: 'la semana anterior', mes: 'el mes anterior', anio: 'el año anterior' };
@@ -5351,6 +5362,7 @@ function prepararDatos() {
   HOY = new Date(); HOY.setHours(0, 0, 0, 0);
   PRIMERO = parse(D.dias[0]);
   aplicarCorr();
+  try { inyectarVivo(); } catch (e) {}
 }
 function aplicarCorr() {
   D.paseos.forEach(function (x) {
@@ -7159,12 +7171,13 @@ function enlazarGuardarZona(B) {
   };
 }
 // ---------- Paseo a medias al abrir: se pregunta en vez de encender el directo solo ----------
-window.ofrecerReanudar = function (t) {
+window.ofrecerReanudar = function (t, prev) {
   if (VIVO && VIVO.activo) return 'ok';
+  if (prev && prev.perros) { VIVO_PREV = { inicio: t, t: prev.t, perros: prev.perros }; try { if (inyectarVivo()) { var y0 = window.scrollY; todo(); window.scrollTo(0, y0); } } catch (e) {} }
   var min = Math.round((Date.now() - t) / 60000);
   $('ofreceT').textContent = '⏸ Tienes un paseo sin terminar (empezó hace ' + (min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + (min % 60) + ' min') + ')';
   $('ofreceSi').textContent = '▶ Seguir'; $('ofreceNo').textContent = '■ Terminar'; $('ofreceNo').style.fontSize = '13px';
-  $('ofreceSi').onclick = function () { $('ofrece').classList.remove('on'); restaurarOfrece(); irTab('directo'); reanudarVivo(t); };
+  $('ofreceSi').onclick = function () { $('ofrece').classList.remove('on'); restaurarOfrece(); irTab('directo'); reanudarVivo(t, prev); };
   $('ofreceNo').onclick = function () { $('ofrece').classList.remove('on'); restaurarOfrece(); COLA.push({ tipo: 'vivoDescartar' }); toast('Paseo a medias descartado (lo andado ya está en Tractive)'); };
   $('ofrece').classList.add('on');
   return 'ok';
@@ -9145,20 +9158,35 @@ function terminarVivo() {
 // Mientras el directo está encendido no se recalcula el día (para no frenar al collar), así que lo que lleva el directo
 // se suma a Hoy como un paseo «en curso» de cada perro, con sus propios km (nunca se copian de uno a otro).
 // Cuando llegan los datos de verdad tras terminar, se quita y queda solo el paseo real (sin contar dos veces).
-var VIVO_V = 0;
 function inyectarVivo() {
   if (!D || !D.paseos) return false;
-  var antes = D.paseos.length;
+  var antes = D.paseos.length, rutaAnt = {};
+  D.paseos.forEach(function (x) { if (x.vivo && x.ruta && x.ruta.length >= 2) rutaAnt[x.perro] = x.ruta; });
   D.paseos = D.paseos.filter(function (x) { return !x.vivo; });
-  var hubo = D.paseos.length !== antes, d = VIVO && VIVO.datos, vale = d && VIVO.inicio && (VIVO.activo || (VIVO.fin && (D.generado || 0) < VIVO.fin));
+  // v114: si la app se cerró en segundo plano, mientras no haya un directo con datos se usan los últimos guardados (VIVO_PREV)
+  if (!VIVO_PREV && D.vivoPrev) VIVO_PREV = D.vivoPrev;
+  var V = VIVO && VIVO.datos ? VIVO : (VIVO_PREV ? { inicio: VIVO_PREV.inicio, fin: VIVO_PREV.fin || VIVO_PREV.t, activo: false, datos: { perros: VIVO_PREV.perros || [] } } : null);
+  var hubo = D.paseos.length !== antes, d = V && V.datos, vale = d && V.inicio && (V.activo || (V.fin && (D.generado || 0) < V.fin));
+  if (V === VIVO && VIVO_PREV && (D.generado || 0) >= (VIVO_PREV.fin || VIVO_PREV.t || 0)) VIVO_PREV = null;
   if (vale) {
-    var ini = Math.round(VIVO.inicio / 1000), fin = Math.round((VIVO.activo ? Date.now() : VIVO.fin) / 1000), dia = iso(new Date(VIVO.inicio));
+    var ini = Math.round(V.inicio / 1000), fin = Math.round((V.activo ? Date.now() : V.fin) / 1000), dia = iso(new Date(V.inicio));
     (d.perros || []).forEach(function (x) {
       if (!PERROS[x.id] || !(x.km > 0)) return;
       // lo que ya estaba contado de este mismo rato (si se calculó justo al empezar) no se suma dos veces
       D.paseos = D.paseos.filter(function (y) { return !(y.perro === x.id && y.inicio >= ini - 60); });
       D.paseos.push({ perro: x.id, dia: dia, inicio: ini, fin: Math.max(ini + 60, fin), km: +x.km, mov: x.mov || 0, velMax: x.velMax || 0, velMedia: x.velMedia || 0, carr: 0,
-        n: x.n || 0, estado: 'ok', estado0: 'ok', vivo: true, motivo: 'En directo, todavía en curso', ruta: (x.ruta || []).map(function (q) { return [q[0], q[1]]; }) });
+        n: x.n || 0, estado: 'ok', estado0: 'ok', vivo: true, motivo: 'En directo, todavía en curso' });
+      // el recorrido solo si tiene al menos 2 puntos (si no, el mapa no sabe dibujarlo): si no llega, se deja el último que hubo
+      var rt = (x.ruta || []).filter(function (q) { return q && q[0] != null && q[1] != null; }).map(function (q) { return [q[0], q[1]]; });
+      if (rt.length < 2) rt = rutaAnt[x.id] || null;
+      if (!rt) { // sin recorrido aún: un punto (dos veces) en su última posición conocida, porque el mapa necesita una línea
+        var q = (x.u && x.u[0] != null) ? x.u : (x.ultimo ? [x.ultimo.lat, x.ultimo.lon] : null);
+        if (!q && VIVO && VIVO.ult && VIVO.ult[x.id]) q = [VIVO.ult[x.id].lat, VIVO.ult[x.id].lon];
+        if (!q) { var c0 = ((AHORA && AHORA.collares) || []).filter(function (c) { return c.id === x.id && c.pos; })[0]; if (c0) q = [c0.pos.lat, c0.pos.lon]; }
+        if (!q) { for (var k = D.paseos.length - 2; k >= 0 && !q; k--) { var y = D.paseos[k]; if (y.ruta && y.ruta.length) q = y.ruta[y.ruta.length - 1]; } }
+        if (q) rt = [[q[0], q[1]], [q[0], q[1]]];
+      }
+      if (rt) D.paseos[D.paseos.length - 1].ruta = rt; else D.paseos.pop(); // sin ninguna posición no se puede poner
       hubo = true;
     });
   }
@@ -9323,7 +9351,13 @@ window.vivoEstado = function (o) {
   return 'ok';
 };
 $('playBtn').onclick = function () { try { irTab('directo'); if (!VIVO) abrirVivo(); } catch (e) { $('vivo').classList.add('on'); toast('⚠️ Directo: ' + e.message); } };
-window.reanudarVivo = function (t) { if (!VIVO) { abrirVivo(t); $('vSub').textContent = 'Paseo recuperado · recogiendo lo que han hecho los collares…'; } };
+window.reanudarVivo = function (t, prev) {
+  if (!VIVO) {
+    abrirVivo(t); $('vSub').textContent = 'Paseo recuperado · recogiendo lo que han hecho los collares…';
+    // v114: con los últimos números guardados, el directo no vuelve a empezar desde cero mientras recoge lo nuevo
+    if (prev && prev.perros && VIVO && !VIVO.datos) { VIVO.datos = { perros: prev.perros.map(function (x) { return Object.assign({ ruta: [] }, x); }) }; try { pintarVivo(); } catch (e) {} try { if (inyectarVivo()) repintarHoyVivo(); } catch (e) {} }
+  }
+};
 $('vCentrar').onclick = function () { seguirV = true; pintarMapaVivo(); };
 // La raya de arriba de los datos los pliega (solo distancia y botón de terminar) o los despliega
 $('vAsa').onclick = function () { alternarDet(); };
@@ -10564,7 +10598,7 @@ function avisoAct(t, fin) {
 }
 // El script llama a esto cuando termina de bajar lo nuevo: refresca sin perder dónde estabas
 function actualizar(n) {
-  D = n; prepararDatos(); try { inyectarVivo(); } catch (e) {}
+  D = n; prepararDatos();
   if (D.lugares && !modoLugar) LUG = D.lugares.slice();
   try { $('titulo').textContent = TITULOS[TAB] || 'Hoy'; } catch (e) {}
   var y = window.scrollY; ponerHora(); todo(); if (TAB === 'descanso') { pintarDescanso(); pintarCrudo(); } window.scrollTo(0, y);
@@ -12284,7 +12318,7 @@ function datosPanel(datos) {
   return Object.assign({}, datos, { dias: datos.dias.slice(-90), paseos: datos.paseos.filter(p => p.dia >= desde), modoSeguro: 1 })
 }
 function escribirDatosPanel(datos) {
-  datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, [])
+  datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.vivoPrev = vivoPrevio()
   try { datos.medKm = resumenMedidas() } catch (e) {}
   datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); try { datos.strava = stravaEstado() } catch (e) {}
   fm.writeString(F_PDATOS, "window.DATOS=" + JSON.stringify(datos).replace(/</g, "\\u003c") + ";")
@@ -12317,7 +12351,7 @@ async function cargarPanel(wv, datos, libs, base) {
 }
 
 function htmlPanel(datos, libs) {
-  if (datos) { datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []) }
+  if (datos) { datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.vivoPrev = vivoPrevio() }
   if (datos) { try { datos.medKm = resumenMedidas() } catch (e) {} }
   if (datos) { datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); try { datos.strava = stravaEstado() } catch (e) {} }
   const scriptDatos = libs === "archivos" ? '<script src="panel_datos.js"></script>'
@@ -12928,7 +12962,7 @@ async function principal() {
       try { if (!VIVO_ON) { const ns = await stravaSubir(datos, 4); if (ns) { traza("Strava: " + ns + " subidos"); if (hayPanel) await js("typeof stravaRes==='function'&&stravaRes(" + JSON.stringify(Object.assign({ msg: '🟧 ' + ns + (ns === 1 ? ' paseo subido' : ' paseos subidos') + ' a Strava' }, stravaEstado())) + ")") } } } catch (e) { anotarError("Strava", e) }
       if (copiaVieja()) esperar(20000).then(() => { if (abierto && !vivo) return espejoICloud() }).catch(() => {}) // a iCloud, 20 s después y por tandas
       if (!abierto) return
-      datos.app = VERSION_APP; try { datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []) } catch (e) {}
+      datos.app = VERSION_APP; try { datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.vivoPrev = vivoPrevio() } catch (e) {}
       // Con el paseo en directo empezado no se repinta toda la pantalla (el mapa del directo se quedaba trabado): se hace al terminar
       if (hayPanel && (vivo || VIVO_ON)) { recargaPendiente = true; traza("Datos nuevos: se ponen al terminar el directo") }
       else if (hayPanel && modo === "archivo") {
@@ -12993,7 +13027,7 @@ async function principal() {
           ;(async () => { try { const tk = await login(), l = await perrosCache(tk); await vivoComando(tk, l, true); traza("Collares despertados al entrar en Directo") } catch (e) { ultPre = 0 } })()
         }
       }
-      else if (m.tipo === "vivoDescartar") { try { if (fm.fileExists(F_VIVO)) fm.remove(F_VIVO) } catch (e) {} traza("Paseo a medias descartado") }
+      else if (m.tipo === "vivoDescartar") { cerrarMarcaVivo(); traza("Paseo a medias descartado") }
       else if (m.tipo === "vivo") { const on = m.on, ini = m.inicio; cadenaVivo = cadenaVivo.then(() => cambiarVivo(on, ini)).catch(e => anotarError("Directo · empezar/terminar", e)) }
       else if (m.tipo === "revisarPerros") {
         try { const rv = await revisarPerros(); await js("ponerRevision(" + JSON.stringify(rv) + ")"); if (rv.recargar) { ultEstado = 0; sincronizar(true) } }
@@ -13593,6 +13627,7 @@ async function principal() {
       const d = await vivoDatos(tk, lista, vivo.inicio, vivo.rastro, !pedir)
       if (pedir) vivo.ultPedido = Date.now()
       vivo.ultD = d
+      try { if (vivo && d && d.length) guardarJSON(F_VIVO, { inicio: vivo.inicio, t: Date.now(), perros: d.map(x => ({ id: x.id, km: x.km, mov: x.mov, velMax: x.velMax, velMedia: x.velMedia, n: x.n, u: x.ultimo ? [x.ultimo.lat, x.ultimo.lon] : null })) }) } catch (e) {}
       if (abierto) await js("ponerVivo(" + JSON.stringify({ perros: d }) + ")")
       if (Date.now() - ultDirectoEscrito > 25000) {
         ultDirectoEscrito = Date.now()
@@ -13626,7 +13661,7 @@ async function principal() {
     if (!on) escribirDirecto({ fin: true, t: Date.now() })
     // Al terminar, lo primero es borrar la marca de «paseo en marcha»: si no, al cerrar la app antes de que
     // acabe de recoger los últimos datos (o si Tractive da error), la próxima vez el paseo se reanudaba solo
-    if (!on) { try { if (fm.fileExists(F_VIVO)) fm.remove(F_VIVO) } catch (e) {} }
+    if (!on) cerrarMarcaVivo()
     try {
       if (on && !vivo) { vivo = { inicio: inicio || Date.now(), rastro: {}, liveOn: Date.now() }; VIVO_ON = true; ultRapido = 0; ultVivo = Date.now() - 10000 }
       const tk = await login(), lista = await perrosCache(tk)
@@ -13652,10 +13687,10 @@ async function principal() {
       diagV.err = "Al empezar: " + e.message
       if (!on) { // aunque falle algo al cerrar, el paseo queda terminado y se deja de preguntar a Tractive
         vivo = null; VIVO_ON = false; pausaVivo = 0; fallosVivo = 0
-        try { if (fm.fileExists(F_VIVO)) fm.remove(F_VIVO) } catch (x) {}
+        cerrarMarcaVivo()
         return
       }
-      if (on && vivo) { vivo.liveOn = 0; try { guardarJSON(F_VIVO, { inicio: vivo.inicio }) } catch (x) {} } // se vuelve a pedir el modo en vivo de verdad, no se queda esperando
+      if (on && vivo) { vivo.liveOn = 0; try { const v0 = leerJSON(F_VIVO, null); guardarJSON(F_VIVO, v0 && v0.inicio === vivo.inicio ? v0 : { inicio: vivo.inicio }) } catch (x) {} } // se vuelve a pedir el modo en vivo de verdad, no se queda esperando
       if (e.limite) await limiteVivo(e)
       else { pausaVivo = Date.now() + 20000; await js("vivoAviso(" + JSON.stringify("No se pudo hablar con Tractive: " + e.message + " · lo reintento en 20 s") + ")") }
     }
@@ -13726,8 +13761,8 @@ async function principal() {
     if (!reanudado) {
       reanudado = true
       const v = leerJSON(F_VIVO, null)
-      if (v && v.inicio && Date.now() - v.inicio < 3 * 3600000) { traza("Hay un paseo a medias: se pregunta si seguirlo"); await js("typeof ofrecerReanudar==='function'?ofrecerReanudar(" + v.inicio + "):reanudarVivo(" + v.inicio + ")") }
-      else if (v) { try { fm.remove(F_VIVO) } catch (e) {} }
+      if (v && v.inicio && !v.fin && Date.now() - v.inicio < 3 * 3600000) { traza("Hay un paseo a medias: se pregunta si seguirlo"); const pv = JSON.stringify(v.perros ? { t: v.t, perros: v.perros } : null); await js("typeof ofrecerReanudar==='function'?ofrecerReanudar(" + v.inicio + "," + pv + "):reanudarVivo(" + v.inicio + "," + pv + ")") }
+      else if (v && !vivoPrevio()) { try { fm.remove(F_VIVO) } catch (e) {} }
     }
     try { await Promise.race([atender(), cerrado]) } catch (e) { anotarError("Panel ↔ app", e) }
     if (!abierto) break

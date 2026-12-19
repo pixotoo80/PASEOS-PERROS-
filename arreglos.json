@@ -1,4 +1,5 @@
 [
+ {"fecha":"2026-12-19","v":"114","que":"Al volver a la app tras pasar a segundo plano, los km de hoy, el Duelo y el directo ya no se ponen a cero: salen al momento con lo último que se contó"},
  {"fecha":"2026-12-19","v":"113","que":"Los km de hoy y el Duelo de hoy se actualizan en vivo durante el directo; sin directo, mientras se mueven, se actualiza cada 2 min en vez de cada 5"},
  {"fecha":"2026-12-19","v":"112","que":"Zonas de correr: la app las propone sola al ver tus correcciones; aviso para cargar el collar antes de vuestra hora de salir; informe de exactitud cada lunes"},
  {"fecha":"2026-12-19","v":"111","que":"Arreglos automáticos arriba del todo en Más; nueva tarjeta «¿Cuadran los km?» con un punto de color por día; aviso si los km de los dos no cuadran y aviso si un collar falla"},
