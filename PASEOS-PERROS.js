@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "123"
+const VERSION_APP = "124"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -8135,9 +8135,11 @@ $('vMarca').onclick = function () { $('vMarcas').classList.toggle('on'); };
 // v123: dónde queda el sitio donde empezasteis (tu primera posición del directo, o la de los perros) y cuánto falta
 function puntoSalida() {
   if (!VIVO) return null;
-  if (VIVO.yoTrazo && VIVO.yoTrazo.length) return VIVO.yoTrazo[0];
+  // v124: tu primera posición solo vale si llegó al empezar (≤3 min). Si la app se cerró y se reabrió a mitad de paseo,
+  // tu trazo empieza donde reabriste; el de los perros llega entero desde el principio, así que se usa ese.
   var t = null; D.perros.forEach(function (p) { var tr = VIVO.trazo[p.id]; if (!t && tr && tr.length) t = tr[0]; });
-  return t;
+  var yi = VIVO.yoIni && VIVO.yoIni.t - VIVO.inicio <= 180000 ? VIVO.yoIni.p : null;
+  return yi || t;
 }
 $('vSalida').onclick = function () {
   var s0 = puntoSalida(); if (!s0) { toast('Aún no sé dónde empezasteis'); return; }
@@ -9410,7 +9412,7 @@ function ponerYoDesde(d) {
   YO = d; yoErr = '';
   if (VIVO && VIVO.activo && d.t >= VIVO.inicio && (d.prec == null || d.prec <= 35)) {
     var an = VIVO.yoAnc;
-    if (!an) VIVO.yoAnc = { lat: d.lat, lon: d.lon };
+    if (!an) { VIVO.yoAnc = { lat: d.lat, lon: d.lon }; VIVO.yoIni = { p: [d.lat, d.lon], t: d.t }; }
     else { var dm = distM([an.lat, an.lon], [d.lat, d.lon]); if (dm >= Math.max(8, (d.prec || 0) * 0.5) && dm < 500) { VIVO.yoKm = (VIVO.yoKm || 0) + dm / 1000; VIVO.yoTrazo.push([d.lat, d.lon]); VIVO.yoAnc = { lat: d.lat, lon: d.lon }; } }
   }
   if (TAB === 'directo' && !VIVO && Date.now() - (DIR_T || 0) > 8000) { DIR_T = Date.now(); setTimeout(pintarDirInicio, 0); }
@@ -11365,6 +11367,9 @@ function mediaVuelta(d) {
   if (!VIVO || !VIVO.activo || VIVO.mediaDicha || ((D.usr || {}).avisos || {}).mediaVuelta === false) return;
   var hab = kmHabitual(); if (!hab || hab < 1.5) return;
   var mx = Math.max.apply(null, ((d && d.perros) || []).map(function (x) { return x.km || 0; }).concat([0]));
+  // v124: si la app se reabre a mitad de un directo ya pasado de la mitad (primeros datos de este VIVO), no se repite el aviso
+  var prim = !VIVO.mvVisto; VIVO.mvVisto = 1;
+  if (prim && mx >= hab / 2 + 0.3) { VIVO.mediaDicha = 1; return; }
   if (mx >= hab / 2) { VIVO.mediaDicha = 1; var t = 'Lleváis la mitad de vuestro paseo de siempre, unos ' + String((hab / 2).toFixed(1)).replace('.', ',') + ' kilómetros. Buen momento para dar la vuelta.'; hablar(t); toast('↩️ Mitad del paseo de siempre (' + fmt(hab) + ' km)'); }
 }
 function resumenVoz(d) {
