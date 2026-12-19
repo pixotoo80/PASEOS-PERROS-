@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "128"
+const VERSION_APP = "129"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1637,7 +1637,10 @@ function rangosDirCache() { if (!CACHE_DIR || Date.now() - CACHE_DIR.t > 15000) 
 function marcarDirecto(on, ini) {
   const u = leerUsr(); u.directos = Array.isArray(u.directos) ? u.directos : []
   const ult = u.directos[u.directos.length - 1]
-  if (on) { if (!ult || ult[1]) u.directos.push([ini || Date.now(), null]) }
+  // v129: si quedó abierto un directo viejo (la app se cerró o falló Tractive al terminar), se cierra y se apunta el nuevo:
+  // antes el nuevo no se apuntaba y sus paseos se calculaban sin las reglas del directo
+  const nIni = ini || Date.now()
+  if (on) { if (ult && !ult[1] && Math.abs(nIni - ult[0]) > 120000) ult[1] = Math.max(ult[0] + 1000, Math.min(nIni - 1000, ult[0] + 6 * 3600000)); if (!ult || ult[1]) u.directos.push([nIni, null]) }
   else if (ult && !ult[1]) ult[1] = Date.now()
   u.directos = u.directos.slice(-300); guardarUsr(u); CACHE_DIR = null
 }
@@ -14198,6 +14201,7 @@ async function principal() {
     } catch (e) {
       diagV.err = "Al empezar: " + e.message
       if (!on) { // aunque falle algo al cerrar, el paseo queda terminado y se deja de preguntar a Tractive
+        try { marcarDirecto(false) } catch (x) {} // v129: también se cierra el rato del directo (si no, quedaba abierto y el siguiente no se apuntaba)
         vivo = null; VIVO_ON = false; pausaVivo = 0; fallosVivo = 0
         cerrarMarcaVivo()
         return
