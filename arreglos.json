@@ -1,4 +1,5 @@
 [
+ {"fecha":"2026-12-19","v":"123","que":"Revisión de cada paseo en directo frente a lo guardado, calendario de exactitud del mes, media de las pruebas con recorrido medido, botón para volver a la salida, aviso de media vuelta y peso con km en la ficha"},
  {"fecha":"2026-12-19","v":"122","que":"La app pregunta a Tractive bastante menos (batería y estado cada 10 min, no vuelve a bajar la semana si el collar no ha mandado nada nuevo), así choca menos con su límite; en Más se ve cuántas preguntas lleva hoy"},
  {"fecha":"2026-12-19","v":"121","que":"Arreglado un fallo al terminar el paseo en directo: una recogida de datos que iba a medias se quedaba colgada y daba error"},
  {"fecha":"2026-12-19","v":"120","que":"Avisa si un collar cuenta menos que el otro yendo juntos, si tiene muchas posiciones sin GPS o está en una zona de ahorro fuera de casa; prueba con un recorrido medido; aviso si iOS corta el directo; ahorro de batería con los perros quietos; ranking de vuestros sitios"},
@@ -37,6 +38,5 @@
  {"fecha":"2026-12-18","v":"85","que":"La app aprende: el trozo de coche que quitas a mano lo corta sola la próxima vez, y tus correcciones sirven para mejorarla"},
  {"fecha":"2026-12-18","v":"84","que":"Si el directo sigue encendido en el coche, ese viaje ya no se suma como paseo; las carreras rápidas en La Roda o el monte siguen contando"},
  {"fecha":"2026-12-18","v":"82","que":"Corregir una ruta es más fácil: tocas dónde empieza y acaba lo que sobra y se quita, con botón para deshacer"},
- {"fecha":"2026-12-18","v":"82","que":"«Ver en grande» ya ocupa toda la pantalla (antes salía media pantalla en negro)"},
- {"fecha":"2026-12-18","v":"80","que":"La luz y el pitido pasan los primeros: ya no dicen que esperes durante el directo"}
+ {"fecha":"2026-12-18","v":"82","que":"«Ver en grande» ya ocupa toda la pantalla (antes salía media pantalla en negro)"}
 ]
