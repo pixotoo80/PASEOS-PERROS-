@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "120"
+const VERSION_APP = "121"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -117,6 +117,7 @@ async function pedirToken(c) {
   let res = null
   try { res = await req.loadJSON() } catch (e) { res = null }
   const st = req.response ? req.response.statusCode : 0
+  contarPeticion(st === 429)
   if (st === 429) throw errorLimite(req)
   if (st === 0 || st >= 500) throw new Error("Sin conexión con Tractive. Prueba en un momento.")
   if (!res || !res.access_token || st >= 400) return null
@@ -202,6 +203,17 @@ function errorLimite(req) {
   return e
 }
 
+// v121: cuenta las preguntas a Tractive de cada día (se guarda cada 10, y siempre que Tractive corta)
+let PETS = null
+function contarPeticion(corte) {
+  try {
+    const hoy = isoDia(new Date())
+    if (!PETS || PETS.dia !== hoy) { PETS = leerJSON(F_PETS, null); if (!PETS || PETS.dia !== hoy) PETS = { dia: hoy, n: 0, cortes: 0, ayer: PETS && PETS.dia ? { n: PETS.n, cortes: PETS.cortes } : null } }
+    PETS.n++; if (corte) PETS.cortes++
+    if (corte || PETS.n % 10 === 0) guardarJSON(F_PETS, PETS)
+  } catch (e) {}
+}
+function petsHoy() { try { const hoy = isoDia(new Date()); const p = PETS && PETS.dia === hoy ? PETS : leerJSON(F_PETS, null); return p && p.dia === hoy ? { n: p.n, cortes: p.cortes, ayer: p.ayer || null } : { n: 0, cortes: 0 } } catch (e) { return null } }
 async function get(ruta, tok, prio) {
   // Solo va por el carril rápido lo que lo pide (directo, botones, login). Antes, con el directo puesto, también se colaba
   // la descarga del historial (todas las «positions») y le quitaba los turnos al directo
@@ -212,6 +224,7 @@ async function get(ruta, tok, prio) {
   let data = null
   try { data = await req.loadJSON() } catch (e) { data = null }
   const st = req.response ? req.response.statusCode : 0
+  contarPeticion(st === 429)
   if (st === 429) throw errorLimite(req)
   if (st === 401 || st === 403) { const e = new Error("Sesión caducada"); e.auth = true; throw e }
   if (st >= 400) throw new Error("Tractive respondió con error " + st)
@@ -264,6 +277,8 @@ const F_ACT = fm.joinPath(DIR, "actualizacion.json")     // de qué versión a c
 const F_USR = fm.joinPath(DIR, "usuario.json")       // tus ajustes: objetivos, avisos, cartilla, tus km…
 const F_TIEMPO = fm.joinPath(DIR, "tiempo.json")     // previsión del tiempo donde están los perros
 const F_BAT = fm.joinPath(DIR, "bateria.json")       // historial de batería de cada collar (para saber cuánto le queda)
+const F_ESTC = fm.joinPath(DIR, "estado_cache.json")   // v121: estado y batería de cada collar (se piden cada 10 min)
+const F_PETS = fm.joinPath(DIR, "peticiones.json")    // v121: cuántas preguntas se hacen a Tractive cada día (y cuántas veces corta)
 const F_ESTADO = fm.joinPath(DIR, "estado.json")     // última batería y posición de cada collar (para el widget y Siri)
 const F_SITIOS = fm.joinPath(DIR, "sitios.json")     // nombres de los sitios donde se han parado (se buscan una vez)
 const F_PERROS = fm.joinPath(DIR, "perros.json")
@@ -1491,6 +1506,8 @@ function lunes(d) {
 }
 
 // Descarga una semana de un collar. Las semanas ya cerradas se guardan y no se vuelven a pedir.
+let CONT_CACHE = 0
+function borrarCacheAbierta() { try { for (const a of fm.listContents(DIR)) if (/_abierta_\d{4}-\d{2}-\d{2}\.json$/.test(a)) fm.remove(fm.joinPath(DIR, a)) } catch (e) {} }
 async function puntosSemana(tok, perro, inicio) {
   const fin = new Date(inicio); fin.setDate(inicio.getDate() + 7)
   const hasta = Math.min(fin.getTime() - 1, Date.now())
@@ -1502,7 +1519,19 @@ async function puntosSemana(tok, perro, inicio) {
       return JSON.parse(fm.readString(f)).map(a => ({ time: a[0], latlong: [a[1], a[2]], pos_uncertainty: a[3], sensor_used: a[4] || null }))
     } catch (e) {}
   }
+  // v121: semana aún abierta: si desde la última descarga el collar no ha mandado ninguna posición nueva (según el último
+  // repaso de los collares), se usa lo ya bajado en vez de volver a pedir toda la semana. Como mucho 30 min (6 h si la semana
+  // ya terminó). Se borra al terminar el directo y al tocar ↻.
+  const fa = fm.joinPath(DIR, perro.id + "_abierta_" + isoDia(inicio) + ".json")
+  const tPos = ((((leerJSON(F_ESTADO, {}) || {}).pos) || {})[perro.id] || [])[2] || 0
+  try {
+    if (fm.fileExists(fa)) {
+      const ca = JSON.parse(fm.readString(fa)), maxEdad = fin.getTime() < Date.now() ? 6 * 3600000 : 1800000
+      if (ca && Date.now() - ca.t < maxEdad && tPos && ca.tPos === tPos && Array.isArray(ca.pts)) { CONT_CACHE++; return ca.pts.map(a => ({ time: a[0], latlong: [a[1], a[2]], pos_uncertainty: a[3], sensor_used: a[4] || null })) }
+    }
+  } catch (e) {}
   const pts = (await posiciones(tok, perro.id, inicio.getTime(), hasta)).filter(puntoValido)
+  try { fm.writeString(fa, JSON.stringify({ t: Date.now(), tPos, pts: pts.map(p => { const a = [p.time, p.latlong[0], p.latlong[1], p.pos_uncertainty == null ? null : p.pos_uncertainty]; if (p.sensor_used && !/^GPS$/i.test(p.sensor_used)) a.push(p.sensor_used); return a }) })) } catch (e) {}
   if (cerrada) {
     fm.writeString(f, JSON.stringify(pts.map(p => { const a = [p.time, p.latlong[0], p.latlong[1], p.pos_uncertainty == null ? null : p.pos_uncertainty]; if (p.sensor_used && !/^GPS$/i.test(p.sensor_used)) a.push(p.sensor_used); return a })))
   }
@@ -2651,9 +2680,13 @@ async function estadoCollares(tok, lista) {
   const seguro = async ruta => { try { return await get(ruta, tok) } catch (e) { if (e.auth || e.limite) throw e; return null } }
   for (const p of lista) {
     const o = { id: p.id }
-    const d = await seguro("/tracker/" + p.id)
+    // v121: el estado del collar y la batería cambian despacio: se piden como mucho cada 10 min (antes cada 2 min).
+    // Así cada repaso hace 2 preguntas a Tractive en vez de 6 y se choca mucho menos con su límite.
+    const EC = leerJSON(F_ESTC, {}) || {}, ec = EC[p.id], fresco = ec && Date.now() - ec.t < 600000
+    const d = fresco ? ec.d : await seguro("/tracker/" + p.id)
     if (d) o.estado = d.state || null
-    const h = await seguro("/device_hw_report/" + p.id)
+    const h = fresco ? ec.h : await seguro("/device_hw_report/" + p.id)
+    if (!fresco && (d || h)) { EC[p.id] = { t: Date.now(), d: d ? { state: d.state } : null, h: h ? { battery_level: h.battery_level, battery_state: h.battery_state, time: h.time, power_saving_zone_id: h.power_saving_zone_id || null } : null }; guardarJSON(F_ESTC, EC) }
     if (h) { o.bateria = h.battery_level; o.cargando = /CHARG/i.test(h.battery_state || ""); o.tHw = h.time; o.ahorro = !!h.power_saving_zone_id }
     const q = await seguro("/device_pos_report/" + p.id)
     if (q && Array.isArray(q.latlong)) o.pos = { lat: q.latlong[0], lon: q.latlong[1], t: q.time, prec: q.pos_uncertainty, sensor: q.sensor_used || null }
@@ -2795,6 +2828,7 @@ async function saludPerros(tok, lista) {
       let o = null
       try { o = await req.loadJSON() } catch (e) { o = null }
       const st = req.response ? req.response.statusCode : 0
+      contarPeticion(st === 429)
       crudo[p.id] = { st, o }
       if (st === 429) break
       if (!o || st >= 400) continue
@@ -5651,7 +5685,7 @@ function textoCopia() {
   var dias = (Date.now() - t) / 86400000;
   return { txt: '💾 Copia en iCloud: <b>' + haceTxt(t / 1000) + '</b> ' + (dias > 3 ? '⚠️' : '✅') + (dias > 3 ? ' · hace días que no se copia: abre Más › Ajustes › Copia de seguridad y toca «Probar»' : ''), vieja: dias > 3, dias: dias };
 }
-function pintarCopiaLin() { try { var e = $('copiaLin'); if (e) e.innerHTML = textoCopia().txt; } catch (e) {} }
+function pintarCopiaLin() { try { var e = $('copiaLin'); if (!e) return; var P = AHORA && AHORA.pets; e.innerHTML = textoCopia().txt + (P ? '<br>📡 Preguntas a Tractive hoy: <b>' + P.n + '</b> · ' + (P.cortes ? '⚠️ <b>' + P.cortes + (P.cortes === 1 ? ' corte' : ' cortes') + '</b> por pedir demasiado' : 'sin cortes ✅') + (P.ayer ? ' · ayer ' + P.ayer.n + (P.ayer.cortes ? ' (' + P.ayer.cortes + ' cortes)' : '') : '') : ''); } catch (e) {} }
 function batBajas() { return ((AHORA && AHORA.collares) || []).filter(function (x) { return PERROS[x.id] && x.bateria != null && x.bateria <= 35 && !x.cargando; }).map(function (x) { return nomC(PERROS[x.id]) + ' al ' + x.bateria + ' %'; }); }
 function kmEstimado(l) { return l.reduce(function (s, x) { var seg = x.n > 1 ? (x.fin - x.inicio) / x.n : 999; return s + x.km / factorEst(seg); }, 0); }
 function pintarPerrosDia(r) {
@@ -9013,7 +9047,7 @@ window.cmdRes = function (r) {
   if (ok) { toast(r[3] || (k === 'led' ? (c[k] ? '💡 Luz encendida' : 'Luz apagada') : (c[k] ? '🔔 Pitando' : 'Pitido parado'))); return; }
   c[k] = !c[k]; toast(r[3]); repintarCmd();
 };
-window.ponerAhora = function (d) { AHORA = d; if (TAB === 'llamar') setTimeout(pintarLuz, 0); if (TAB === 'directo' && !VIVO) setTimeout(pintarDirInicio, 0); pintarAhora(); pintarCtrl(); pintarMarcadores(); if (S.tipo === 'dia' && S.off === 0) pintarDiario(rango('dia', 0)); if (VIVO) { ultimaConocida(); pintarVivo(); } };
+window.ponerAhora = function (d) { AHORA = d; try { if (TAB === 'collares') pintarCopiaLin(); } catch (e) {} if (TAB === 'llamar') setTimeout(pintarLuz, 0); if (TAB === 'directo' && !VIVO) setTimeout(pintarDirInicio, 0); pintarAhora(); pintarCtrl(); pintarMarcadores(); if (S.tipo === 'dia' && S.off === 0) pintarDiario(rango('dia', 0)); if (VIVO) { ultimaConocida(); pintarVivo(); } };
 window.ponerYo = function (d) { ponerYoDesde(d); };
 
 // ---------- paseo en directo ----------
@@ -13217,7 +13251,7 @@ async function principal() {
     if (leerResumen && hayPanel) { leerResumen = false; const tx = textoSemana(guardado); if (tx) { try { Speech.speak(tx) } catch (e) {} } }
     for (const m of cola) {
       if (m.tipo === "corr") lista = m.lista
-      else if (m.tipo === "refrescar") { refrescar = true; ultEstado = 0 }
+      else if (m.tipo === "refrescar") { refrescar = true; ultEstado = 0; borrarCacheAbierta() }
       else if (m.tipo === "lugares") lugares = m.lista
       else if (m.tipo === "ahora") { ultEstado = 0; if (bloqueado() || vivo) tuUbicacion(false).catch(() => {}) }
       else if (m.tipo === "yoRapido") {
@@ -13737,7 +13771,7 @@ async function principal() {
       try { emp = (await revisarCollares(collares, lista)) || [] } catch (e) {}
       try { const es = leerJSON(F_ESTADO, {}) || {}; EN_MARCHA = Object.keys(es.mov || {}).some(k => es.mov[k]) } catch (e) {}
       if (emp.length && !vivo && abierto && hayPanel) await js("typeof ofrecerPaseo==='function'&&ofrecerPaseo(" + JSON.stringify(emp) + "," + (emp.dudoso ? "true" : "false") + ")")
-      if (abierto && hayPanel) await js("ponerAhora(" + JSON.stringify({ t: Date.now(), collares }) + ")")
+      if (abierto && hayPanel) await js("ponerAhora(" + JSON.stringify({ t: Date.now(), collares, pets: petsHoy() }) + ")")
       if (abierto && hayPanel) await js("ponerTiempo(" + JSON.stringify(leerJSON(F_TIEMPO, null)) + ")")
     } catch (e) { if (e.limite) anotarLimite(e); if (e.auth) Keychain.remove(KC + "token") }
     await tuUbicacion(false)
@@ -13874,6 +13908,7 @@ async function principal() {
       const pedir = final || (!vivo.tras429 && Date.now() - (vivo.ultPedido || 0) > (tractiveTenso() ? 90000 : 50000) * ritmo() * (vivo.todosQuietos ? 2 : 1)) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
       if (final && vivo.pausa) { (vivo.pausas = vivo.pausas || []).push([vivo.pausa, Date.now()]); vivo.pausa = 0 }
       const d = await vivoDatos(tk, lista, vivo.inicio, vivo.rastro, !pedir, vivo.pausas)
+      if (!vivo) return // v121: el directo se cerró mientras se esperaba a Tractive (error «vivo.ultPedido» de v120)
       if (pedir) vivo.ultPedido = Date.now()
       vivo.ultD = d
       // v115: la última recogida al terminar (final) no puede quitar la marca «fin»: si no, al cerrar la app mientras apaga luces o avisa, se volvía a ofrecer «Seguir» un paseo ya terminado
@@ -13933,7 +13968,7 @@ async function principal() {
     if (!on) escribirDirecto({ fin: true, t: Date.now() })
     // Al terminar, lo primero es borrar la marca de «paseo en marcha»: si no, al cerrar la app antes de que
     // acabe de recoger los últimos datos (o si Tractive da error), la próxima vez el paseo se reanudaba solo
-    if (!on) { cerrarMarcaVivo(); quitarAvisos(["guardiaVivo"]).catch(() => {}) }
+    if (!on) { cerrarMarcaVivo(); borrarCacheAbierta(); quitarAvisos(["guardiaVivo"]).catch(() => {}) }
     try {
       if (on && !vivo) { vivo = { inicio: inicio || Date.now(), rastro: {}, liveOn: Date.now() }; VIVO_ON = true; ultRapido = 0; ultVivo = Date.now() - 10000 }
       const tk = await login(), lista = await perrosCache(tk)
@@ -13957,7 +13992,7 @@ async function principal() {
         if (recargaPendiente && guardado && abierto && modo === "archivo") { recargaPendiente = false; try { escribirDatosPanel(guardado); await js("recargarDatos()") } catch (e) {} }
         if (abierto) esperar(5000).then(() => { if (abierto && !vivo) sincronizar(true) })
         // v119: los collares a veces suben con retraso posiciones que guardaron sin cobertura: otra recogida a los 10 min
-        if (abierto) esperar(600000).then(() => { if (abierto && !vivo) { traza("Recogida de posiciones atrasadas tras el directo"); sincronizar(true) } }) }
+        if (abierto) esperar(600000).then(() => { if (abierto && !vivo) { traza("Recogida de posiciones atrasadas tras el directo"); borrarCacheAbierta(); sincronizar(true) } }) }
     } catch (e) {
       diagV.err = "Al empezar: " + e.message
       if (!on) { // aunque falle algo al cerrar, el paseo queda terminado y se deja de preguntar a Tractive
@@ -14057,7 +14092,7 @@ async function principal() {
     // v120: si los dos llevan 3 min quietos, se pregunta a Tractive 3 veces menos (ahorra batería del móvil y de los collares)
     const lentoV = vivo && vivo.todosQuietos && Date.now() - vivo.inicio > 180000 ? 3 : 1
     if (vivo && Date.now() - ultVivo > 6000) tickVivo()
-    else if (vivo && Date.now() - ultRapido > (tractiveTenso() ? 15000 : (Date.now() - vivo.inicio < 180000 ? 8000 : 10000)) * ritmo() * lentoV) rapidoVivo() // v75: antes 6-8 s (10 s con límite): Tractive cortaba a menudo
+    else if (vivo && Date.now() - (vivo.ultPedido || 0) > 8000 && Date.now() - ultRapido > (tractiveTenso() ? 15000 : (Date.now() - vivo.inicio < 180000 ? 8000 : 10000)) * ritmo() * lentoV) rapidoVivo() // v75: antes 6-8 s (10 s con límite): Tractive cortaba a menudo
   }
   // Al cerrar con el directo puesto se avisa a Tractive, pero como mucho 6 s: si no, el script se quedaba colgado por detrás
   if (vivo) { try { await quitarAvisos(["guardiaVivo"]) } catch (e) {} try { await Promise.race([(async () => { const tk = await login(); await vivoComando(tk, await perrosCache(tk), false) })(), esperar(6000)]) } catch (e) {} }
