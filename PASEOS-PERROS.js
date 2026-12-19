@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "114"
+const VERSION_APP = "115"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -13627,7 +13627,8 @@ async function principal() {
       const d = await vivoDatos(tk, lista, vivo.inicio, vivo.rastro, !pedir)
       if (pedir) vivo.ultPedido = Date.now()
       vivo.ultD = d
-      try { if (vivo && d && d.length) guardarJSON(F_VIVO, { inicio: vivo.inicio, t: Date.now(), perros: d.map(x => ({ id: x.id, km: x.km, mov: x.mov, velMax: x.velMax, velMedia: x.velMedia, n: x.n, u: x.ultimo ? [x.ultimo.lat, x.ultimo.lon] : null })) }) } catch (e) {}
+      // v115: la última recogida al terminar (final) no puede quitar la marca «fin»: si no, al cerrar la app mientras apaga luces o avisa, se volvía a ofrecer «Seguir» un paseo ya terminado
+      try { if (vivo && d && d.length) { const v0 = leerJSON(F_VIVO, null), fin = (v0 && v0.inicio === vivo.inicio && v0.fin) || (final ? Date.now() : 0), nv = { inicio: vivo.inicio, t: Date.now(), perros: d.map(x => ({ id: x.id, km: x.km, mov: x.mov, velMax: x.velMax, velMedia: x.velMedia, n: x.n, u: x.ultimo ? [x.ultimo.lat, x.ultimo.lon] : null })) }; if (fin) nv.fin = fin; guardarJSON(F_VIVO, nv) } } catch (e) {}
       if (abierto) await js("ponerVivo(" + JSON.stringify({ perros: d }) + ")")
       if (Date.now() - ultDirectoEscrito > 25000) {
         ultDirectoEscrito = Date.now()
@@ -13680,7 +13681,7 @@ async function principal() {
             await sincCompartido([{ t: Date.now(), por: u0.yoNombre, txt: u0.yoNombre + " ha terminado el paseo", det: res.join(" · ") || "Paseo terminado" }])
             await js("ponerUsr(" + JSON.stringify(leerUsr()).replace(/</g, "\u003c") + ")")
           }
-        } catch (e) {} { const Lz = lucesLeer(); const enc = lista.filter(p => (Lz[p.id] && Lz[p.id].on) || vivo.luz); for (let i = 0; i < 3 && enc.length; i++) { const res = await Promise.all(enc.map(p => get("/tracker/" + p.id + "/command/led_control/off", tk, true).then(() => { lucesPoner(p.id, false, false); return p.id }).catch(() => null))); for (const id of res) if (id) enc.splice(enc.findIndex(p => p.id === id), 1); if (enc.length) await esperar(10000) } if (enc.length) await js("toast(" + JSON.stringify("💡 No pude apagar la luz de " + enc.map(p => nomBonito(p.nombre)).join(" y ") + ": apágala en Llamar") + ")") } vivo = null; VIVO_ON = false; pausaVivo = 0; fallosVivo = 0; try { if (fm.fileExists(F_VIVO)) fm.remove(F_VIVO) } catch (e) {} await vivoComando(tk, lista, false)
+        } catch (e) {} { const Lz = lucesLeer(); const enc = lista.filter(p => (Lz[p.id] && Lz[p.id].on) || vivo.luz); for (let i = 0; i < 3 && enc.length; i++) { const res = await Promise.all(enc.map(p => get("/tracker/" + p.id + "/command/led_control/off", tk, true).then(() => { lucesPoner(p.id, false, false); return p.id }).catch(() => null))); for (const id of res) if (id) enc.splice(enc.findIndex(p => p.id === id), 1); if (enc.length) await esperar(10000) } if (enc.length) await js("toast(" + JSON.stringify("💡 No pude apagar la luz de " + enc.map(p => nomBonito(p.nombre)).join(" y ") + ": apágala en Llamar") + ")") } vivo = null; VIVO_ON = false; pausaVivo = 0; fallosVivo = 0; cerrarMarcaVivo(); await vivoComando(tk, lista, false)
         if (recargaPendiente && guardado && abierto && modo === "archivo") { recargaPendiente = false; try { escribirDatosPanel(guardado); await js("recargarDatos()") } catch (e) {} }
         if (abierto) esperar(5000).then(() => { if (abierto && !vivo) sincronizar(true) }) }
     } catch (e) {
