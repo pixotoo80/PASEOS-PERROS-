@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "109"
+const VERSION_APP = "110"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -409,7 +409,7 @@ function aplicarEdic(datos, lista) {
 function leerUsr() {
   const u = leerJSON(F_USR, {}) || {}
   u.objetivo = u.objetivo || {}; u.cartilla = u.cartilla || {}; u.notif = u.notif || {}; u.yo = u.yo || {}
-  u.avisos = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, lluvia: true, caza: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false }, u.avisos || {})
+  u.avisos = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, lluvia: true, caza: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true }, u.avisos || {})
   return u
 }
 function guardarUsr(u) { guardarJSON(F_USR, u) }
@@ -791,7 +791,69 @@ async function avisarMedidas() {
   u.notif.medidas10 = Date.now(); guardarUsr(u)
   await avisar("medidas10", "📏 Ya hay " + M.n + " paseos medidos", "Sin directo, el collar ve más o menos el " + Math.round(M.r120 * 100) + " % de los km (con una posición cada 2 min). Los km contados no cambian. Si quieres ver también los estimados en cada perro, actívalo en Más › Objetivos y avisos › «Ver km estimados sin directo».")
 }
+// v110: si ayer, yendo juntos, uno sumó bastantes más km que el otro, se avisa una vez con la causa más probable.
+// Nunca se igualan ni se copian km: solo se dice dónde mirar (y el resumen diario a GitHub lleva el ⚠️ para arreglar el cálculo).
+function separadosDia(datos, dia) {
+  if (!datos || !datos.perros || datos.perros.length !== 2) return null
+  const st = datos.perros.map(p => {
+    const l = datos.paseos.filter(x => x.perro === p.id && x.dia === dia), ok = l.filter(x => x.estado === "ok")
+    const seg = ok.reduce((a, x) => a + Math.max(0, x.fin - x.inicio), 0), pts = ok.reduce((a, x) => a + (x.n || 0), 0)
+    return { p, km: ok.reduce((a, x) => a + x.km, 0), mov: ok.reduce((a, x) => a + (x.mov != null ? x.mov : x.fin - x.inicio), 0), cada: pts ? seg / pts : null,
+      coche: l.filter(x => x.estado === "coche").reduce((a, x) => a + x.km, 0), no: l.reduce((a, x) => a + (x.kmNo || 0), 0) }
+  })
+  const [a, b] = st, d = Math.abs(a.km - b.km), mx = Math.max(a.km, b.km)
+  if (!(a.km > 0 && b.km > 0) || d < 3 || d < 0.4 * mx) return null
+  const menos = a.km < b.km ? a : b, mas = menos === a ? b : a, n = x => nomBonito(x.p.nombre), f = v => v.toFixed(1).replace(".", ",")
+  let causa = "no se ve una causa clara; queda apuntado para revisar el cálculo"
+  if (menos.coche - mas.coche >= 1) causa = "a " + n(menos) + " se le quitaron " + f(menos.coche - mas.coche) + " km más como coche"
+  else if (menos.no - mas.no >= 1) causa = "a " + n(menos) + " no se le contaron " + f(menos.no - mas.no) + " km por saltos del GPS"
+  else if (menos.cada && mas.cada && menos.cada > mas.cada * 1.5) causa = "el collar de " + n(menos) + " mandó menos posiciones (una cada " + Math.round(menos.cada) + " s frente a " + Math.round(mas.cada) + " s)"
+  else if (menos.mov < mas.mov * 0.7) causa = "su collar le ve menos tiempo en marcha (" + Math.round(menos.mov / 60) + " min frente a " + Math.round(mas.mov / 60) + ")"
+  else if (mas.cada && menos.cada && mas.cada > menos.cada * 1.5) causa = "el collar de " + n(mas) + " mandó menos posiciones y puede que le sobren km por saltos"
+  return n(mas) + " " + f(mas.km) + " km y " + n(menos) + " " + f(menos.km) + " km yendo juntos: no cuadra. Lo más probable: " + causa + "."
+}
+async function avisarSeparados(datos) {
+  const u = leerUsr(), ayer = isoDia(new Date(Date.now() - 86400000))
+  if (u.notif.separados === ayer) return
+  const txt = separadosDia(datos, ayer)
+  u.notif.separados = ayer; guardarUsr(u)
+  if (txt && u.avisos.separados !== false) await avisar("separados", "⚠️ Los km de ayer no cuadran", txt)
+}
+// v110: aviso de collar que falla. Como van juntos, se compara un collar con el otro: posiciones por hora en los paseos
+// de los 3 últimos días frente a las 2 semanas anteriores. Si uno ha bajado a menos de la mitad respecto al otro, o lleva
+// más de 12 h sin mandar posición mientras el otro sí, se avisa (como mucho cada 3 días por collar).
+function collarFalla(datos) {
+  if (!datos || !datos.perros || datos.perros.length !== 2) return []
+  const hoy = new Date(), d3 = isoDia(new Date(hoy - 3 * 86400000)), d17 = isoDia(new Date(hoy - 17 * 86400000)), out = []
+  const tasa = (pid, a, b) => { const l = datos.paseos.filter(x => x.perro === pid && x.estado === "ok" && x.dia >= a && x.dia < b); const h = l.reduce((s, x) => s + Math.max(0, x.fin - x.inicio), 0) / 3600; return h >= 0.5 ? l.reduce((s, x) => s + (x.n || 0), 0) / h : null }
+  const [A, B] = datos.perros, hoyS = isoDia(new Date(hoy.getTime() + 86400000))
+  const rAhora = [tasa(A.id, d3, hoyS), tasa(B.id, d3, hoyS)], rAntes = [tasa(A.id, d17, d3), tasa(B.id, d17, d3)]
+  if (rAhora.every(v => v) && rAntes.every(v => v)) {
+    for (const i of [0, 1]) {
+      const ahora = rAhora[i] / rAhora[1 - i], antes = rAntes[i] / rAntes[1 - i]
+      if (ahora < 0.5 && antes >= 0.75) out.push({ p: datos.perros[i], txt: "Estos 3 días su collar manda un " + Math.round((1 - ahora / antes) * 100) + " % menos de posiciones de lo normal (comparado con el de " + nomBonito(datos.perros[1 - i].nombre) + ", que va con él). Mira que esté bien puesto, cargado y con cobertura: si no, perderá km." })
+    }
+  }
+  try {
+    const est = leerJSON(F_ESTADO, {}) || {}, pos = est.pos || {}, t = [A, B].map(p => pos[p.id] ? pos[p.id][2] * 1000 : 0), ya = Date.now()
+    for (const i of [0, 1]) if (t[i] && t[1 - i] && ya - t[i] > 12 * 3600000 && ya - t[1 - i] < 2 * 3600000 && !out.some(o => o.p === datos.perros[i]))
+      out.push({ p: datos.perros[i], txt: "Su collar lleva " + Math.round((ya - t[i]) / 3600000) + " h sin mandar su posición y el de " + nomBonito(datos.perros[1 - i].nombre) + " sí la manda. ¿Está apagado, sin batería o en la zona de ahorro?" })
+  } catch (e) {}
+  return out
+}
+async function avisarCollarFalla(datos) {
+  const u = leerUsr(), ahora = Date.now()
+  for (const o of collarFalla(datos)) {
+    const k = "falla_" + o.p.id
+    if (u.notif[k] && ahora - u.notif[k] < 3 * 86400000) continue
+    u.notif[k] = ahora
+    if (u.avisos.collarFalla !== false) await avisar(k, "📡 El collar de " + nomBonito(o.p.nombre) + " puede estar fallando", o.txt)
+  }
+  guardarUsr(u)
+}
 async function avisosExtra(datos) {
+  try { await avisarSeparados(datos) } catch (e) {}
+  try { await avisarCollarFalla(datos) } catch (e) {}
   try { await avisarRecords(datos) } catch (e) {}
   try { await avisarDueloMes(datos) } catch (e) {}
   try { await avisarMedidas() } catch (e) {}
@@ -3398,6 +3460,14 @@ body.dia #mapa{height:52vh}
 .ajGrp{border-top:1px solid var(--line);margin-top:4px}.ajGrp>summary{list-style:none;cursor:pointer;padding:14px 2px;font-size:14px;font-weight:800;display:flex;justify-content:space-between;align-items:center}.ajGrp>summary::-webkit-details-marker{display:none}.ajGrp>summary:after{content:'›';font-size:20px;color:var(--dim);transition:transform .2s;transform:rotate(90deg)}.ajGrp[open]>summary:after{transform:rotate(-90deg)}.ajGrp[open]{padding-bottom:8px}
 .secAv{font-size:12px;font-weight:800;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin:22px 4px 8px}
 .hEst{margin-top:3px;font-size:11.5px;color:var(--sub);font-weight:600}
+.fd{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0;background:#8a8f98}
+.fd.v{background:#34C759}.fd.a{background:#FFB020}.fd.r{background:#FF453A}
+.hFiab{margin-top:4px;font-size:11.5px;font-weight:600;color:var(--sub)}
+.exD{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.exD b{font-size:13.5px}
+.exD .exP{display:flex;gap:8px;margin-top:3px;flex-wrap:wrap}
+.exD .exP span{flex:1 1 140px;min-width:0}
+.exD .exM{margin-top:3px;color:var(--sub);font-size:12px}
 .dmom{display:flex;align-items:center;gap:10px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:9px 2px;text-align:left;color:var(--txt)}
 .dico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:16px;flex:none}
 .dmom div{flex:1;min-width:0}.dmom b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dmom span{display:block;font-size:12px;color:var(--sub);margin-top:1px}
@@ -4459,6 +4529,14 @@ body.dia #mapa{height:52vh}
 .ajGrp{border-top:1px solid var(--line);margin-top:4px}.ajGrp>summary{list-style:none;cursor:pointer;padding:14px 2px;font-size:14px;font-weight:800;display:flex;justify-content:space-between;align-items:center}.ajGrp>summary::-webkit-details-marker{display:none}.ajGrp>summary:after{content:'›';font-size:20px;color:var(--dim);transition:transform .2s;transform:rotate(90deg)}.ajGrp[open]>summary:after{transform:rotate(-90deg)}.ajGrp[open]{padding-bottom:8px}
 .secAv{font-size:12px;font-weight:800;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin:22px 4px 8px}
 .hEst{margin-top:3px;font-size:11.5px;color:var(--sub);font-weight:600}
+.fd{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0;background:#8a8f98}
+.fd.v{background:#34C759}.fd.a{background:#FFB020}.fd.r{background:#FF453A}
+.hFiab{margin-top:4px;font-size:11.5px;font-weight:600;color:var(--sub)}
+.exD{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.exD b{font-size:13.5px}
+.exD .exP{display:flex;gap:8px;margin-top:3px;flex-wrap:wrap}
+.exD .exP span{flex:1 1 140px;min-width:0}
+.exD .exM{margin-top:3px;color:var(--sub);font-size:12px}
 .dmom{display:flex;align-items:center;gap:10px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:9px 2px;text-align:left;color:var(--txt)}
 .dico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:16px;flex:none}
 .dmom div{flex:1;min-width:0}.dmom b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dmom span{display:block;font-size:12px;color:var(--sub);margin-top:1px}
@@ -5244,7 +5322,7 @@ function paseosEn(r, ok, perro) {
 // El tiempo y todo lo que depende de él (calor, mejores horas, temporada de procesionaria y garrapatas) va en su pestaña
 var CARTAS_TIEMPO = ['tiempoCard', 'semanaCard', 'tempCard', 'procCard'];
 // v106: el Duelo, justo debajo de los km de cada uno (petición del usuario: más arriba, más visible)
-var CARTAS_HOY = ['saludoCard', 'wrapCard', 'perrosDia', 'dueloCard', 'kmDeCard', 'tareasCard', 'raroCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'ahoraCard'];
+var CARTAS_HOY = ['saludoCard', 'wrapCard', 'perrosDia', 'dueloCard', 'kmDeCard', 'exCard', 'tareasCard', 'raroCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'ahoraCard'];
 function layout() {
   var dia = S.tipo === 'dia';
   document.body.classList.toggle('dia', dia);
@@ -5252,7 +5330,7 @@ function layout() {
     : dia ? ['revCard', 'resumen', 'grafDiaCard', 'paseosCard', 'descCard']
     : (S.tipo === 'semana' || S.tipo === 'mes') ? ['revCard', 'resumen', 'duelo2Card', 'vsCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'diasCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard', 'descCard']
     : ['resumen', 'duelo2Card', 'vsCard', 'libroCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'medCard', 'compCard', 'diasCard', 'recsCard', 'favCard', 'lugStatCard', 'yoCard', 'descCard'];
-  ['resumen', 'vsCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'duelo2Card', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
+  ['resumen', 'vsCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'duelo2Card', 'exCard', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
     var e = $(id); if (!e) return;
     var i = orden.indexOf(id);
     e.style.display = i < 0 ? 'none' : '';
@@ -5371,6 +5449,7 @@ function pintarPerrosDia(r) {
   var h = '<div class="hoyHero" data-mapa="todos">' + anillos(ri) + '<div><div class="l">' + et + ' <span style="color:var(--dim)">›</span></div><div class="big">' + fmt(km) + '<small>km</small></div>' +
     '<div class="sub">' + (todos.length ? todos.length + (todos.length === 1 ? ' paseo' : ' paseos') + ' · ' + dur(sumaT(todos)) + ' en marcha' : 'Sin paseos todavía') + '</div>' +
     (function () { var e = kmEstimado(todos); return e > km * 1.02 + 0.05 ? '<div class="hEst">≈ ' + fmt(e) + ' km estimados con lo que el collar no ve sin directo</div>' : ''; })() +
+    (function () { try { var F = fiabDia(r.ia); if (F.c === 'n') return ''; return '<div class="hFiab" id="hFiab"><i class="fd ' + F.c + '"></i>' + (F.c === 'v' ? 'Datos fiables' : F.c === 'a' ? 'Datos con alguna duda' : 'Datos dudosos') + ' <span style="color:var(--dim)">›</span></div>'; } catch (e) { return ''; } })() +
     '<div class="rleg">' + ri.map(function (a) { return '<span data-mapa="' + a.id + '"><i style="background:' + a.color + '"></i>' + a.nombre + '<b style="margin-left:auto">' + Math.round(a.f * 100) + ' %</b></span>'; }).join('') + '<span class="rlegN" style="font-size:10.5px;color:var(--dim);font-weight:600">' + (D.perros.some(function (p) { return objetivoDe(p.id); }) ? 'de su objetivo diario' : 'de su media diaria (30 días) · pon un objetivo en Más › Objetivos y avisos') + '</span></div></div></div><div class="pdg">';
   D.perros.forEach(function (p) {
     var l = paseosEn(r, true, p.id), sd = saludDia(p.id, r.ia);
@@ -5380,6 +5459,7 @@ function pintarPerrosDia(r) {
       '<div class="n" data-ficha="' + p.id + '"><span class="dot" style="background:' + p.color + '"></span>' + p.nombre + '<span class="fi">ficha ›</span></div>' +
       '<div class="v">' + fmt(sumaKm(l)) + '<small>km</small></div>' +
       '<div class="d">' + (l.length ? l.length + (l.length === 1 ? ' paseo' : ' paseos') + ' · ' + dur(sumaT(l)) : 'Sin paseos') + '</div>' +
+      (function () { try { var F = fiabDia(r.ia).p[p.id]; return F && F.c !== 'v' && F.c !== 'n' ? '<div class="z"><i class="fd ' + F.c + '"></i>' + esc(F.t[0]) + '</div>' : ''; } catch (e) { return ''; } })() +
       (function () { if (!(((D.usr || {}).avisos || {}).kmEst)) return ''; var e = kmEstimado(l), k = sumaKm(l); return e > k * 1.02 + 0.05 ? '<div class="z">≈ ' + fmt(e) + ' km estimados</div>' : ''; })() +
       (objetivoDe(p.id) ? '<div class="z">🎯 ' + fmt(Math.min(sumaKm(l), objetivoDe(p.id))) + ' de ' + fmt(objetivoDe(p.id)) + ' km' + (S.off === 0 && rachaDe(p.id) > 1 ? ' · 🔥 ' + rachaDe(p.id) + ' días seguidos' : '') + '</div>' : '') +
       (sd && (sd.noche != null || sd.dia != null) ? '<div class="z">' + ico('moon') + fmtMin((sd.noche || 0) + (sd.dia || 0)) + (sd.calma != null ? ' · ' + ico('sofa') + fmtMin(sd.calma) : '') + '</div>' : '') +
@@ -5391,6 +5471,59 @@ function pintarPerrosDia(r) {
   Array.prototype.forEach.call(c.querySelectorAll('.pd'), function (b) {
     b.onclick = function (ev) { if (ev && ev.target && ev.target.closest && ev.target.closest('[data-ficha]')) { abrirFicha(b.getAttribute('data-p')); return; } irMapaPerro(b.getAttribute('data-p')); };
   });
+  var hf = $('hFiab'); if (hf) hf.onclick = function (ev) { ev.stopPropagation(); var e = $('exCard'); if (e) { if (PLEG.exCard) { PLEG.exCard = false; try { localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); } catch (x) {} todo(); } e.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
+}
+
+// ---------- v110: ¿Cuadran los km? Lo fiable que es cada día, por perro ----------
+// Se mira: cuántas posiciones mandó el collar en los paseos, si Tractive le ve mucho más tiempo activo del que aquí sale en marcha,
+// y si yendo juntos uno lleva bastantes más km que el otro. Nunca cambia los km: solo avisa de dónde puede haber un fallo.
+var FIAB_C = {};
+function fiabDia(dia) {
+  var k = dia + '|' + D.paseos.length + '|' + (D.generado || '') + '|' + CORR.length;
+  if (FIAB_C[dia] && FIAB_C[dia].k === k) return FIAB_C[dia].v;
+  var nivel = { n: 0, v: 1, a: 2, r: 3 }, peor = function (a, b) { return nivel[b] > nivel[a] ? b : a; }, out = { c: 'n', p: {}, t: [] }, kms = [];
+  D.perros.forEach(function (p) {
+    var l = D.paseos.filter(function (x) { return x.perro === p.id && x.dia === dia && x.estado === 'ok'; });
+    var km = sumaKm(l), seg = l.reduce(function (a, x) { return a + Math.max(0, x.fin - x.inicio); }, 0), pts = l.reduce(function (a, x) { return a + (x.n || 0); }, 0);
+    var mov = sumaT(l) / 60, sd = saludDia(p.id, dia), act = sd && sd.activo != null ? sd.activo : null, f = { c: 'n', t: [], km: km, mov: mov, act: act, cada: pts ? seg / pts : null };
+    if (l.length) f.c = 'v';
+    if (l.length && pts && seg / pts > 400) { f.c = 'r'; f.t.push('Muy pocas posiciones: una cada ' + Math.round(seg / pts / 60) + ' min'); }
+    else if (l.length && pts && seg / pts > 150) { f.c = peor(f.c, 'a'); f.t.push('Pocas posiciones (una cada ' + fmt(seg / pts / 60, 1) + ' min): sin directo el collar ve menos km'); }
+    if (act != null && act >= 60 && !l.length) { f.c = 'r'; f.t.push('Tractive le ve ' + Math.round(act) + ' min activo y aquí no hay paseos'); }
+    else if (act != null && act >= 45 && l.length && mov < act * 0.3) { f.c = peor(f.c, 'a'); f.t.push('Tractive le ve ' + Math.round(act) + ' min activo y aquí solo ' + Math.round(mov) + ' min en marcha'); }
+    if (f.c === 'v') f.t.push('Datos fiables');
+    out.p[p.id] = f; out.c = peor(out.c, f.c); if (km > 0) kms.push({ p: p, km: km });
+  });
+  if (kms.length === 2) {
+    var a = kms[0], b = kms[1], d = Math.abs(a.km - b.km), mx = Math.max(a.km, b.km), menos = a.km < b.km ? a : b, mas = menos === a ? b : a;
+    var txt = esc(nomC(mas.p)) + ' lleva ' + fmt(d) + ' km más que ' + esc(nomC(menos.p)) + ' y suelen ir juntos';
+    if (d >= 3 && d >= 0.4 * mx) { out.c = 'r'; out.t.push(txt); }
+    else if (d >= 1.5 && d >= 0.25 * mx) { out.c = peor(out.c, 'a'); out.t.push(txt); }
+  }
+  FIAB_C[dia] = { k: k, v: out };
+  return out;
+}
+function pintarExactitud() {
+  var c = $('exC'); if (!c) return;
+  var h = '', h2 = '', mal = 0, vis = 0;
+  for (var i = 0; i < 7; i++) {
+    var dia = iso(sumarDias(HOY, -i)), F = fiabDia(dia);
+    if (F.c === 'n') continue;
+    if (F.c !== 'v') mal++;
+    var fila = '<div class="exD"><b><i class="fd ' + F.c + '"></i>' + (i === 0 ? 'Hoy' : i === 1 ? 'Ayer' : esc(fechaCorta(dia))) + '</b>' +
+      '<div class="exP">' + D.perros.map(function (p) {
+        var f = F.p[p.id]; if (!f) return '';
+        return '<span><b style="color:' + p.color + '">' + esc(nomC(p)) + '</b> ' + fmt(f.km) + ' km · ' + Math.round(f.mov) + ' min en marcha' + (f.act != null ? ' · Tractive ' + Math.round(f.act) + ' min activo' : '') + '</span>';
+      }).join('') + '</div>' +
+      (function () { var t = F.t.slice(); D.perros.forEach(function (p) { var f = F.p[p.id]; if (f && f.c !== 'v' && f.c !== 'n') f.t.forEach(function (x) { t.push(esc(nomC(p)) + ': ' + x); }); }); return t.length ? '<div class="exM">' + t.join(' · ') + '</div>' : ''; })() +
+      '</div>';
+    // a la vista: los 2 últimos días con datos y cualquiera con dudas; el resto, plegado
+    if (vis < 2 || F.c !== 'v') { h += fila; vis++; } else h2 += fila;
+  }
+  if (h2) h += '<details class="dDet"><summary>Ver los demás días</summary>' + h2 + '</details>';
+  $('exSub').textContent = h ? (mal ? mal + (mal === 1 ? ' día con dudas' : ' días con dudas') + ' en 7' : 'los 7 días bien') : '';
+  c.innerHTML = (h || '<div class="dim">Aún no hay paseos esta semana.</div>') +
+    '<div class="hpie" style="margin:8px 0 0">🟢 fiable · 🟡 alguna duda · 🔴 dudoso. Tractive no da sus km a otras apps: da los minutos que le ve activo, y aquí se comparan con el tiempo en marcha de los paseos. Los km nunca se cambian ni se igualan entre los dos: esto solo dice dónde mirar.</div>';
 }
 
 // ---------- Ficha de cada perro: todo lo suyo en una página (km, récords, Duelo, descanso y cartilla) ----------
@@ -10164,7 +10297,7 @@ function todo() {
   pintarCabecera(r); pintarChips(); pintarHero(r, ok); pintarKpis(r, ok); pintarPerrosDia(r); try { pintarKmDe(r); } catch (e) {}
   pintarGrafica(r, ok); pintarDias(r, ok); pintarRecords(r, ok); pintarMapa(r, ok); pintarListas(r, ok);
   pintarSalud(r); pintarLugCard(); pintarCtrl(); pintarGraficaDia(r);
-  pintarRevisar(); pintarComparativa(r); pintarYo(r); pintarLugStats(r); pintarDiario(r); pintarTiempo(); pintarTendencias(); pintarNotas(r); pintarFavoritas(); pintarMedallas(r); pintarApuesta(); try { pintarDuelo(r); } catch (e) {} pintarLibro(r); pintarCarga(); pintarTareas(); pintarSaludo(); pintarTemporada(); pintarSemanaHoras();
+  pintarRevisar(); pintarComparativa(r); pintarYo(r); pintarLugStats(r); pintarDiario(r); pintarTiempo(); pintarTendencias(); pintarNotas(r); pintarFavoritas(); pintarMedallas(r); pintarApuesta(); try { pintarDuelo(r); } catch (e) {} try { pintarExactitud(); } catch (e) {} pintarLibro(r); pintarCarga(); pintarTareas(); pintarSaludo(); pintarTemporada(); pintarSemanaHoras();
   // Lo que más cuesta calcular va un instante después: así la pantalla sale al momento
   var vez = ++PINTA_VEZ;
   setTimeout(function () {
@@ -11219,7 +11352,7 @@ setInterval(function () { try { pintarBiciFab(); } catch (e) {} }, 60000);
 // ---------- Objetivos y avisos ----------
 var AJ = null;
 function pintarAjustes() {
-  var u = D.usr || {}, av = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false }, u.avisos || {});
+  var u = D.usr || {}, av = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true }, u.avisos || {});
   if (!AJ) AJ = { objetivo: Object.assign({}, u.objetivo || {}), avisos: av };
   var a = AJ.avisos;
   var sw = function (k, t, sub) { return '<button class="ajSw' + (a[k] ? ' on' : '') + '" data-sw="' + k + '"><span><b>' + t + '</b><em>' + sub + '</em></span><i></i></button>'; };
@@ -11245,7 +11378,9 @@ function pintarAjustes() {
     '<div class="ajFila"><span><b>Aviso de batería baja</b><em>Cuando un collar baje de este nivel</em></span><div class="ajHoras" style="margin:0">' + [0, 10, 20, 30].map(function (b) { return '<button data-bat="' + b + '"' + ((a.bateria || 0) === b ? ' class="on"' : '') + '>' + (b ? b + ' %' : 'No') + '</button>'; }).join('') + '</div></div>' +
     sw('zonas', 'Aviso si salen de casa', 'Marca tu casa en el mapa con «📍 Lugar» → «🏠 Casa»') +
     sw('cargar', 'Recordatorio de carga al llegar a casa', 'Si a un collar le queda poca batería para el próximo paseo') +
+    sw('separados', 'Aviso si los km no cuadran', 'Por la mañana, si ayer uno sumó bastantes más km que el otro yendo juntos, con la causa más probable. Nunca se igualan los km') +
     sw('kmEst', 'Ver km estimados sin directo', 'Junto a los km de cada perro, cuántos serían contando lo que el collar no ve sin directo. Sale cuando ya hay 10 paseos medidos con el directo (' + ((D.medKm || {}).n || 0) + ' de 10). Los km contados no cambian') +
+    sw('collarFalla', 'Aviso si un collar falla', 'Si uno manda muchas menos posiciones que el otro de lo normal, o lleva más de 12 h sin mandar nada') +
     sw('actividad', 'Aviso cuando empiecen a moverse', 'Aunque no tengas el directo: te avisa (y habla si la app está abierta) cuando los collares detectan que se han puesto en marcha') +
     '<div class="ajSec">🩺 Salud</div>' +
     sw('cartilla', 'Recordatorios de la cartilla', 'Vacunas y desparasitaciones') +
@@ -11881,10 +12016,11 @@ $('dSig').onclick = function () { if (SOFF > 0) { SOFF--; pintarDescanso(); } };
   var des = $('tabDescanso'), salud = $('crudo') ? $('crudo').parentNode : null;
   if (des && salud && $('desc2')) des.insertBefore(salud, $('desc2').nextSibling);
   var mas = $('tabCollares'), col = $('ahora2') ? $('ahora2').parentNode : null, diag = $('diag') ? $('diag').parentNode : null;
-  // v107: primero lo de cada día; lo técnico (Strava, comprobación de datos, registro de errores) al final, en «Avanzado»
-  [col, $('familiaCard'), $('emCard'), $('lugCard'), $('ajCard'), $('temaCard'), $('histCard')].forEach(function (e) { if (e && mas) mas.appendChild(e); });
+  // v107: primero lo de cada día; lo técnico (Strava, comprobación de datos) al final, en «Avanzado»
+  // v110: los arreglos automáticos (Reparar ahora y lo ya arreglado), arriba del todo, como pidió el usuario
+  [$('errCard'), col, $('familiaCard'), $('emCard'), $('lugCard'), $('ajCard'), $('temaCard'), $('histCard')].forEach(function (e) { if (e && mas) mas.appendChild(e); });
   if (mas) { var av = document.createElement('div'); av.className = 'secAv'; av.textContent = 'Avanzado'; mas.appendChild(av); }
-  [$('stravaCard'), diag, $('errCard')].forEach(function (e) { if (e && mas) mas.appendChild(e); });
+  [$('stravaCard'), diag].forEach(function (e) { if (e && mas) mas.appendChild(e); });
   if ($('lugCard')) $('lugCard').style.display = '';
 })();
 // ---------- Aspecto: temas de color, forma y letra (se guarda y se aplica al abrir) ----------
@@ -12081,7 +12217,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="raroCard"><h2>Un aviso de salud <span class="sub">comparado con lo normal</span></h2><div id="raro"></div></div>
 <div class="card" id="rutaCard"><h2>¿Cuánto tiempo tienes? <span class="sub">te propongo una ruta</span></h2><div id="rutaT"></div></div>
 <div class="card" id="olfCard"><h2>Sitios de olfateo <span class="sub">donde siempre se paran</span></h2><div id="olf"></div></div>
-<div class="card" id="dueloCard"><h2>🏆 Duelo <span class="sub" id="dueloSub"></span></h2><div id="duelo"></div></div>
+<div class="card" id="dueloCard"><h2>🏆 Duelo <span class="sub" id="dueloSub"></span></h2><div id="duelo"></div></div><div class="card" id="exCard"><h2>✅ ¿Cuadran los km? <span class="sub" id="exSub"></span></h2><div id="exC"></div></div>
 <div class="card" id="duelo2Card"><h2>🏆 Duelo del periodo <span class="sub" id="duelo2Sub"></span></h2><div id="duelo2"></div></div>
 <div class="card" id="apuCard"><h2>¿Quién andará más hoy? <span class="sub" id="apuSub"></span></h2><div id="apu"></div></div>
 <div class="card" id="explCard"><h2>Caminos nuevos <span class="sub">territorio explorado</span></h2><div id="expl"></div></div>
@@ -12102,7 +12238,7 @@ ${cabeceraLibs(libs)}
 <div class="card"><h2>Histórico <span class="sub" id="histSub"></span></h2><div class="chips infChips" id="histRap" style="margin-bottom:12px"></div><div id="hist"></div></div>
 <div class="pie">Tractive solo da el resumen del día en curso: se guarda cada vez que se abre la app o se actualiza el widget. Con el widget en la pantalla de inicio, el historial se completa solo.<br>El movimiento por horas sale del GPS del collar (en casa, con la zona de ahorro, apenas manda posiciones).</div></div>
 <div id="tabCartilla"><div class="chips" id="cartPerros" style="margin-top:0"></div><div id="cart"></div></div>
-<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🧾 Registro de errores</h2><div class="dim">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div><div style="margin-top:10px"><b style="font-size:14px">🤖 Arreglo automático</b><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div><button class="emMapa" id="repYa" style="margin-top:10px;width:100%">🔧 Reparar ahora</button><div class="dim" style="font-size:12px;margin-top:4px">Manda los errores y abre Claude con la orden ya escrita: solo tienes que pulsar enviar.</div><div style="margin-top:12px"><b style="font-size:14px">✅ Arreglados</b><div id="arrLista" class="dim" style="font-size:13px;margin-top:4px">Cargando…</div></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
+<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🤖 Arreglos automáticos</h2><div><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div><button class="emMapa" id="repYa" style="margin-top:10px;width:100%">🔧 Reparar ahora</button><div class="dim" style="font-size:12px;margin-top:4px">Manda los errores y abre Claude con la orden ya escrita: solo tienes que pulsar enviar.</div><div style="margin-top:12px"><b style="font-size:14px">✅ Arreglados</b><div id="arrLista" class="dim" style="font-size:13px;margin-top:4px">Cargando…</div></div></div><div style="margin-top:14px"><b style="font-size:14px">🧾 Registro de errores</b><div class="dim" style="font-size:12px">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
 <div class="emBtns"><button id="emPerdido" class="emRojo">🆘 Perro perdido</button><button id="emVet">🏥 Veterinarios cerca</button><button id="emSitios">💧 Fuentes y parques</button></div>
 <div id="emPerros"></div><div id="cercaLista"></div></div>
 <div class="card" id="ajCard"><h2>Objetivos y avisos <span class="sub">en este móvil</span></h2><div id="aj"></div></div>

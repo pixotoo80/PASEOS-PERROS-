@@ -114,6 +114,7 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     }
     await p.evaluate(() => irTab('hoy')); await p.waitForTimeout(800)
     if (!(await p.evaluate(() => { const c = document.getElementById('dueloCard'); return !!(c && c.offsetParent) }))) mal('el Duelo no sale en Hoy'); else bien('Duelo en Hoy')
+    if (!(await p.evaluate(() => { const c = document.getElementById('exCard'); return !!(c && c.offsetParent && document.querySelectorAll('#exC .exD').length) }))) mal('«¿Cuadran los km?» no sale en Hoy'); else bien('¿Cuadran los km? en Hoy')
     await p.evaluate(() => irTab('paseos')); await p.waitForTimeout(600)
     await p.click('button[data-t="semana"]', { force: true }); await p.waitForTimeout(1000)
     if (!(await p.evaluate(() => { const c = document.getElementById('duelo2Card'); return !!(c && c.offsetParent) }))) mal('el Duelo no sale en Actividad (semana)'); else bien('Duelo en Actividad')
