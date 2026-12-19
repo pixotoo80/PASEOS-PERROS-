@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "112"
+const VERSION_APP = "113"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -169,6 +169,7 @@ const respirar = async () => {
 }
 const HIST_PET = [], HIST_PRIO = []
 let VIVO_ON = false
+let EN_MARCHA = false // v113: algún collar se está moviendo ahora (se actualiza cada 2 min en vez de cada 5)
 let PAUSA_CMD = 0 // v80: al pulsar luz o sonido, el directo deja de preguntar unos segundos para que la orden pase la primera
 async function turno(prio) {
   if (CANCELADO) throw new Error("cancelado")
@@ -5556,7 +5557,7 @@ function pintarPerrosDia(r) {
 // y si yendo juntos uno lleva bastantes más km que el otro. Nunca cambia los km: solo avisa de dónde puede haber un fallo.
 var FIAB_C = {};
 function fiabDia(dia) {
-  var k = dia + '|' + D.paseos.length + '|' + (D.generado || '') + '|' + CORR.length;
+  var k = dia + '|' + D.paseos.length + '|' + (D.generado || '') + '|' + CORR.length + '|' + VIVO_V;
   if (FIAB_C[dia] && FIAB_C[dia].k === k) return FIAB_C[dia].v;
   var nivel = { n: 0, v: 1, a: 2, r: 3 }, peor = function (a, b) { return nivel[b] > nivel[a] ? b : a; }, out = { c: 'n', p: {}, t: [] }, kms = [];
   D.perros.forEach(function (p) {
@@ -7481,7 +7482,7 @@ function htmlReto() {
 var DUELO_IDX = null;
 function dueloIndice() {
   // Se rehace si cambian los paseos o las correcciones (lo marcado a mano como coche no cuenta)
-  var k = D.paseos.length + '|' + (D.generado || '') + '|' + CORR.map(function (c) { return c.perro + c.inicio + c.estado; }).join(',');
+  var k = D.paseos.length + '|' + (D.generado || '') + '|' + VIVO_V + '|' + CORR.map(function (c) { return c.perro + c.inicio + c.estado; }).join(',');
   if (DUELO_IDX && DUELO_IDX.k === k) return DUELO_IDX.m;
   var m = {};
   D.paseos.forEach(function (x) { if (x.estado !== 'ok') return; var c = x.dia + '|' + x.perro; (m[c] = m[c] || []).push(x); });
@@ -7533,7 +7534,7 @@ function pintarDuelo(r) {
   if (D.perros.length !== 2 || (!hoyT && (S.tipo === 'dia' || S.perro !== 'todos'))) { card.style.display = 'none'; return; }
   var A = D.perros[0], B = D.perros[1], h = '';
   if (hoyT) {
-    $('dueloSub').textContent = 'hoy';
+    $('dueloSub').textContent = D.paseos.some(function (x) { return x.vivo; }) ? 'hoy · en directo' : 'hoy';
     var x = dueloDia(iso(HOY));
     if (x) {
       h += dueloCab(x.pts[0], x.pts[1], x.g) + '<div class="dim" style="text-align:center;margin-bottom:4px">Pruebas ganadas · ' + (x.g < 0 ? 'de momento, empate' : 'va ganando <b style="color:' + (x.g === 0 ? A.color : B.color) + '">' + esc(nomC(x.g === 0 ? A : B)) + '</b>') + '</div>';
@@ -9140,9 +9141,41 @@ function terminarVivo() {
   }, 30000);
   clearInterval(tReloj); reloj(); pintarVivo();
 }
+// ---------- v113: Hoy y el Duelo de hoy, en vivo durante el directo ----------
+// Mientras el directo está encendido no se recalcula el día (para no frenar al collar), así que lo que lleva el directo
+// se suma a Hoy como un paseo «en curso» de cada perro, con sus propios km (nunca se copian de uno a otro).
+// Cuando llegan los datos de verdad tras terminar, se quita y queda solo el paseo real (sin contar dos veces).
+var VIVO_V = 0;
+function inyectarVivo() {
+  if (!D || !D.paseos) return false;
+  var antes = D.paseos.length;
+  D.paseos = D.paseos.filter(function (x) { return !x.vivo; });
+  var hubo = D.paseos.length !== antes, d = VIVO && VIVO.datos, vale = d && VIVO.inicio && (VIVO.activo || (VIVO.fin && (D.generado || 0) < VIVO.fin));
+  if (vale) {
+    var ini = Math.round(VIVO.inicio / 1000), fin = Math.round((VIVO.activo ? Date.now() : VIVO.fin) / 1000), dia = iso(new Date(VIVO.inicio));
+    (d.perros || []).forEach(function (x) {
+      if (!PERROS[x.id] || !(x.km > 0)) return;
+      // lo que ya estaba contado de este mismo rato (si se calculó justo al empezar) no se suma dos veces
+      D.paseos = D.paseos.filter(function (y) { return !(y.perro === x.id && y.inicio >= ini - 60); });
+      D.paseos.push({ perro: x.id, dia: dia, inicio: ini, fin: Math.max(ini + 60, fin), km: +x.km, mov: x.mov || 0, velMax: x.velMax || 0, velMedia: x.velMedia || 0, carr: 0,
+        n: x.n || 0, estado: 'ok', estado0: 'ok', vivo: true, motivo: 'En directo, todavía en curso', ruta: (x.ruta || []).map(function (q) { return [q[0], q[1]]; }) });
+      hubo = true;
+    });
+  }
+  if (hubo) VIVO_V++;
+  return hubo;
+}
+function repintarHoyVivo() {
+  if (TAB !== 'hoy' || S.tipo !== 'dia' || S.off !== 0) return;
+  var r = rango('dia', 0);
+  try { pintarPerrosDia(r); } catch (e) {}
+  try { pintarDuelo(r); } catch (e) {}
+  try { pintarExactitud(); } catch (e) {}
+}
 window.ponerVivo = function (d) {
   if (!VIVO) return;
   VIVO.datos = d; VIVO.ultima = Date.now(); $('vAct').classList.remove('gira');
+  try { if (inyectarVivo()) repintarHoyVivo(); } catch (e) {}
   (d.perros || []).forEach(function (x) {
     var tr = VIVO.trazo[x.id] || [];
     if (x.ruta && x.ruta.length >= tr.length) VIVO.trazo[x.id] = x.ruta.slice();
@@ -10531,7 +10564,7 @@ function avisoAct(t, fin) {
 }
 // El script llama a esto cuando termina de bajar lo nuevo: refresca sin perder dónde estabas
 function actualizar(n) {
-  D = n; prepararDatos();
+  D = n; prepararDatos(); try { inyectarVivo(); } catch (e) {}
   if (D.lugares && !modoLugar) LUG = D.lugares.slice();
   try { $('titulo').textContent = TITULOS[TAB] || 'Hoy'; } catch (e) {}
   var y = window.scrollY; ponerHora(); todo(); if (TAB === 'descanso') { pintarDescanso(); pintarCrudo(); } window.scrollTo(0, y);
@@ -12858,7 +12891,7 @@ async function principal() {
     if (sincronizando) { if (forzar) pendiente = true; return }
     if (vivo && !forzar) return
     // Si se actualizó hace muy poco, no se molesta a Tractive (el botón ↻ lo fuerza)
-    if (!forzar && guardado && Date.now() - guardado.generado < AJUSTES.minutosEntreSync * 60000) return
+    if (!forzar && guardado && Date.now() - guardado.generado < (EN_MARCHA ? 2 : AJUSTES.minutosEntreSync) * 60000) return
     sincronizando = true; EN_SYNC = true
     traza("Actualizando con Tractive…")
     if (hayPanel) await js("avisoAct('Actualizando…')")
@@ -13454,6 +13487,7 @@ async function principal() {
       const collares = await estadoCollares(tk, lista)
       let emp = []
       try { emp = (await revisarCollares(collares, lista)) || [] } catch (e) {}
+      try { const es = leerJSON(F_ESTADO, {}) || {}; EN_MARCHA = Object.keys(es.mov || {}).some(k => es.mov[k]) } catch (e) {}
       if (emp.length && !vivo && abierto && hayPanel) await js("typeof ofrecerPaseo==='function'&&ofrecerPaseo(" + JSON.stringify(emp) + "," + (emp.dudoso ? "true" : "false") + ")")
       if (abierto && hayPanel) await js("ponerAhora(" + JSON.stringify({ t: Date.now(), collares }) + ")")
       if (abierto && hayPanel) await js("ponerTiempo(" + JSON.stringify(leerJSON(F_TIEMPO, null)) + ")")
@@ -13700,7 +13734,7 @@ async function principal() {
     if (Date.now() - ultEstado > 120000) refrescarEstado()
     if (!vivo && Date.now() - ultDirectoLeido > 60000) { ultDirectoLeido = Date.now(); leerDirectoOtro().then(o => js("typeof ponerDirectoOtro==='function'&&ponerDirectoOtro(" + JSON.stringify(o) + ")")).catch(() => {}) }
     // Con la app abierta, en cuanto acaba la espera de Tractive (o pasan 5 min) vuelve a actualizar sola, sin tocar ↻
-    if (!vivo && !sincronizando && Date.now() - ultIntentoSync > 60000 && !bloqueado() && (!guardado || Date.now() - guardado.generado > AJUSTES.minutosEntreSync * 60000)) { ultIntentoSync = Date.now(); sincronizar(false) }
+    if (!vivo && !sincronizando && Date.now() - ultIntentoSync > 60000 && !bloqueado() && (!guardado || Date.now() - guardado.generado > (EN_MARCHA ? 2 : AJUSTES.minutosEntreSync) * 60000)) { ultIntentoSync = Date.now(); sincronizar(false) }
     // Directo: posición de cada collar cada 8 s y km/velocidad del recorrido cada 20 s (los dos collares a la vez)
     // Los 3 primeros minutos del directo, el recorrido se recoge cada 12 s (luego cada 20 s): empieza a contar antes
     // v54: los km se recalculan cada 6 s con lo recogido (a Tractive se le pide el recorrido cada 20 s), y la posición

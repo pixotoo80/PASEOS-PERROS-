@@ -121,6 +121,16 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     await p.evaluate(() => irTab('hoy')); await p.waitForTimeout(800)
     if (!(await p.evaluate(() => { const c = document.getElementById('dueloCard'); return !!(c && c.offsetParent) }))) mal('el Duelo no sale en Hoy'); else bien('Duelo en Hoy')
     if (!(await p.evaluate(() => { const c = document.getElementById('exCard'); return !!(c && c.offsetParent && document.querySelectorAll('#exC .exD').length) }))) mal('«¿Cuadran los km?» no sale en Hoy'); else bien('¿Cuadran los km? en Hoy')
+    // Directo: los km de Hoy y el Duelo de hoy tienen que subir solos con cada dato del directo
+    const vivoOk = await p.evaluate(() => {
+      irTab('hoy'); const km0 = parseFloat(document.querySelector('.hoyHero .big').textContent.replace(',', '.'));
+      VIVO = { activo: true, inicio: Date.now() - 20 * 60000, trazo: {}, ult: {}, datos: null };
+      try { ponerVivo({ perros: [{ id: 'choco', km: 2.4, mov: 900, velMax: 24, ruta: [], n: 90 }, { id: 'moa', km: 2.1, mov: 880, velMax: 27, ruta: [], n: 88 }] }); } catch (e) {}
+      const km1 = parseFloat(document.querySelector('.hoyHero .big').textContent.replace(',', '.')), du = document.getElementById('dueloSub').textContent;
+      D.paseos = D.paseos.filter(x => !x.vivo); VIVO = null; VIVO_V++; todo();
+      return km1 > km0 + 4 && /directo/.test(du) ? 'ok' : 'km ' + km0 + ' → ' + km1 + ', duelo «' + du + '»';
+    })
+    if (vivoOk !== 'ok') mal('Hoy no se actualiza en vivo con el directo: ' + vivoOk); else bien('Hoy y el Duelo en vivo con el directo')
     if (!(await p.evaluate(() => /Zona de correr/.test((document.getElementById('exC') || {}).textContent || '')))) mal('no propone la zona de correr'); else bien('propone zona de correr')
     await p.evaluate(() => irTab('paseos')); await p.waitForTimeout(600)
     await p.click('button[data-t="semana"]', { force: true }); await p.waitForTimeout(1000)
