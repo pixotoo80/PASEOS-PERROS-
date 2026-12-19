@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "111"
+const VERSION_APP = "112"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -409,7 +409,7 @@ function aplicarEdic(datos, lista) {
 function leerUsr() {
   const u = leerJSON(F_USR, {}) || {}
   u.objetivo = u.objetivo || {}; u.cartilla = u.cartilla || {}; u.notif = u.notif || {}; u.yo = u.yo || {}
-  u.avisos = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, lluvia: true, caza: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true }, u.avisos || {})
+  u.avisos = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, lluvia: true, caza: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true, antesPaseo: true, exactitud: true }, u.avisos || {})
   return u
 }
 function guardarUsr(u) { guardarJSON(F_USR, u) }
@@ -851,7 +851,52 @@ async function avisarCollarFalla(datos) {
   }
   guardarUsr(u)
 }
+// v112: informe de exactitud. Mismas reglas que fiabDia del panel (si cambian allí, cambiarlas aquí): posiciones por paseo,
+// minutos activos de Tractive frente al tiempo en marcha y diferencia de km entre los dos. Sin ubicaciones.
+function fiabDiaS(datos, dia) {
+  const out = { c: "n", t: [] }, nivel = { n: 0, v: 1, a: 2, r: 3 }, peor = (a, b) => nivel[b] > nivel[a] ? b : a, kms = []
+  for (const p of datos.perros || []) {
+    const l = datos.paseos.filter(x => x.perro === p.id && x.dia === dia && x.estado === "ok"), n = nomBonito(p.nombre)
+    const km = l.reduce((a, x) => a + x.km, 0), seg = l.reduce((a, x) => a + Math.max(0, x.fin - x.inicio), 0), pts = l.reduce((a, x) => a + (x.n || 0), 0)
+    const mov = l.reduce((a, x) => a + (x.mov != null ? x.mov : x.fin - x.inicio), 0) / 60, sd = ((datos.salud || {})[p.id] || {})[dia], act = sd && sd.activo != null ? sd.activo : null
+    let c = l.length ? "v" : "n"
+    if (l.length && pts && seg / pts > 400) { c = "r"; out.t.push(n + ": muy pocas posiciones") }
+    else if (l.length && pts && seg / pts > 150) { c = peor(c, "a"); out.t.push(n + ": pocas posiciones (sin directo)") }
+    if (act != null && act >= 60 && !l.length) { c = "r"; out.t.push(n + ": Tractive le ve activo y no hay paseos") }
+    else if (act != null && act >= 45 && l.length && mov < act * 0.3) { c = peor(c, "a"); out.t.push(n + ": Tractive le ve mucho más activo que el tiempo en marcha") }
+    out.c = peor(out.c, c); if (km > 0) kms.push(km)
+  }
+  if (kms.length === 2) {
+    const d = Math.abs(kms[0] - kms[1]), mx = Math.max(kms[0], kms[1])
+    if (d >= 3 && d >= 0.4 * mx) { out.c = "r"; out.t.push("los dos no cuadran en km") }
+    else if (d >= 1.5 && d >= 0.25 * mx) { out.c = peor(out.c, "a"); out.t.push("los dos no cuadran del todo en km") }
+  }
+  return out
+}
+function textoExactitudSemana(datos, lunesRef) {
+  const cuenta = { v: 0, a: 0, r: 0 }, motivos = {}
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(lunesRef); d.setDate(d.getDate() + i); const F = fiabDiaS(datos, isoDia(d))
+    if (F.c === "n") continue
+    cuenta[F.c]++; for (const t of F.t) motivos[t] = (motivos[t] || 0) + 1
+  }
+  const tot = cuenta.v + cuenta.a + cuenta.r; if (!tot) return ""
+  const top = Object.keys(motivos).sort((a, b) => motivos[b] - motivos[a]).slice(0, 2)
+  return "La semana pasada: " + cuenta.v + (cuenta.v === 1 ? " día fiable" : " días fiables") + ", " + cuenta.a + " con alguna duda y " + cuenta.r + (cuenta.r === 1 ? " dudoso" : " dudosos") + "." +
+    (top.length ? " Lo que más ha fallado: " + top.map(t => t + " (" + motivos[t] + (motivos[t] === 1 ? " día)" : " días)")).join("; ") + "." : " Todo ha cuadrado.")
+}
+async function avisarExactitudSemana(datos) {
+  const u = leerUsr(), hoy = new Date(); hoy.setHours(0, 0, 0, 0)
+  const lunesEsta = new Date(hoy); lunesEsta.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7))
+  const lunesPasado = new Date(lunesEsta); lunesPasado.setDate(lunesPasado.getDate() - 7)
+  const clave = isoDia(lunesPasado)
+  if (u.notif.exactSem === clave) return
+  const txt = textoExactitudSemana(datos, lunesPasado)
+  u.notif.exactSem = clave; guardarUsr(u)
+  if (txt && u.avisos.exactitud !== false) await avisar("exactitud", "✅ ¿Cuadraron los km la semana pasada?", txt)
+}
 async function avisosExtra(datos) {
+  try { await avisarExactitudSemana(datos) } catch (e) {}
   try { await avisarSeparados(datos) } catch (e) {}
   try { await avisarCollarFalla(datos) } catch (e) {}
   try { await avisarRecords(datos) } catch (e) {}
@@ -965,6 +1010,25 @@ async function revisarCollares(collares, perros) {
         await avisar("bat_" + c.id, "🔋 Batería baja: " + nomBonito(nombre), "El collar está al " + c.bateria + " %. Cárgalo antes del próximo paseo.")
       }
     }
+    // v112: carga antes del paseo de siempre. Si dentro de 1 a 3 h toca una de vuestras horas habituales de salir
+    // y la batería no llega con margen (40 % o menos, o le quedan menos horas de las que faltan más 3), se avisa una vez.
+    try {
+      if (u.avisos.antesPaseo !== false && c.bateria != null && !c.cargando && true) {
+        const ya = new Date(), hoyK = isoDia(ya)
+        for (const h of horasHabituales(u)) { // las mismas horas que usa el aviso de lluvia
+          const sal = new Date(ya); sal.setHours(h, 0, 0, 0)
+          const faltan = (sal - ya) / 3600000
+          if (faltan < 1 || faltan > 3) continue
+          const k = "antes_" + c.id + "_" + hoyK + "_" + h
+          if (u.notif[k]) continue
+          if (c.bateria <= 40 || (c.queda != null && c.queda < faltan + 3)) {
+            u.notif[k] = ahora
+            for (const q of Object.keys(u.notif)) if (/^antes_/.test(q) && q.split("_")[2] < hoyK) delete u.notif[q]
+            await avisar(k, "🔌 Carga el collar de " + nomBonito(nombre) + " antes de salir", "Soléis salir sobre las " + h + ":00 y le queda un " + c.bateria + " %" + (c.queda != null ? " (unas " + c.queda + " h)" : "") + ". Con una carga ahora llega de sobra al paseo, también con el directo.")
+          }
+        }
+      }
+    } catch (e) {}
     if (u.avisos.zonas && casas.length && (c.ahorro || (c.pos && ahora / 1000 - c.pos.t < 1800))) {
       const zona = c.ahorro ? casas[0] : casas.find(z => distanciaKm([z.lat, z.lon], [c.pos.lat, c.pos.lon]) * 1000 <= z.r)
       const antes = u.notif["zona_" + c.id]
@@ -5535,8 +5599,10 @@ function pintarExactitud() {
   }
   if (h2) h += '<details class="dDet"><summary>Ver los demás días</summary>' + h2 + '</details>';
   $('exSub').textContent = h ? (mal ? mal + (mal === 1 ? ' día con dudas' : ' días con dudas') + ' en 7' : 'los 7 días bien') : '';
-  c.innerHTML = (h || '<div class="dim">Aún no hay paseos esta semana.</div>') +
+  var zs = ''; try { zs = htmlZonasSug(); } catch (e) {}
+  c.innerHTML = (h || '<div class="dim">Aún no hay paseos esta semana.</div>') + zs +
     '<div class="hpie" style="margin:8px 0 0">🟢 fiable · 🟡 alguna duda · 🔴 dudoso. Tractive no da sus km a otras apps: da los minutos que le ve activo, y aquí se comparan con el tiempo en marcha de los paseos. Los km nunca se cambian ni se igualan entre los dos: esto solo dice dónde mirar.</div>';
+  try { conectarZonasSug(c); } catch (e) {}
 }
 
 // ---------- Ficha de cada perro: todo lo suyo en una página (km, récords, Duelo, descanso y cartilla) ----------
@@ -9286,8 +9352,8 @@ function pintarFormLugar() {
   if (!nuevoLugar) { f.innerHTML = '<div class="lugForm"><b>📍 Nuevo lugar de paseo</b><div class="dim" style="margin-top:4px">Toca en el mapa el centro del sitio donde corren. Usa Satélite para verlo mejor.</div><div class="bb" style="margin-top:10px"><button class="no1" id="lugNo">Cancelar</button></div></div>'; $('lugNo').onclick = salirLugar; return; }
   var rs = [60, 100, 150, 250, 500, 1000];
   f.innerHTML = '<div class="lugForm"><b>Nuevo lugar</b>' +
-    '<div class="tipoL"><button data-tp="si"' + (nuevoLugar.tipo !== 'no' && nuevoLugar.tipo !== 'casa' ? ' class="on"' : '') + '>📍 Aquí corren</button><button data-tp="casa"' + (nuevoLugar.tipo === 'casa' ? ' class="on"' : '') + '>🏠 Casa</button><button data-tp="no" class="no' + (nuevoLugar.tipo === 'no' ? ' on' : '') + '">⛔ Nunca pasean</button></div>' +
-    '<div class="dim" style="margin-top:4px">' + (nuevoLugar.tipo === 'casa' ? 'Zona segura: si un perro sale del círculo, te llega un aviso al móvil. No cambia cómo se cuentan los paseos.' : nuevoLugar.tipo === 'no' ? 'Todo lo que pase dentro del círculo contará como coche (autovía, puente de la ría…).' : 'Ajusta el tamaño para que el círculo tape solo la zona donde corren, no la carretera ni la rotonda.') + '</div>' +
+    '<div class="tipoL"><button data-tp="si"' + (nuevoLugar.tipo !== 'no' && nuevoLugar.tipo !== 'casa' ? ' class="on"' : '') + '>🏃 Zona de correr</button><button data-tp="casa"' + (nuevoLugar.tipo === 'casa' ? ' class="on"' : '') + '>🏠 Casa</button><button data-tp="no" class="no' + (nuevoLugar.tipo === 'no' ? ' on' : '') + '">⛔ Nunca pasean</button></div>' +
+    '<div class="dim" style="margin-top:4px">' + (nuevoLugar.tipo === 'casa' ? 'Zona segura: si un perro sale del círculo, te llega un aviso al móvil. No cambia cómo se cuentan los paseos.' : nuevoLugar.tipo === 'no' ? 'Todo lo que pase dentro del círculo contará como coche (autovía, puente de la ría…).' : 'Dentro, correr hasta 30 km/h (La Roda, pistas del monte, detrás de la furgoneta) nunca cuenta como coche. Ajusta el tamaño para que el círculo tape solo la zona donde corren, no la carretera ni la rotonda.') + '</div>' +
     '<input id="lugNom" placeholder="Nombre (ej. Valdecilla casetas)" value="' + (nuevoLugar.nombre || '').replace(/"/g, '&quot;') + '">' +
     '<div class="rr">' + rs.map(function (x) { return '<button data-r="' + x + '"' + (nuevoLugar.r === x ? ' class="on"' : '') + '>' + x + ' m</button>'; }).join('') + '</div>' +
     '<div class="bb"><button class="no1" id="lugNo">Cancelar</button><button class="ok1" id="lugSi">Guardar lugar</button></div></div>';
@@ -9312,12 +9378,56 @@ function guardarLugares(msg) {
   avisoAct('Recalculando paseos…');
   toast(msg); pintarLugCard(); pintarLugares();
 }
+// ---------- v112: zonas de correr que propone la app ----------
+// Si corriges a «paseo» dos o más trayectos que la app había tomado por coche en el mismo sitio (últimos 6 meses),
+// te propone guardar ese sitio como zona de correr. No se guarda nada sin que lo aceptes. Las ubicaciones no salen del iPhone.
+function zonasSugeridas() {
+  var d180 = iso(sumarDias(HOY, -180)), no = ((D.usr || {}).zonasNo) || [];
+  var l = D.paseos.filter(function (x) { return x.estado0 === 'coche' && x.estado === 'ok' && x.dia >= d180 && x.ruta && x.ruta.length >= 2; });
+  var grupos = [];
+  l.forEach(function (x) {
+    var la = 0, lo = 0; x.ruta.forEach(function (q) { la += q[0]; lo += q[1]; }); var c = [la / x.ruta.length, lo / x.ruta.length];
+    var dentro = x.ruta.filter(function (q) { return LUG.some(function (z) { return z.tipo !== 'no' && z.tipo !== 'casa' && dentroLugarP(z, q); }); }).length;
+    if (dentro / x.ruta.length >= 0.6) return; // ya está en una zona de correr
+    var g = grupos.filter(function (g) { return distM(g.c, c) < 500; })[0];
+    if (g) { g.l.push(x); g.pts = g.pts.concat(x.ruta); } else grupos.push({ c: c, l: [x], pts: x.ruta.slice() });
+  });
+  return grupos.filter(function (g) { return Object.keys(g.l.reduce(function (o, x) { o[x.dia + Math.round(x.inicio / 1800)] = 1; return o; }, {})).length >= 2; }).map(function (g) {
+    var la = 0, lo = 0; g.pts.forEach(function (q) { la += q[0]; lo += q[1]; }); var c = [la / g.pts.length, lo / g.pts.length];
+    var ds = g.pts.map(function (q) { return distM(c, q); }).sort(function (a, b) { return a - b; }), d85 = ds[Math.floor(ds.length * 0.85)] || 150;
+    var r = [150, 250, 500, 1000].filter(function (x) { return x >= d85; })[0] || 1000, si = sitioDe(c);
+    return { k: c[0].toFixed(3) + ',' + c[1].toFixed(3), lat: +c[0].toFixed(5), lon: +c[1].toFixed(5), r: r, n: g.l.length, km: sumaKm(g.l), nombre: si && si.nombre ? si.nombre : '' };
+  }).filter(function (z) { return no.indexOf(z.k) < 0; }).slice(0, 3);
+}
+function htmlZonasSug() {
+  var l = []; try { l = zonasSugeridas(); } catch (e) { return ''; }
+  if (!l.length) return '';
+  return l.map(function (z, i) {
+    return '<div class="rSug" style="margin:6px 0"><div><b>🏃 ¿Zona de correr' + (z.nombre ? ' en ' + esc(z.nombre) : '') + '?</b><em>Has corregido a paseo ' + z.n + ' trayectos aquí que la app tomó por coche (' + fmt(z.km, 1) + ' km). Guárdala y no volverá a pasar.</em></div>' +
+      '<button data-zsi="' + i + '">Guardar</button><button data-zno="' + i + '">No</button></div>';
+  }).join('');
+}
+function conectarZonasSug(c) {
+  var l = zonasSugeridas();
+  Array.prototype.forEach.call(c.querySelectorAll('[data-zsi]'), function (b) { b.onclick = function () {
+    var z = l[+b.getAttribute('data-zsi')]; if (!z) return;
+    var n = z.nombre ? 'Zona de correr · ' + z.nombre : 'Zona de correr ' + (LUG.filter(function (q) { return q.tipo === 'si' || !q.tipo; }).length + 1);
+    LUG.push({ nombre: n, lat: z.lat, lon: z.lon, r: z.r, tipo: 'si' });
+    guardarLugares('🏃 «' + n + '» guardada · recalculando paseos…'); var y = window.scrollY; todo(); window.scrollTo(0, y);
+  }; });
+  Array.prototype.forEach.call(c.querySelectorAll('[data-zno]'), function (b) { b.onclick = function () {
+    var z = l[+b.getAttribute('data-zno')]; if (!z) return;
+    D.usr = D.usr || {}; D.usr.zonasNo = (D.usr.zonasNo || []).concat([z.k]).slice(-50); COLA.push({ tipo: 'usr', cambios: { zonasNo: D.usr.zonasNo } });
+    toast('Vale, no te la vuelvo a proponer'); var y = window.scrollY; todo(); window.scrollTo(0, y);
+  }; });
+}
 function pintarLugCard() {
+  try { var zs = $('lugSug'); if (zs) { zs.innerHTML = htmlZonasSug(); conectarZonasSug(zs); } } catch (e) {}
   $('nLug').textContent = LUG.length ? LUG.length + ' ›' : '0';
   var c = $('lugs');
   if (!LUG.length) { c.innerHTML = '<div class="vacio" style="padding:12px 0">Aún no hay lugares</div>'; return; }
   c.innerHTML = LUG.map(function (l, i) {
-    return '<div class="lg"><div class="m"><b>' + (l.tipo === 'no' ? '⛔ ' : (l.tipo === 'casa' ? '🏠 ' : '📍 ')) + l.nombre + '</b><span>' + (l.tipo === 'no' ? 'Nunca pasean · ' : (l.tipo === 'casa' ? 'Casa: aviso si salen · ' : 'Aquí corren · ')) + 'radio ' + l.r + ' m</span></div><button data-v="' + i + '">Ver</button><button data-q="' + i + '">Quitar</button></div>';
+    return '<div class="lg"><div class="m"><b>' + (l.tipo === 'no' ? '⛔ ' : (l.tipo === 'casa' ? '🏠 ' : '📍 ')) + l.nombre + '</b><span>' + (l.tipo === 'no' ? 'Nunca pasean · ' : (l.tipo === 'casa' ? 'Casa: aviso si salen · ' : 'Zona de correr · ')) + 'radio ' + l.r + ' m</span></div><button data-v="' + i + '">Ver</button><button data-q="' + i + '">Quitar</button></div>';
   }).join('');
   Array.prototype.forEach.call(c.querySelectorAll('[data-v]'), function (b) {
     b.onclick = function () { var l = LUG[+b.getAttribute('data-v')]; if (!mapa) return; irRecorridos(); setTimeout(function () { mapa.setView([l.lat, l.lon], 17); }, 200); };
@@ -11365,7 +11475,7 @@ setInterval(function () { try { pintarBiciFab(); } catch (e) {} }, 60000);
 // ---------- Objetivos y avisos ----------
 var AJ = null;
 function pintarAjustes() {
-  var u = D.usr || {}, av = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true }, u.avisos || {});
+  var u = D.usr || {}, av = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true, antesPaseo: true, exactitud: true }, u.avisos || {});
   if (!AJ) AJ = { objetivo: Object.assign({}, u.objetivo || {}), avisos: av };
   var a = AJ.avisos;
   var sw = function (k, t, sub) { return '<button class="ajSw' + (a[k] ? ' on' : '') + '" data-sw="' + k + '"><span><b>' + t + '</b><em>' + sub + '</em></span><i></i></button>'; };
@@ -11390,7 +11500,9 @@ function pintarAjustes() {
     '<div class="ajSec">🔋 Collares</div>' +
     '<div class="ajFila"><span><b>Aviso de batería baja</b><em>Cuando un collar baje de este nivel</em></span><div class="ajHoras" style="margin:0">' + [0, 10, 20, 30].map(function (b) { return '<button data-bat="' + b + '"' + ((a.bateria || 0) === b ? ' class="on"' : '') + '>' + (b ? b + ' %' : 'No') + '</button>'; }).join('') + '</div></div>' +
     sw('zonas', 'Aviso si salen de casa', 'Marca tu casa en el mapa con «📍 Lugar» → «🏠 Casa»') +
+    sw('antesPaseo', 'Carga antes del paseo de siempre', 'De 1 a 3 h antes de vuestra hora habitual de salir' + ((D.usr || {}).horasHab && D.usr.horasHab.h && D.usr.horasHab.h.length ? ' (' + D.usr.horasHab.h.map(function (h) { return h + ':00'; }).join(', ') + ')' : '') + ', si a un collar no le llega la batería con margen') +
     sw('cargar', 'Recordatorio de carga al llegar a casa', 'Si a un collar le queda poca batería para el próximo paseo') +
+    sw('exactitud', 'Informe de exactitud del lunes', 'Cada lunes, cuántos días de la semana pasada fueron fiables, con alguna duda o dudosos, y qué ha fallado más') +
     sw('separados', 'Aviso si los km no cuadran', 'Por la mañana, si ayer uno sumó bastantes más km que el otro yendo juntos, con la causa más probable. Nunca se igualan los km') +
     sw('kmEst', 'Ver km estimados sin directo', 'Junto a los km de cada perro, cuántos serían contando lo que el collar no ve sin directo. Sale cuando ya hay 10 paseos medidos con el directo (' + ((D.medKm || {}).n || 0) + ' de 10). Los km contados no cambian') +
     sw('collarFalla', 'Aviso si un collar falla', 'Si uno manda muchas menos posiciones que el otro de lo normal, o lleva más de 12 h sin mandar nada') +
@@ -12240,7 +12352,7 @@ ${cabeceraLibs(libs)}
 <div class="card ahora" id="ahoraCard"><h2>Ahora <span class="sub" id="ahoraSub"></span></h2><div id="ahora"><div class="dim">Preguntando a los collares…</div></div></div>
 <div class="card" id="mapaCard"><h2><span id="mapaTit">Recorridos</span> <span style="display:flex;align-items:center"><button class="lugBtn" id="edDiaBtn" style="display:none">✏️ Editar</button><button class="lugBtn" id="lugBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Lugar</button></span></h2><div class="mapaWrap"><div id="mapa"></div><button class="mapaCerrar" id="mapaCerrar" aria-label="Cerrar el mapa grande">✕</button><div class="mapaTit2" id="mapaTit2"></div><button class="mapaAbrir" id="mapaAbrir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Ver en grande</button><div class="zoomBtns"><button id="zMas" aria-label="Acercar">+</button><button id="zMenos" aria-label="Alejar">−</button><button id="zCalor" aria-label="Mapa de calor">🔥</button><button id="zVel" aria-label="Velocidad por colores">⚡</button><button id="zAjustar" aria-label="Ver la ruta entera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><div class="capas capasMapa"><button data-c="mapa">Mapa</button><button data-c="claro">Claro</button><button data-c="oscuro">Oscuro</button><button data-c="sat">Satélite</button><button data-c="relieve">Relieve</button></div><div id="lugForm"></div><div id="editForm"></div><div class="vacio" id="mapaVacio" style="display:none;padding:10px 0 0"></div><div class="hint" id="mapaHint"></div></div>
 <div class="card" id="paseosCard"><h2>Paseos <span class="sub" id="nPaseos"></span></h2><div id="lista"></div></div>
-<div class="card" id="lugCard"><details><summary>Lugares de paseo <span class="sub" id="nLug"></span></summary><div class="dim" style="margin:6px 0 8px">Sitios donde corren (aparcamiento de las casetas en Valdecilla, prao de Castro…). Dentro, todo cuenta como paseo; lo que va desde el coche hasta entrar en ellos, como coche. Para añadir uno, toca «📍 Lugar» en el mapa.</div><div id="lugs"></div></details></div>
+<div class="card" id="lugCard"><div id="lugSug"></div><details><summary>Zonas de correr y lugares <span class="sub" id="nLug"></span></summary><div class="dim" style="margin:6px 0 8px">Zonas de correr: sitios donde corren deprisa (La Roda, pistas del monte…). Dentro, correr hasta 30 km/h nunca cuenta como coche; lo que va desde el coche hasta entrar en ellas, sí. La app te propone zonas nuevas cuando corriges a paseo trayectos que había tomado por coche. Para añadir uno, toca «📍 Lugar» en el mapa.</div><div id="lugs"></div></details></div>
 <div class="card" id="descCard"><details id="descDet"><summary>🚗 Coche <span class="sub" id="nDesc"></span></summary><div class="dim" style="margin:6px 0 4px">Trayectos en coche (también atascos y semáforos) y paseos de más de ${AJUSTES.maxKmPorPaseo} km. No suman y no salen en el resto de la pestaña. Con esto abierto también se ven en el mapa, en gris. Si alguno era un paseo, toca «Fue un paseo».</div><div id="desc"></div></details></div>
 </div>
 <div class="pie soloPaseos" id="reglas"></div>
@@ -12397,6 +12509,12 @@ function resumenDiasGH() {
     try { RANGOS_DIR = rangosDirCache() } catch (e) {}
     if (tray.length) det = "\n\n### Trayectos de hoy\n\n| Perro | Inicio–fin | Min | Min en marcha | km | Estado | km sin contar | Posiciones | Seg. entre posiciones | Directo | Motivo |\n|---|---|---|---|---|---|---|---|---|---|---|\n" +
       tray.map(x => { const dur = Math.max(0, x.fin - x.inicio); return "| " + (nom[x.perro] || x.perro) + " | " + hh(x.inicio) + "–" + hh(x.fin) + " | " + Math.round(dur / 60) + " | " + Math.round((x.mov || 0) / 60) + " | " + (+x.km || 0).toFixed(2) + " | " + x.estado + (x.manual ? " (a mano)" : "") + " | " + (x.kmNo || 0) + " | " + (x.n || 0) + " | " + (x.n > 1 ? Math.round(dur / x.n) : "") + " | " + (enDirecto(x.inicio) || enDirecto(x.fin) ? "sí" : "no") + " | " + errLimpio(x.motivo || "").replace(/\|/g, "/") + " |" }).join("\n")
+    // v112: exactitud de los últimos 7 días (mismas reglas que la tarjeta «¿Cuadran los km?»), sin ubicaciones
+    try {
+      const col = { v: "🟢", a: "🟡", r: "🔴" }, fil = []
+      for (let i = 0; i < 7; i++) { const dd = isoDia(new Date(Date.now() - i * 86400000)), F = fiabDiaS(g, dd); if (F.c !== "n") fil.push("| " + dd + " | " + col[F.c] + " | " + (F.t.join("; ") || "—") + " |") }
+      if (fil.length) det += "\n\n### Exactitud de los últimos 7 días\n\n| Día | | Qué falla |\n|---|---|---|\n" + fil.join("\n")
+    } catch (e) {}
     return "\n\n### Resumen de los últimos días\n\n| Día | Perro | Paseos | km que cuentan | km en coche | km largos/borrados | km sin contar (GPS o >30 km/h) | Posiciones en paseos | Seg. entre posiciones | Min en marcha | Motivos de coche |\n|---|---|---|---|---|---|---|---|---|---|---|\n" +
       l.map(f => "| " + f.dia + " | " + f.perro + " | " + f.n + " | " + f.ok.toFixed(2) + (maxDia[f.dia] >= 2 && f.ok < maxDia[f.dia] / 2 ? " ⚠️" : "") + " | " + f.coche.toFixed(2) + " | " + f.otros.toFixed(2) + " | " + f.no.toFixed(2) + " | " + f.pts + " | " + (f.pts > 1 ? Math.round(f.seg / f.pts) : "") + " | " + Math.round(f.mov / 60) + " | " + Object.keys(f.motivos).map(m => errLimpio(m)).join(" · ").replace(/\|/g, "/") + " |").join("\n") + det + medidasGH()
   } catch (e) { return "" }

@@ -1,4 +1,5 @@
 [
+ {"fecha":"2026-12-19","v":"112","que":"Zonas de correr: la app las propone sola al ver tus correcciones; aviso para cargar el collar antes de vuestra hora de salir; informe de exactitud cada lunes"},
  {"fecha":"2026-12-19","v":"111","que":"Arreglos automáticos arriba del todo en Más; nueva tarjeta «¿Cuadran los km?» con un punto de color por día; aviso si los km de los dos no cuadran y aviso si un collar falla"},
  {"fecha":"2026-12-18","v":"110","que":"La comprobación de autovías con el mapa de carreteras se identifica mejor ante los servidores para que fallen menos, y si fallan se apunta qué contestaron"},
  {"fecha":"2026-12-18","v":"109","que":"Avisos de récord, el Duelo del mes el día 1, aviso al tener 10 paseos medidos con opción de ver los km estimados, y copia diaria en iCloud de tus ajustes y la cartilla"},

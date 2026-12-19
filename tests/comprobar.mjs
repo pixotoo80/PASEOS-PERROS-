@@ -74,11 +74,15 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
         paseos.push({perro:id,dia,inicio:Math.round(ini),fin:Math.round(ini+min*60),mov:Math.round(min*50),km,velMax:+(12+rnd()*16).toFixed(1),velMedia:+(km/(min*50/3600)).toFixed(1),estado:'ok',n:40,carr:Math.round(rnd()*120),nCarr:2,carrMax:20,ruta}); } } }
   _files[F_USR]=JSON.stringify({avisos:{semanal:false,mensual:false}}); // sin PDF automáticos (en la prueba no hay iPhone que los haga y su pantalla se queda encima)
   const datos={generado:Date.now(),rr:REGLAS_RECIENTES,version:VERSION_ANALISIS,ajustes:AJUSTES,perros:[{id:'choco',nombre:'CHOCO',color:'#E5484D'},{id:'moa',nombre:'MOA',color:'#3B82F6'}],dias,paseos,salud:{},saludMed:{},saludCrudo:{},lugares:[]};
+  // dos trayectos que la app tomó por coche y se corrigieron a paseo en el mismo sitio: la app debe proponer una zona de correr
+  datos.correcciones=[]; datos.paseos.slice(-12).filter(x=>x.perro==='choco').slice(0,2).forEach(x=>{x.estado0='coche'; datos.correcciones.push({perro:x.perro,inicio:x.inicio,fin:x.fin,estado:'ok'})});
   fs.writeFileSync(${JSON.stringify(path.join(TMP, 'panel.html'))}, htmlPanel(datos, libs));
   let sem=''; try { sem=textoSemana(datos); } catch(e) { sem='ERROR '+e.message; }
   fs.writeFileSync(${JSON.stringify(path.join(TMP, 'semana.txt'))}, sem);
   let mes=''; try { mes=textoDueloMes(datos, new Date()); } catch(e) { mes='ERROR '+e.message; }
   fs.writeFileSync(${JSON.stringify(path.join(TMP, 'mes.txt'))}, mes);
+  let ex=''; try { const lp=new Date(); lp.setHours(0,0,0,0); lp.setDate(lp.getDate()-((lp.getDay()+6)%7)-7); ex=textoExactitudSemana(datos, lp); } catch(e) { ex='ERROR '+e.message; }
+  fs.writeFileSync(${JSON.stringify(path.join(TMP, 'exact.txt'))}, ex);
   process.exit(0);
 })();
 `
@@ -96,6 +100,8 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
   else bien('resumen del domingo con el Duelo')
   const mes = fs.readFileSync(path.join(TMP, 'mes.txt'), 'utf8')
   if (/^ERROR/.test(mes) || !/Duelo/.test(mes)) mal('el Duelo del mes falla: ' + mes); else bien('Duelo del mes')
+  const ex = fs.readFileSync(path.join(TMP, 'exact.txt'), 'utf8')
+  if (/^ERROR/.test(ex) || !/La semana pasada/.test(ex)) mal('el informe de exactitud falla: ' + ex); else bien('informe de exactitud')
 
   const b = await pw.chromium.launch()
   try {
@@ -115,6 +121,7 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     await p.evaluate(() => irTab('hoy')); await p.waitForTimeout(800)
     if (!(await p.evaluate(() => { const c = document.getElementById('dueloCard'); return !!(c && c.offsetParent) }))) mal('el Duelo no sale en Hoy'); else bien('Duelo en Hoy')
     if (!(await p.evaluate(() => { const c = document.getElementById('exCard'); return !!(c && c.offsetParent && document.querySelectorAll('#exC .exD').length) }))) mal('«¿Cuadran los km?» no sale en Hoy'); else bien('¿Cuadran los km? en Hoy')
+    if (!(await p.evaluate(() => /Zona de correr/.test((document.getElementById('exC') || {}).textContent || '')))) mal('no propone la zona de correr'); else bien('propone zona de correr')
     await p.evaluate(() => irTab('paseos')); await p.waitForTimeout(600)
     await p.click('button[data-t="semana"]', { force: true }); await p.waitForTimeout(1000)
     if (!(await p.evaluate(() => { const c = document.getElementById('duelo2Card'); return !!(c && c.offsetParent) }))) mal('el Duelo no sale en Actividad (semana)'); else bien('Duelo en Actividad')
