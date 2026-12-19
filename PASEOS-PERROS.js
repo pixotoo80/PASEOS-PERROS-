@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "119"
+const VERSION_APP = "120"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -873,6 +873,8 @@ function fiabDiaS(datos, dia) {
     let c = l.length ? "v" : "n"
     if (l.length && pts && seg / pts > 400) { c = "r"; out.t.push(n + ": muy pocas posiciones") }
     else if (l.length && pts && seg / pts > 150) { c = peor(c, "a"); out.t.push(n + ": pocas posiciones (sin directo)") }
+    const sg = l.reduce((a, x) => a + (x.sinGps || 0), 0)
+    if (l.length && pts >= 20 && sg / pts >= 0.3) { c = peor(c, "a"); out.t.push(n + ": muchas posiciones sin GPS") } // v120
     if (act != null && act >= 60 && !l.length) { c = "r"; out.t.push(n + ": Tractive le ve activo y no hay paseos") }
     else if (act != null && act >= 45 && l.length && mov < act * 0.3) { c = peor(c, "a"); out.t.push(n + ": Tractive le ve mucho más activo que el tiempo en marcha") }
     out.c = peor(out.c, c); if (km > 0) kms.push(km)
@@ -914,6 +916,28 @@ async function avisosExtra(datos) {
   try { await avisarDueloMes(datos) } catch (e) {}
   try { await avisarMedidas() } catch (e) {}
   try { await avisarLlegada(datos) } catch (e) {}
+  try { await avisarSesgo(datos) } catch (e) {}
+}
+// v120: mismo cálculo que «Yendo juntos» en ¿Cuadran los km?: en paseos de los dos a la vez, ¿un collar cuenta mucho menos?
+function sesgoCollaresS(datos, dias) {
+  const P = datos.perros || []; if (P.length < 2) return null
+  const desde = isoDia(new Date(Date.now() - dias * 86400000)), ok = id => (datos.paseos || []).filter(x => x.perro === id && x.estado === "ok" && x.dia >= desde && x.km >= 0.3 && x.ruta && x.ruta.length >= 2)
+  const la = ok(P[0].id), lb = ok(P[1].id); let n = 0, ka = 0, kb = 0
+  for (const a of la) {
+    const b = lb.find(y => Math.min(a.fin, y.fin) - Math.max(a.inicio, y.inicio) >= 0.7 * Math.max(a.fin - a.inicio, y.fin - y.inicio))
+    if (!b || distanciaKm(a.ruta[0], b.ruta[0]) > 0.2 || distanciaKm(a.ruta[a.ruta.length - 1], b.ruta[b.ruta.length - 1]) > 0.2) continue
+    n++; ka += a.km; kb += b.km
+  }
+  if (n < 4 || !(ka > 0) || !(kb > 0)) return { n }
+  const menos = ka < kb ? P[0] : P[1], mas = menos === P[0] ? P[1] : P[0]
+  return { n, menos, mas, pc: Math.round((1 - Math.min(ka, kb) / Math.max(ka, kb)) * 100) }
+}
+async function avisarSesgo(datos) {
+  const u = leerUsr(); if (u.avisos.collarFalla === false) return
+  if (u.notif.sesgoT && Date.now() - u.notif.sesgoT < 7 * 86400000) return
+  const S = sesgoCollaresS(datos, 14); if (!S || S.pc == null || S.pc < 20) return
+  u.notif.sesgoT = Date.now(); guardarUsr(u)
+  await avisar("sesgo", "👥 El collar de " + nomBonito(S.menos.nombre) + " cuenta menos", "En " + S.n + " paseos juntos de las 2 últimas semanas cuenta un " + S.pc + " % menos que el de " + nomBonito(S.mas.nombre) + ". Mira que esté bien ajustado, cargado y sin zona de ahorro donde paseáis. Sus km no se cambian.")
 }
 // v119: al volver a casa (aunque no hayas usado el directo), resumen del día en voz si la app está abierta y en una
 // notificación: km de hoy de cada uno (los suyos, sin igualar) y quién ha andado más (misma regla que el Duelo). Como mucho cada 2 h.
@@ -1060,11 +1084,22 @@ async function revisarCollares(collares, perros) {
       }
     } catch (e) {}
     if (u.avisos.zonas && casas.length && (c.ahorro || (c.pos && ahora / 1000 - c.pos.t < 1800))) {
-      const zona = c.ahorro ? casas[0] : casas.find(z => distanciaKm([z.lat, z.lon], [c.pos.lat, c.pos.lon]) * 1000 <= z.r)
+      // v120: en zona de ahorro se daba por hecho que estaba en casa; si su último GPS está lejos de casa (otra wifi de ahorro), no
+      const ahorroCasa = c.ahorro && (!c.pos || casas.some(z => distanciaKm([z.lat, z.lon], [c.pos.lat, c.pos.lon]) * 1000 <= Math.max(500, z.r || 0)))
+      const zona = ahorroCasa ? casas[0] : (c.pos ? casas.find(z => distanciaKm([z.lat, z.lon], [c.pos.lat, c.pos.lon]) * 1000 <= z.r) : null)
       const antes = u.notif["zona_" + c.id]
       if (antes === "fuera" && zona) u.notif.llegadaPend = ahora // v119: ha vuelto a casa: al recalcular el día se dice el resumen
       if (antes && antes !== "fuera" && !zona) await avisar("zona_" + c.id, "⚠️ " + nomBonito(nombre) + " ha salido de «" + antes + "»", "Última posición a las " + horaCorta(c.pos.t * 1000) + ". Abre la app para verla en el mapa.")
       u.notif["zona_" + c.id] = zona ? zona.nombre : "fuera"
+    }
+    // v120: zona de ahorro lejos de casa (p. ej. una wifi de la obra guardada en Tractive): ahí el collar no usa el GPS y cuenta menos
+    if (u.avisos.collarFalla !== false && c.ahorro && c.pos && casas.length && !casas.some(z => distanciaKm([z.lat, z.lon], [c.pos.lat, c.pos.lon]) * 1000 <= Math.max(500, z.r || 0))) {
+      const k = "ahorroFuera_" + c.id + "_" + isoDia(new Date())
+      if (!u.notif[k]) {
+        u.notif[k] = ahora
+        for (const q of Object.keys(u.notif)) if (/^ahorroFuera_/.test(q) && q.split("_")[2] < isoDia(new Date())) delete u.notif[q]
+        await avisar(k, "📶 " + nomBonito(nombre) + " está en una zona de ahorro fuera de casa", "Su collar cree que está en una wifi de ahorro lejos de casa: ahí no usa el GPS y no cuenta bien los km. Mira en la app de Tractive las zonas de ahorro de " + nomBonito(nombre) + ".")
+      }
     }
   }
   guardarUsr(u)
@@ -2288,7 +2323,7 @@ function procesarCadena(k, tramos, maxRuta) {
         enLugar: enLugar ? 1 : 0,
         bici: biciTipo,
         zonaNo: p.saltos.some(s => s.zonaNo) ? 1 : 0,
-        motivo, fuerte, n: p.puntos.length, kmNo: +kmNo.toFixed(2),
+        motivo, fuerte, n: p.puntos.length, kmNo: +kmNo.toFixed(2), sinGps: p.puntos.filter(q => q.sensor_used && !/GPS/i.test(q.sensor_used)).length, // v120
         carr: Math.round(carr), nCarr, carrMax: Math.round(carrMax), carrKm: +carrKm.toFixed(3),
         ruta: reducirRuta(p.puntos, maxRuta || 300),
         ...desnivelDe(p.puntos),
@@ -3622,6 +3657,7 @@ body.dia #mapa{height:52vh}
 #vPausa.on{background:#FFB020;color:#111}
 .copiaLin{font-size:12.5px;font-weight:600;color:var(--sub);margin:0 4px 10px}
 .copiaLin b{color:var(--txt,#fff)}
+.lstR{display:block;font-style:normal;font-size:11.5px;color:var(--sub);margin:2px 0 3px}
 .hBat{margin-top:6px;font-size:12px;font-weight:700;color:#FFB020;background:rgba(255,176,32,.12);border-radius:8px;padding:4px 8px;display:inline-block}
 .exD{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 .exD b{font-size:13.5px}
@@ -4696,6 +4732,7 @@ body.dia #mapa{height:52vh}
 #vPausa.on{background:#FFB020;color:#111}
 .copiaLin{font-size:12.5px;font-weight:600;color:var(--sub);margin:0 4px 10px}
 .copiaLin b{color:var(--txt,#fff)}
+.lstR{display:block;font-style:normal;font-size:11.5px;color:var(--sub);margin:2px 0 3px}
 .hBat{margin-top:6px;font-size:12px;font-weight:700;color:#FFB020;background:rgba(255,176,32,.12);border-radius:8px;padding:4px 8px;display:inline-block}
 .exD{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 .exD b{font-size:13.5px}
@@ -5668,6 +5705,8 @@ function fiabDia(dia) {
     if (l.length) f.c = 'v';
     if (l.length && pts && seg / pts > 400) { f.c = 'r'; f.t.push('Muy pocas posiciones: una cada ' + Math.round(seg / pts / 60) + ' min'); }
     else if (l.length && pts && seg / pts > 150) { f.c = peor(f.c, 'a'); f.t.push('Pocas posiciones (una cada ' + fmt(seg / pts / 60, 1) + ' min): sin directo el collar ve menos km'); }
+    var sg = l.reduce(function (a, x) { return a + (x.sinGps || 0); }, 0); f.sinGps = pts ? sg / pts : null;
+    if (l.length && pts >= 20 && sg / pts >= 0.3) { f.c = peor(f.c, 'a'); f.t.push(Math.round(sg / pts * 100) + ' % de las posiciones sin GPS (wifi o antena): así cuenta menos km'); } // v120
     if (act != null && act >= 60 && !l.length) { f.c = 'r'; f.t.push('Tractive le ve ' + Math.round(act) + ' min activo y aquí no hay paseos'); }
     else if (act != null && act >= 45 && l.length && mov < act * 0.3) { f.c = peor(f.c, 'a'); f.t.push('Tractive le ve ' + Math.round(act) + ' min activo y aquí solo ' + Math.round(mov) + ' min en marcha'); }
     if (f.c === 'v') f.t.push('Datos fiables');
@@ -5702,9 +5741,62 @@ function pintarExactitud() {
   if (h2) h += '<details class="dDet"><summary>Ver los demás días</summary>' + h2 + '</details>';
   $('exSub').textContent = h ? (mal ? mal + (mal === 1 ? ' día con dudas' : ' días con dudas') + ' en 7' : 'los 7 días bien') : '';
   var zs = ''; try { zs = htmlZonasSug(); } catch (e) {}
-  c.innerHTML = (h || '<div class="dim">Aún no hay paseos esta semana.</div>') + zs +
+  var sz = ''; try { sz = htmlSesgo(); } catch (e) {}
+  var pr = ''; try { pr = htmlPruebaRec(); } catch (e) {}
+  c.innerHTML = sz + (h || '<div class="dim">Aún no hay paseos esta semana.</div>') + zs + pr +
     '<div class="hpie" style="margin:8px 0 0">🟢 fiable · 🟡 alguna duda · 🔴 dudoso. Tractive no da sus km a otras apps: da los minutos que le ve activo, y aquí se comparan con el tiempo en marcha de los paseos. Los km nunca se cambian ni se igualan entre los dos: esto solo dice dónde mirar.</div>';
   try { conectarZonasSug(c); } catch (e) {}
+  try { conectarPruebaRec(c); } catch (e) {}
+}
+// v120: ¿cuenta un collar menos que el otro? Paseos de los dos a la vez (solapan ≥70 % y salen y llegan a menos de 200 m):
+// se suman los km de cada uno en esas parejas. Solo informa: los km nunca se cambian ni se igualan.
+function sesgoCollares(dias) {
+  if (D.perros.length < 2) return null;
+  var A = D.perros[0], B = D.perros[1], desde = iso(sumarDias(HOY, -(dias || 14)));
+  var la = D.paseos.filter(function (x) { return x.perro === A.id && x.estado === 'ok' && x.dia >= desde && x.km >= 0.3 && x.ruta && x.ruta.length >= 2 && !x.vivo; });
+  var lb = D.paseos.filter(function (x) { return x.perro === B.id && x.estado === 'ok' && x.dia >= desde && x.km >= 0.3 && x.ruta && x.ruta.length >= 2 && !x.vivo; });
+  var n = 0, ka = 0, kb = 0;
+  la.forEach(function (a) {
+    var b = lb.filter(function (y) { var sol = Math.min(a.fin, y.fin) - Math.max(a.inicio, y.inicio); return sol >= 0.7 * Math.max(a.fin - a.inicio, y.fin - y.inicio); })[0];
+    if (!b || distM(a.ruta[0], b.ruta[0]) > 200 || distM(a.ruta[a.ruta.length - 1], b.ruta[b.ruta.length - 1]) > 200) return;
+    n++; ka += a.km; kb += b.km;
+  });
+  if (n < 4 || !(ka > 0) || !(kb > 0)) return { n: n };
+  var menos = ka < kb ? A : B, mas = menos === A ? B : A, r = Math.min(ka, kb) / Math.max(ka, kb);
+  return { n: n, menos: menos, mas: mas, pc: Math.round((1 - r) * 100) };
+}
+function htmlSesgo() {
+  var S2 = sesgoCollares(14); if (!S2) return '';
+  if (S2.pc == null) return '';
+  var mal = S2.pc >= 20;
+  return '<div class="exD"><b>' + (mal ? '⚠️' : '👥') + ' Yendo juntos</b><div class="exM" style="margin-top:2px">' +
+    (mal ? 'En ' + S2.n + ' paseos juntos (14 días), el collar de <b>' + esc(nomC(S2.menos)) + '</b> cuenta un <b>' + S2.pc + ' % menos</b> que el de ' + esc(nomC(S2.mas)) + '. Mira que esté bien ajustado, cargado y sin zona de ahorro donde paseáis. Sus km no se cambian.'
+      : 'En ' + S2.n + ' paseos juntos (14 días) los dos collares cuentan parecido (' + (S2.pc ? S2.pc + ' % de diferencia' : 'igual') + ').') + '</div></div>';
+}
+// v120: probar con un recorrido medido: pones los km reales del último paseo y se ve cuánto ha contado cada collar
+function htmlPruebaRec() {
+  var l = (((D.usr || {}).pruebasRec) || []).slice(-5).reverse();
+  return '<details class="dDet" id="prRec"><summary>📏 Probar con un recorrido medido</summary><div class="dim" style="font-size:12.5px;line-height:1.5">Haz un recorrido que sepas cuánto mide (por ejemplo, medido en el mapa) y escribe aquí los km de verdad. Se compara con el último paseo de cada uno.</div>' +
+    '<div class="ajHoras" style="margin:6px 0"><input id="prKm" type="number" inputmode="decimal" step="0.01" min="0.1" placeholder="km reales" style="width:110px"><button id="prBtn">Comparar</button></div><div id="prRes">' +
+    l.map(function (x) { return '<div class="exM">' + esc(fechaCorta(x.dia)) + ' · real ' + fmt(x.real, 2) + ' km · ' + x.r.map(function (y) { var p = PERROS[y.id]; return (p ? esc(nomC(p)) : '?') + ' ' + fmt(y.km, 2) + ' (' + Math.round(y.km / x.real * 100) + ' %)'; }).join(' · ') + '</div>'; }).join('') + '</div></details>';
+}
+function conectarPruebaRec(c) {
+  var b = c.querySelector('#prBtn'); if (!b) return;
+  b.onclick = function () {
+    var real = parseFloat(String(c.querySelector('#prKm').value).replace(',', '.'));
+    if (!(real > 0.05)) { toast('Escribe los km reales del recorrido'); return; }
+    var ok = D.paseos.filter(function (x) { return x.estado === 'ok' && !x.vivo; }).sort(function (a, b) { return b.fin - a.fin; });
+    if (!ok.length) { toast('Aún no hay ningún paseo'); return; }
+    var ult = ok[0], r = [];
+    D.perros.forEach(function (p) {
+      var x = ok.filter(function (y) { return y.perro === p.id && Math.min(y.fin, ult.fin) - Math.max(y.inicio, ult.inicio) > 0.5 * (ult.fin - ult.inicio); })[0];
+      if (x) r.push({ id: p.id, km: +x.km.toFixed(3) });
+    });
+    var l = (((D.usr || {}).pruebasRec) || []).concat([{ t: Date.now(), dia: ult.dia, real: real, r: r }]).slice(-10);
+    D.usr = D.usr || {}; D.usr.pruebasRec = l; COLA.push({ tipo: 'usr', cambios: { pruebasRec: l } });
+    pintarExactitud(); var d = $('prRec'); if (d) d.open = true;
+    toast('📏 ' + r.map(function (y) { return nomC(PERROS[y.id]) + ' ' + Math.round(y.km / real * 100) + ' %'; }).join(' · '));
+  };
 }
 
 // ---------- Ficha de cada perro: todo lo suyo en una página (km, récords, Duelo, descanso y cartilla) ----------
@@ -12265,7 +12357,7 @@ function pintarYo(r) {
 function pintarLugStats(r) {
   var c = $('lugStat'), lugs = LUG.filter(function (l) { return l.tipo !== 'no'; });
   if (S.tipo === 'dia' || !lugs.length) { $('lugStatCard').style.display = 'none'; c.innerHTML = ''; return; }
-  var ok = paseosEn(r, true), res = lugs.map(function (l) { return { l: l, dias: {}, km: 0 }; }), otros = 0;
+  var ok = paseosEn(r, true), res = lugs.map(function (l) { return { l: l, dias: {}, km: 0, veces: 0, rec: null }; }), otros = 0;
   ok.forEach(function (x) {
     if (!x.ruta || !x.ruta.length) return;
     var paso = Math.max(1, Math.ceil(x.ruta.length / 20)), mejor = null, mejorN = 0;
@@ -12273,14 +12365,15 @@ function pintarLugStats(r) {
       var n = 0, t = 0; for (var i = 0; i < x.ruta.length; i += paso) { t++; if (dentroLugarP(e.l, x.ruta[i])) n++; }
       if (t && n / t >= 0.3 && n > mejorN) { mejor = e; mejorN = n; }
     });
-    if (mejor) { mejor.dias[x.dia] = 1; mejor.km += x.km; } else otros += x.km;
+    if (mejor) { mejor.dias[x.dia] = 1; mejor.km += x.km; mejor.veces++; if (!mejor.rec || x.km > mejor.rec.km) mejor.rec = x; } else otros += x.km; // v120: veces y récord de cada sitio
   });
   res = res.filter(function (e) { return e.km > 0; }).sort(function (a, b) { return b.km - a.km; });
   if (!res.length) { c.innerHTML = '<div class="dim">Ningún paseo de este periodo en tus lugares marcados.</div>'; return; }
   var mx = res[0].km;
-  c.innerHTML = res.map(function (e) {
+  c.innerHTML = res.map(function (e, i) {
     var n = Object.keys(e.dias).length;
-    return '<div class="lst"><div><b>' + (e.l.tipo === 'casa' ? '🏠 ' : '📍 ') + esc(e.l.nombre) + '</b><span>' + n + (n === 1 ? ' día' : ' días') + ' · ' + fmt(e.km) + ' km</span></div><i style="width:' + Math.max(4, e.km / mx * 100) + '%"></i></div>';
+    var rc = e.rec && PERROS[e.rec.perro] ? '<em class="lstR">🏆 ' + esc(nomC(PERROS[e.rec.perro])) + ' ' + fmt(e.rec.km) + ' km · ' + esc(fechaCorta(e.rec.dia)) + '</em>' : '';
+    return '<div class="lst"><div><b>' + (i < 3 ? ['🥇', '🥈', '🥉'][i] + ' ' : '') + (e.l.tipo === 'casa' ? '🏠 ' : '📍 ') + esc(e.l.nombre) + '</b><span>' + e.veces + (e.veces === 1 ? ' paseo' : ' paseos') + ' · ' + n + (n === 1 ? ' día' : ' días') + ' · ' + fmt(e.km) + ' km</span></div>' + rc + '<i style="width:' + Math.max(4, e.km / mx * 100) + '%"></i></div>';
   }).join('') + (otros > 0 ? '<div class="hpie" style="margin:8px 0 0">Fuera de tus lugares: ' + fmt(otros) + ' km</div>' : '');
 }
 // ---------- Resumen semanal automático (cada lunes, la semana anterior) ----------
@@ -12535,7 +12628,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="explCard"><h2>Caminos nuevos <span class="sub">territorio explorado</span></h2><div id="expl"></div></div>
 <div class="card" id="libroCard"><h2>El libro de Choco y Moa</h2><div id="libro"></div></div>
 <div class="card" id="medCard"><h2>Retos y medallas</h2><div id="med"></div></div>
-<div class="card" id="lugStatCard"><h2>Lugares <span class="sub">del periodo</span></h2><div id="lugStat"></div></div>
+<div class="card" id="lugStatCard"><h2>Vuestros sitios <span class="sub">ranking del periodo</span></h2><div id="lugStat"></div></div>
 <div class="card ahora" id="ahoraCard"><h2>Ahora <span class="sub" id="ahoraSub"></span></h2><div id="ahora"><div class="dim">Preguntando a los collares…</div></div></div>
 <div class="card" id="mapaCard"><h2><span id="mapaTit">Recorridos</span> <span style="display:flex;align-items:center"><button class="lugBtn" id="edDiaBtn" style="display:none">✏️ Editar</button><button class="lugBtn" id="lugBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Lugar</button></span></h2><div class="mapaWrap"><div id="mapa"></div><button class="mapaCerrar" id="mapaCerrar" aria-label="Cerrar el mapa grande">✕</button><div class="mapaTit2" id="mapaTit2"></div><button class="mapaAbrir" id="mapaAbrir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Ver en grande</button><div class="zoomBtns"><button id="zMas" aria-label="Acercar">+</button><button id="zMenos" aria-label="Alejar">−</button><button id="zCalor" aria-label="Mapa de calor">🔥</button><button id="zVel" aria-label="Velocidad por colores">⚡</button><button id="zAjustar" aria-label="Ver la ruta entera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><div class="capas capasMapa"><button data-c="mapa">Mapa</button><button data-c="claro">Claro</button><button data-c="oscuro">Oscuro</button><button data-c="sat">Satélite</button><button data-c="relieve">Relieve</button></div><div id="lugForm"></div><div id="editForm"></div><div class="vacio" id="mapaVacio" style="display:none;padding:10px 0 0"></div><div class="hint" id="mapaHint"></div></div>
 <div class="card" id="paseosCard"><h2>Paseos <span class="sub" id="nPaseos"></span></h2><div id="lista"></div></div>
@@ -13748,6 +13841,7 @@ async function principal() {
       for (const o of out) { vivo.ultNueva = Math.max(vivo.ultNueva || 0, o.t * 1000); vivo.ultNuevaP[o.id] = Math.max(vivo.ultNuevaP[o.id] || 0, o.t * 1000) }
       const silencio = Date.now() - Math.max(Math.min(...lista.map(p => vivo.ultNuevaP[p.id] || 0)), vivo.inicio)
       try { await revisarCongelado(tk, lista) } catch (e) {}
+      try { const ah = Date.now() / 1000 - 180, antes = !!vivo.todosQuietos; vivo.todosQuietos = lista.every(p => { const r = (vivo.rastro[p.id] || []).filter(q => q.time >= ah); if (r.length < 4 || r[0].time - ah > 60) return false; const u = r[r.length - 1]; return r.every(q => distanciaKm(q.latlong, u.latlong) * 1000 <= 25) }); if (antes !== vivo.todosQuietos) traza("Directo: " + (vivo.todosQuietos ? "los dos quietos, se pregunta más despacio" : "se mueven otra vez, ritmo normal")) } catch (e) {}
       if (silencio > 90000 && Date.now() - (vivo.ultReintento || 0) > 90000) {
         vivo.ultReintento = Date.now(); vivo.liveOn = 0; vivo.reintentos = (vivo.reintentos || 0) + 1
         diagV.err = "Sin posiciones nuevas desde hace " + Math.round(silencio / 60000) + " min: vuelvo a pedir el modo en vivo (" + vivo.reintentos + ")"
@@ -13777,7 +13871,7 @@ async function principal() {
     if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // en paralelo: antes cada recogida esperaba hasta 8 s al GPS del móvil
     try {
       const tk = await login(), lista = await perrosCache(tk)
-      const pedir = final || (!vivo.tras429 && Date.now() - (vivo.ultPedido || 0) > (tractiveTenso() ? 90000 : 50000) * ritmo()) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
+      const pedir = final || (!vivo.tras429 && Date.now() - (vivo.ultPedido || 0) > (tractiveTenso() ? 90000 : 50000) * ritmo() * (vivo.todosQuietos ? 2 : 1)) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
       if (final && vivo.pausa) { (vivo.pausas = vivo.pausas || []).push([vivo.pausa, Date.now()]); vivo.pausa = 0 }
       const d = await vivoDatos(tk, lista, vivo.inicio, vivo.rastro, !pedir, vivo.pausas)
       if (pedir) vivo.ultPedido = Date.now()
@@ -13839,7 +13933,7 @@ async function principal() {
     if (!on) escribirDirecto({ fin: true, t: Date.now() })
     // Al terminar, lo primero es borrar la marca de «paseo en marcha»: si no, al cerrar la app antes de que
     // acabe de recoger los últimos datos (o si Tractive da error), la próxima vez el paseo se reanudaba solo
-    if (!on) cerrarMarcaVivo()
+    if (!on) { cerrarMarcaVivo(); quitarAvisos(["guardiaVivo"]).catch(() => {}) }
     try {
       if (on && !vivo) { vivo = { inicio: inicio || Date.now(), rastro: {}, liveOn: Date.now() }; VIVO_ON = true; ultRapido = 0; ultVivo = Date.now() - 10000 }
       const tk = await login(), lista = await perrosCache(tk)
@@ -13957,11 +14051,16 @@ async function principal() {
     // de cada collar se pide cada 5 s los 3 primeros minutos (luego cada 7 s): empieza a contar mucho antes
     // v70: si Tractive ha pedido esperar hace poco (429), se le pregunta más despacio para no volver a quedar bloqueados minutos
     if (vivo && !ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // v77
+    // v120: guardia del directo: una notificación para dentro de 4 min que se va retrasando cada minuto mientras la app sigue viva.
+    // Si iOS corta la app a mitad de paseo, deja de retrasarse y salta: «El directo se ha parado». Al terminar se quita.
+    if (vivo && Date.now() - (vivo.guardiaT || 0) > 60000) { vivo.guardiaT = Date.now(); avisar("guardiaVivo", "⏸️ El directo se ha parado", "iOS ha cerrado la app a mitad de paseo y los km del directo no avanzan. Toca para seguir con el paseo.", new Date(Date.now() + 240000)).catch(() => {}) }
+    // v120: si los dos llevan 3 min quietos, se pregunta a Tractive 3 veces menos (ahorra batería del móvil y de los collares)
+    const lentoV = vivo && vivo.todosQuietos && Date.now() - vivo.inicio > 180000 ? 3 : 1
     if (vivo && Date.now() - ultVivo > 6000) tickVivo()
-    else if (vivo && Date.now() - ultRapido > (tractiveTenso() ? 15000 : (Date.now() - vivo.inicio < 180000 ? 8000 : 10000)) * ritmo()) rapidoVivo() // v75: antes 6-8 s (10 s con límite): Tractive cortaba a menudo
+    else if (vivo && Date.now() - ultRapido > (tractiveTenso() ? 15000 : (Date.now() - vivo.inicio < 180000 ? 8000 : 10000)) * ritmo() * lentoV) rapidoVivo() // v75: antes 6-8 s (10 s con límite): Tractive cortaba a menudo
   }
   // Al cerrar con el directo puesto se avisa a Tractive, pero como mucho 6 s: si no, el script se quedaba colgado por detrás
-  if (vivo) { try { await Promise.race([(async () => { const tk = await login(); await vivoComando(tk, await perrosCache(tk), false) })(), esperar(6000)]) } catch (e) {} }
+  if (vivo) { try { await quitarAvisos(["guardiaVivo"]) } catch (e) {} try { await Promise.race([(async () => { const tk = await login(); await vivoComando(tk, await perrosCache(tk), false) })(), esperar(6000)]) } catch (e) {} }
   // Al cerrar el panel se corta todo lo pendiente: lo ya calculado queda guardado y lo demás se termina la próxima vez
   CANCELADO = true
   try { const x = leerJSON(F_INST, null); if (x && x.id === INSTANCIA) { x.t = 0; x.cerrada = INSTANCIA; guardarJSON(F_INST, x) } } catch (e) {}

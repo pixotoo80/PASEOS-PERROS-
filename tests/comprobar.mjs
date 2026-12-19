@@ -97,6 +97,9 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
   fs.writeFileSync(${JSON.stringify(path.join(TMP, 'pasos.txt'))}, pc);
   let qd=''; try { const l=[{perro:'a',inicio:0,fin:1000,n:50},{perro:'b',inicio:10,fin:990,n:40},{perro:'a',inicio:20,fin:990,n:60},{perro:'a',inicio:2000,fin:3000,n:5}]; const nq=quitarDobles(l); qd=nq+':'+l.map(x=>x.perro+x.n).join(','); } catch(e) { qd='ERROR '+e.message; }
   fs.writeFileSync(${JSON.stringify(path.join(TMP, 'dobles.txt'))}, qd);
+  let sz=''; try { const ps=[]; const d0=Date.now()/1000; for(let i=0;i<6;i++){ const ini=d0-86400*(i+1), dia=isoDia(new Date(ini*1000)), r=[[40,-3],[40.01,-3]]; ps.push({perro:'choco',dia,inicio:ini,fin:ini+3600,km:2.1,estado:'ok',ruta:r},{perro:'moa',dia,inicio:ini+60,fin:ini+3600,km:3.0,estado:'ok',ruta:r}); }
+    const S=sesgoCollaresS({perros:[{id:'choco',nombre:'CHOCO'},{id:'moa',nombre:'MOA'}],paseos:ps},14); sz=S.n+':'+(S.menos&&S.menos.id)+':'+S.pc; } catch(e) { sz='ERROR '+e.message; }
+  fs.writeFileSync(${JSON.stringify(path.join(TMP, 'sesgo.txt'))}, sz);
   process.exit(0);
 })();
 `
@@ -118,6 +121,8 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
   if (/^ERROR/.test(ex) || !/La semana pasada/.test(ex)) mal('el informe de exactitud falla: ' + ex); else bien('informe de exactitud')
   const pc = fs.readFileSync(path.join(TMP, 'pasos.txt'), 'utf8').split(',').map(Number)
   if (!(pc[0] < 0.05 && pc[1] > 0.85 * pc[2] && pc[1] < 1.1 * pc[2])) mal('pasos cortos: quieto ' + pc[0] + ' km, andando ' + pc[1] + ' de ' + pc[2] + ' km'); else bien('pasos cortos: quieto ' + pc[0] + ' km · andando despacio ' + pc[1] + ' de ' + pc[2] + ' km')
+  const sz = fs.readFileSync(path.join(TMP, 'sesgo.txt'), 'utf8')
+  if (sz !== '6:choco:30') mal('comparar los dos collares falla: ' + sz); else bien('detecta el collar que cuenta menos yendo juntos')
   const qd = fs.readFileSync(path.join(TMP, 'dobles.txt'), 'utf8')
   if (qd !== '1:b40,a60,a5') mal('quitar trayectos repetidos falla: ' + qd); else bien('un mismo rato no cuenta dos veces')
   const cg = fs.readFileSync(path.join(TMP, 'congelado.txt'), 'utf8')
