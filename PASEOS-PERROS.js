@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "127"
+const VERSION_APP = "128"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -439,7 +439,23 @@ function leerUsr() {
   u.avisos = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, lluvia: true, caza: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true, antesPaseo: true, exactitud: true, llegada: true, mediaVuelta: true }, u.avisos || {})
   return u
 }
-function guardarUsr(u) { guardarJSON(F_USR, u) }
+// v128: los ratos del directo (u.directos) se perdían si otra tarea (avisos, collares, calendario…) había leído los ajustes
+// ANTES de empezar el directo y los guardaba DESPUÉS: el 19/12 ningún paseo en directo salía como directo. Al guardar se
+// juntan con los que ya hay en el archivo (nunca se borra uno; si alguno está cerrado, gana la hora de fin)
+function juntarDirectos(a, b) {
+  const m = {}
+  for (const r of (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : [])) {
+    if (!Array.isArray(r) || !(r[0] > 0)) continue
+    const k = Math.round(r[0] / 1000), x = m[k]
+    if (!x) m[k] = [r[0], r[1] || null]
+    else if (r[1] && (!x[1] || r[1] > x[1])) x[1] = r[1]
+  }
+  return Object.values(m).sort((p, q) => p[0] - q[0]).slice(-300)
+}
+function guardarUsr(u) {
+  try { const d = leerJSON(F_USR, null); if (d && Array.isArray(d.directos) && d.directos.length) u.directos = juntarDirectos(d.directos, u.directos) } catch (e) {}
+  guardarJSON(F_USR, u)
+}
 
 // ------------------------- FAMILIA: datos en común por una carpeta compartida de iCloud -------------------------
 // Se crea una carpeta en iCloud Drive, se comparte con la otra persona y cada uno la añade en
@@ -1609,7 +1625,10 @@ let RANGOS_BICI = []
 let RANGOS_DIR = []
 function rangosDirecto() {
   const u = leerUsr(), ahora = Date.now(), maxMs = 6 * 3600000
-  return (Array.isArray(u.directos) ? u.directos : []).filter(r => Array.isArray(r) && r[0] > 0)
+  // v128: también los directos apuntados al terminar (directos.json, archivo aparte), por si se perdieron de los ajustes
+  let extra = []
+  try { extra = (leerJSON(F_DIRECTOS, []) || []).filter(d => d && d.ini > 0 && d.fin > d.ini).map(d => [d.ini, d.fin]) } catch (e) {}
+  return juntarDirectos(u.directos, extra).filter(r => Array.isArray(r) && r[0] > 0)
     .map(r => [r[0], Math.min(r[1] || ahora, r[0] + maxMs)]).filter(r => r[1] > r[0])
 }
 function enDirecto(t) { const ms = t * 1000; for (const r of RANGOS_DIR) if (ms >= r[0] && ms <= r[1]) return true; return false }
