@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "120"
+const VERSION_APP = "121"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -13771,7 +13771,7 @@ async function principal() {
     finally { seguirEnCurso = false }
   }
   let vivo = null, ultVivo = 0, ultRapido = 0, vivoEnCurso = false, pausaVivo = 0, fallosVivo = 0, ubicEnCurso = false
-  const puedeVivo = () => vivo && !vivo.pausa && !vivoEnCurso && Date.now() >= pausaVivo && Date.now() >= PAUSA_CMD
+  const puedeVivo = () => vivo && !vivo.terminando && !vivo.pausa && !vivoEnCurso && Date.now() >= pausaVivo && Date.now() >= PAUSA_CMD
   // Diagnóstico del directo: lo que va pasando, para verlo en el panel
   const diagV = { pos: {}, n: {}, err: "", tDatos: 0, tPos: 0 }
   async function mandarDiag() { if (abierto && vivo) await js("vivoDiag(" + JSON.stringify(Object.assign({}, diagV, { pausa: pausaVivo > Date.now() ? pausaVivo : 0, bloqueo: bloqueado() })) + ")") }
@@ -13819,10 +13819,12 @@ async function principal() {
   async function rapidoVivo() {
     if (!puedeVivo()) return
     vivoEnCurso = true
+    const V = vivo // v121: si el directo se cierra mientras se espera a Tractive, vivo pasa a null: no seguir con él
     try {
       const tk = await login(), lista = await perrosCache(tk), out = []
       // Los dos collares a la vez (antes uno detrás de otro)
       const qs = await Promise.all(lista.map(p => get("/device_pos_report/" + p.id, tk, true).catch(e => { if (e.auth || e.limite) throw e; diagV.err = "Posición de " + p.nombre + ": " + e.message; return null })))
+      if (vivo !== V) return
       for (let ip = 0; ip < lista.length; ip++) {
         const p = lista[ip], q = qs[ip]
         if (!q || !Array.isArray(q.latlong) || !q.time) continue
@@ -13832,6 +13834,7 @@ async function principal() {
         out.push({ id: p.id, lat: q.latlong[0], lon: q.latlong[1], t: q.time, prec: q.pos_uncertainty, sensor: q.sensor_used || null, alt: altDe(q), rumbo: typeof q.course === "number" && q.course >= 0 ? q.course : null })
       }
       if (abierto && out.length) await js("ponerPos(" + JSON.stringify(out) + ")")
+      if (vivo !== V) return
       diagV.tPos = Date.now(); fallosVivo = 0; vivo.tras429 = false
       if (!vivo.ritmoT) vivo.ritmoT = Date.now(); if (Date.now() - vivo.ritmoT > 1800000) { vivo.ritmoT = Date.now(); if (!tractiveTenso()) ritmoCambiar(0.9, "media hora sin cortes") }
       // Si los collares llevan 90 s sin mandar posiciones nuevas, se les vuelve a pedir el modo en vivo
@@ -13841,6 +13844,7 @@ async function principal() {
       for (const o of out) { vivo.ultNueva = Math.max(vivo.ultNueva || 0, o.t * 1000); vivo.ultNuevaP[o.id] = Math.max(vivo.ultNuevaP[o.id] || 0, o.t * 1000) }
       const silencio = Date.now() - Math.max(Math.min(...lista.map(p => vivo.ultNuevaP[p.id] || 0)), vivo.inicio)
       try { await revisarCongelado(tk, lista) } catch (e) {}
+      if (vivo !== V) return
       try { const ah = Date.now() / 1000 - 180, antes = !!vivo.todosQuietos; vivo.todosQuietos = lista.every(p => { const r = (vivo.rastro[p.id] || []).filter(q => q.time >= ah); if (r.length < 4 || r[0].time - ah > 60) return false; const u = r[r.length - 1]; return r.every(q => distanciaKm(q.latlong, u.latlong) * 1000 <= 25) }); if (antes !== vivo.todosQuietos) traza("Directo: " + (vivo.todosQuietos ? "los dos quietos, se pregunta más despacio" : "se mueven otra vez, ritmo normal")) } catch (e) {}
       if (silencio > 90000 && Date.now() - (vivo.ultReintento || 0) > 90000) {
         vivo.ultReintento = Date.now(); vivo.liveOn = 0; vivo.reintentos = (vivo.reintentos || 0) + 1
@@ -13858,15 +13862,17 @@ async function principal() {
     if (!vivo || vivoEnCurso || (!final && !puedeVivo())) return
     if (!final && !vivo.luz) luzAuto().catch(() => {})
     vivoEnCurso = true
+    const V = vivo // v121: «null is not an object (vivo.ultPedido)»: el directo se cerró mientras esta recogida esperaba a Tractive
     // Tractive apaga el modo en vivo pasado un rato: se le vuelve a pedir cada 4 min mientras dure el paseo
     if (!vivo.tras429 && Date.now() - (vivo.liveOn || 0) > 240000) {
       try {
         const tk = await login(); const ev = await vivoComando(tk, await perrosCache(tk), true); if (abierto) await js("vivoEstado(" + JSON.stringify(ev) + ")")
-        vivo.liveOn = Date.now()
+        V.liveOn = Date.now()
       } catch (e) {
         if (e.limite) { await limiteVivo(e); vivoEnCurso = false; return }
-        vivo.liveOn = Date.now()
+        V.liveOn = Date.now()
       }
+      if (vivo !== V) { vivoEnCurso = false; return }
     }
     if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // en paralelo: antes cada recogida esperaba hasta 8 s al GPS del móvil
     try {
@@ -13874,11 +13880,13 @@ async function principal() {
       const pedir = final || (!vivo.tras429 && Date.now() - (vivo.ultPedido || 0) > (tractiveTenso() ? 90000 : 50000) * ritmo() * (vivo.todosQuietos ? 2 : 1)) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
       if (final && vivo.pausa) { (vivo.pausas = vivo.pausas || []).push([vivo.pausa, Date.now()]); vivo.pausa = 0 }
       const d = await vivoDatos(tk, lista, vivo.inicio, vivo.rastro, !pedir, vivo.pausas)
+      if (vivo !== V) return // el paseo ya se cerró (o es otro): estos datos ya no son de este directo
       if (pedir) vivo.ultPedido = Date.now()
       vivo.ultD = d
       // v115: la última recogida al terminar (final) no puede quitar la marca «fin»: si no, al cerrar la app mientras apaga luces o avisa, se volvía a ofrecer «Seguir» un paseo ya terminado
       try { if (vivo && d && d.length) { const v0 = leerJSON(F_VIVO, null), fin = (v0 && v0.inicio === vivo.inicio && v0.fin) || (final ? Date.now() : 0), nv = { inicio: vivo.inicio, t: Date.now(), perros: d.map(x => ({ id: x.id, km: x.km, mov: x.mov, velMax: x.velMax, velMedia: x.velMedia, n: x.n, u: x.ultimo ? [x.ultimo.lat, x.ultimo.lon] : null })) }; if (fin) nv.fin = fin; guardarJSON(F_VIVO, nv) } } catch (e) {}
       if (abierto) await js("ponerVivo(" + JSON.stringify({ perros: d }) + ")")
+      if (vivo !== V) return
       if (Date.now() - ultDirectoEscrito > 25000) {
         ultDirectoEscrito = Date.now()
         const u0 = leerUsr(), nomP = p => p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase()
@@ -13933,7 +13941,7 @@ async function principal() {
     if (!on) escribirDirecto({ fin: true, t: Date.now() })
     // Al terminar, lo primero es borrar la marca de «paseo en marcha»: si no, al cerrar la app antes de que
     // acabe de recoger los últimos datos (o si Tractive da error), la próxima vez el paseo se reanudaba solo
-    if (!on) { cerrarMarcaVivo(); quitarAvisos(["guardiaVivo"]).catch(() => {}) }
+    if (!on) { if (vivo) vivo.terminando = true; cerrarMarcaVivo(); quitarAvisos(["guardiaVivo"]).catch(() => {}) } // v121: desde ya no empieza ninguna recogida nueva (las que van a medias se esperan)
     try {
       if (on && !vivo) { vivo = { inicio: inicio || Date.now(), rastro: {}, liveOn: Date.now() }; VIVO_ON = true; ultRapido = 0; ultVivo = Date.now() - 10000 }
       const tk = await login(), lista = await perrosCache(tk)
@@ -13943,7 +13951,7 @@ async function principal() {
         VIVO_ON = true; guardarJSON(F_VIVO, { inicio: vivo.inicio }); try { marcarDirecto(true, vivo.inicio) } catch (e) {} ultVivo = 0; ultRapido = 0; const ev = await vivoComando(tk, lista, true); await js("vivoEstado(" + JSON.stringify(ev) + ")")
         traza("Directo encendido")
         luzAuto().catch(e => anotarError("Luces", e)) }
-      else if (vivo) { while (vivoEnCurso) await esperar(200); await tickVivo(true); try { marcarDirecto(false) } catch (e) {}
+      else if (vivo) { vivo.terminando = true; while (vivoEnCurso) await esperar(200); await tickVivo(true); try { marcarDirecto(false) } catch (e) {}
         try { await vozFinPaseo(lista) } catch (e) { anotarError("Directo · voz al terminar", e) }
         try {
           const u0 = leerUsr(), ini = vivo.inicio, res = (vivo.ultD || []).map(x => { const p = lista.find(q => q.id === x.id); return p ? p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase() + " " + x.km.toFixed(1).replace(".", ",") + " km" : null }).filter(Boolean)
