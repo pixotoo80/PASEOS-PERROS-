@@ -1,4 +1,5 @@
 [
+ {"fecha": "2026-12-20", "v": "131", "que": "Si descartas un paseo a medias al abrir la app, los viajes de después ya no se cuentan como parte del directo"},
  {"fecha": "2026-12-19", "v": "130", "que": "Si cierras la app justo después de terminar un paseo en directo, los viajes de después ya no se cuentan como parte del directo"},
  {"fecha": "2026-12-19", "v": "129", "que": "Si un paseo en directo se cortaba mal (fallo de Tractive o la app cerrada), el siguiente ya no pierde la marca de directo"},
  {"fecha": "2026-12-19", "v": "128", "que": "Los paseos en directo vuelven a contar como directo: a veces la app «olvidaba» que ibas en directo y los calculaba con las reglas de sin directo (más estrictas con las carreras)."},
@@ -37,6 +38,5 @@
  {"fecha": "2026-12-18", "v": "96", "que": "Cada perro vuelve a contar sus propios km, y el temblor del GPS en el directo ya no suma km de más"},
  {"fecha": "2026-12-18", "v": "93", "que": "La app manda cada día un resumen de km de cada perro (sin ubicaciones) para encontrar por qué Choco suma menos que Moa"},
  {"fecha": "2026-12-18", "v": "92", "que": "Los arreglos de km (autovía, carreras rápidas) se aplican también a las 3 últimas semanas, no solo a esta"},
- {"fecha": "2026-12-18", "v": "91", "que": "Si el mapa de carreteras tarda, se espera más y se prueba otro servidor, para no dejar sin revisar los viajes por autovía"},
- {"fecha": "2026-12-18", "v": "90", "que": "Cuando un paseo se parte por pasar junto a una autovía, cada trozo enseña bien sus km no contados y sus colores de ritmo"}
+ {"fecha": "2026-12-18", "v": "91", "que": "Si el mapa de carreteras tarda, se espera más y se prueba otro servidor, para no dejar sin revisar los viajes por autovía"}
 ]

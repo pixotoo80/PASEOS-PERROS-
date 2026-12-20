@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "130"
+const VERSION_APP = "131"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1643,6 +1643,18 @@ function marcarDirecto(on, ini) {
   if (on) { if (ult && !ult[1] && Math.abs(nIni - ult[0]) > 120000) ult[1] = Math.max(ult[0] + 1000, Math.min(nIni - 1000, ult[0] + 6 * 3600000)); if (!ult || ult[1]) u.directos.push([nIni, null]) }
   else if (ult && !ult[1]) ult[1] = Date.now()
   u.directos = u.directos.slice(-300); guardarUsr(u); CACHE_DIR = null
+}
+// v131: un paseo a medias que no se sigue (se descarta o es de hace más de 3 h) dejaba su rato del directo abierto hasta 6 h
+// desde su inicio, y los viajes de después (coche) se calculaban con las reglas del directo. Se cierra en la última recogida
+// guardada (vivo.json › t); si no la hay, al descartar se cierra ahora. Solo si el rato abierto es el de ese paseo.
+function cerrarDirectoMedias(v, ahoraSiNoHay) {
+  if (!v || !v.inicio) return
+  const u = leerUsr(); if (!Array.isArray(u.directos)) return
+  const ult = u.directos[u.directos.length - 1]
+  if (!ult || ult[1] || Math.abs(ult[0] - v.inicio) > 120000) return
+  const fin = v.t > ult[0] ? v.t : (ahoraSiNoHay ? Date.now() : 0)
+  if (!fin) return
+  ult[1] = Math.max(ult[0] + 1000, Math.min(fin, Date.now(), ult[0] + 6 * 3600000)); guardarUsr(u); CACHE_DIR = null
 }
 function enBici(t) { const ms = t * 1000; for (const r of RANGOS_BICI) if (ms >= r[0] && ms <= r[1]) return true; return false }
 // Los rangos de bici que tocan esta semana entran en la versión: si cambian, esa semana se recalcula sola
@@ -13471,7 +13483,7 @@ async function principal() {
         }
       }
       else if (m.tipo === "vivoPausa") { if (vivo) { if (m.on) { vivo.pausa = Date.now(); traza("Directo en pausa") } else if (vivo.pausa) { (vivo.pausas = vivo.pausas || []).push([vivo.pausa, Date.now()]); vivo.pausa = 0; vivo.liveOn = 0; ultVivo = 0; ultRapido = 0; traza("Directo: sigue tras la pausa") } } }
-      else if (m.tipo === "vivoDescartar") { cerrarMarcaVivo(); traza("Paseo a medias descartado") }
+      else if (m.tipo === "vivoDescartar") { if (!vivo) { try { cerrarDirectoMedias(leerJSON(F_VIVO, null), true) } catch (e) {} } cerrarMarcaVivo(); traza("Paseo a medias descartado") }
       else if (m.tipo === "vivo") { const on = m.on, ini = m.inicio; cadenaVivo = cadenaVivo.then(() => cambiarVivo(on, ini)).catch(e => anotarError("Directo · empezar/terminar", e)) }
       else if (m.tipo === "revisarPerros") {
         try { const rv = await revisarPerros(); await js("ponerRevision(" + JSON.stringify(rv) + ")"); if (rv.recargar) { ultEstado = 0; sincronizar(true) } }
@@ -14279,7 +14291,8 @@ async function principal() {
       reanudado = true
       const v = leerJSON(F_VIVO, null)
       if (v && v.inicio && !v.fin && Date.now() - v.inicio < 3 * 3600000) { traza("Hay un paseo a medias: se pregunta si seguirlo"); const pv = JSON.stringify(v.perros ? { t: v.t, perros: v.perros } : null); await js("typeof ofrecerReanudar==='function'?ofrecerReanudar(" + v.inicio + "," + pv + "):reanudarVivo(" + v.inicio + "," + pv + ")") }
-      else if (v && !vivoPrevio()) { try { fm.remove(F_VIVO) } catch (e) {} }
+      else if (v && !vivoPrevio()) { if (!v.fin) { try { cerrarDirectoMedias(v, false) } catch (e) {} } try { fm.remove(F_VIVO) } catch (e) {} }
+      else if (v && v.inicio && !v.fin) { try { cerrarDirectoMedias(v, false) } catch (e) {} } // v131: de hace más de 3 h, ya no se ofrece seguirlo
     }
     try { await Promise.race([atender(), cerrado]) } catch (e) { anotarError("Panel ↔ app", e) }
     if (!abierto) break
