@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "131"
+const VERSION_APP = "132"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -13045,6 +13045,10 @@ async function enviarAprendeGH(forzar) {
   const env = leerJSON(F_ERR_ENV, {}) || {}
   if (!forzar && env.tA && Date.now() - env.tA < 1800000) return 0 // v87: como mucho cada 30 min (antes 6 h); v97: «Reparar ahora» lo fuerza
   const l = (leerJSON(F_APRENDE, []) || []).filter(x => x.t > (env.aprHasta || 0))
+  // v132: el resumen del día salía a los 20 s de abrir, a veces con la actualización aún a medias: iba sin los paseos de hoy
+  // (incidencia 21: sin «Trayectos de hoy» y sin el día en curso, aunque ya había un paseo en directo medido). Si se está
+  // actualizando, se espera: al terminar la actualización se vuelve a llamar.
+  if (!l.length && !forzar && EN_SYNC) return 0
   env.tA = Date.now()
   // v93: aunque no haya correcciones, una vez al día se manda el resumen por perro (sin ubicaciones), para ver
   // por qué un perro suma muchos menos km que el otro (aviso del usuario: Choco 5,5 km y Moa 16,2 km con el mismo tiempo en marcha)
@@ -13382,6 +13386,7 @@ async function principal() {
     // Si se actualizó hace muy poco, no se molesta a Tractive (el botón ↻ lo fuerza)
     if (!forzar && guardado && Date.now() - guardado.generado < (EN_MARCHA ? 2 : AJUSTES.minutosEntreSync) * 60000) return
     sincronizando = true; EN_SYNC = true
+    let resTrasSync = false
     traza("Actualizando con Tractive…")
     if (hayPanel) await js("avisoAct('Actualizando…')")
     // Siempre de arriba hacia abajo: solo se bajan de Tractive las semanas nuevas desde la última vez.
@@ -13414,6 +13419,7 @@ async function principal() {
       try { const rc = await sincCompartido(); if (rc.cambioLocal) datos.usr = leerUsr(); if (hayPanel) await js("compEstado(" + JSON.stringify(rc) + ")") } catch (e) {}
       try { await programarTareas(datos) } catch (e) {}
       try { await sincronizarCalendario(datos) } catch (e) {}
+      resTrasSync = true // v132: el resumen del día sale al acabar (ya con los paseos de hoy)
       try { if (!VIVO_ON) { const ns = await stravaSubir(datos, 4); if (ns) { traza("Strava: " + ns + " subidos"); if (hayPanel) await js("typeof stravaRes==='function'&&stravaRes(" + JSON.stringify(Object.assign({ msg: '🟧 ' + ns + (ns === 1 ? ' paseo subido' : ' paseos subidos') + ' a Strava' }, stravaEstado())) + ")") } } } catch (e) { anotarError("Strava", e) }
       if (copiaVieja()) esperar(20000).then(() => { if (abierto && !vivo) return espejoICloud() }).catch(() => {}) // a iCloud, 20 s después y por tandas
       if (!abierto) return
@@ -13436,6 +13442,7 @@ async function principal() {
       else await wv.loadHTML(htmlError(e.limite ? mensajeLimite(e) : e.message))
     } finally {
       sincronizando = false; EN_SYNC = false
+      if (resTrasSync) { try { if (Keychain.contains(KC_GH)) enviarAprendeGH().catch(() => {}) } catch (e) {} }
       if (pendiente && abierto) { pendiente = false; const t = pendienteTodo; pendienteTodo = false; sincronizar(true, t) }
     }
   }
