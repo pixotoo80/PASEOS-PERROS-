@@ -1,4 +1,5 @@
 [
+ {"fecha": "2026-12-21", "v": "133", "que": "Si al empezar un paseo en directo los collares no mandan nada en 2 minutos, la app te avisa en voz y con una notificación, dice la causa probable y vuelve a pedir el modo en vivo cada minuto"},
  {"fecha": "2026-12-20", "v": "132", "que": "El resumen diario que manda la app para revisarla ya incluye los paseos del día (antes a veces salía sin ellos)"},
  {"fecha": "2026-12-20", "v": "131", "que": "Si descartas un paseo a medias al abrir la app, los viajes de después ya no se cuentan como parte del directo"},
  {"fecha": "2026-12-19", "v": "130", "que": "Si cierras la app justo después de terminar un paseo en directo, los viajes de después ya no se cuentan como parte del directo"},
@@ -37,6 +38,5 @@
  {"fecha": "2026-12-18", "v": "98", "que": "Si el mapa de carreteras no responde, se pide de otra forma más ligera, a un servidor más, y se espera un poco antes de insistir"},
  {"fecha": "2026-12-18", "v": "97", "que": "«Reparar ahora» manda también el detalle de los paseos de hoy de cada perro (sin ubicaciones) para encontrar la diferencia de km"},
  {"fecha": "2026-12-18", "v": "96", "que": "Cada perro vuelve a contar sus propios km, y el temblor del GPS en el directo ya no suma km de más"},
- {"fecha": "2026-12-18", "v": "93", "que": "La app manda cada día un resumen de km de cada perro (sin ubicaciones) para encontrar por qué Choco suma menos que Moa"},
- {"fecha": "2026-12-18", "v": "92", "que": "Los arreglos de km (autovía, carreras rápidas) se aplican también a las 3 últimas semanas, no solo a esta"}
+ {"fecha": "2026-12-18", "v": "93", "que": "La app manda cada día un resumen de km de cada perro (sin ubicaciones) para encontrar por qué Choco suma menos que Moa"}
 ]

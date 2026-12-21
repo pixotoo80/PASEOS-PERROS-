@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "132"
+const VERSION_APP = "133"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -205,6 +205,7 @@ function errorLimite(req) {
 
 // v122: cuenta las preguntas a Tractive de cada día (se guarda cada 10, y siempre que Tractive corta)
 let PETS = null
+let SIN_RESP = 0
 function contarPeticion(corte) {
   try {
     const hoy = isoDia(new Date())
@@ -224,6 +225,7 @@ async function get(ruta, tok, prio) {
   let data = null
   try { data = await req.loadJSON() } catch (e) { data = null }
   const st = req.response ? req.response.statusCode : 0
+  if (!st) SIN_RESP = Date.now() // v133: Tractive no contestó (sin red o se cortó); antes se callaba y el directo decía «esperando…» sin más
   contarPeticion(st === 429)
   if (st === 429) throw errorLimite(req)
   if (st === 401 || st === 403) { const e = new Error("Sesión caducada"); e.auth = true; throw e }
@@ -8373,7 +8375,7 @@ function motivoVivo(id, u, sinSenal) {
   var e = (VIVO.est || {})[id];
   if (e && e.ahorro && (!u || Date.now() / 1000 - u.t > 60)) return 'en casa (ahorro)';
   if (e && !e.live) return 'sin directo';
-  if (!u) return 'esperando…';
+  if (!u) return VIVO.inicio && Date.now() - VIVO.inicio > 120000 ? 'sin datos del collar' : 'esperando…';
   if (u.t * 1000 < VIVO.inicio - 30000) { var mn = Math.round((Date.now() / 1000 - u.t) / 60); return 'esperando · última de hace ' + (mn < 60 ? mn + ' min' : Math.round(mn / 60) + ' h'); }
   if (sinSenal) return 'sin señal';
   return YO ? aTi(u.lat, u.lon).replace(/ al .*/, '') : '';
@@ -9763,6 +9765,15 @@ window.vivoDiag = function (g) {
     var nuevos = parados.filter(function (p) { var tp = g.pos && g.pos[p.id]; return tp && ahora / 1000 - tp > 150 && ahora - (VIVO.caidoVoz[p.id] || 0) > 300000; });
     if (VIVO.activo && nuevos.length) { nuevos.forEach(function (p) { VIVO.caidoVoz[p.id] = ahora; }); hablar('El collar de ' + nombresJuntos(nuevos.map(nomC)) + ' ha dejado de mandar su posición. Lo intento despertar.'); }
   }
+  return 'ok';
+};
+// v133: aviso del script cuando un collar no manda nada desde el principio del directo
+window.vivoArranque = function (txt) {
+  if (!VIVO) return 'ok';
+  VIVO.arranque = txt || '';
+  if (txt) { $('vSub').textContent = '⚠️ ' + txt; toast('⚠️ ' + txt); try { if (typeof hablar === 'function') hablar(txt.split('.')[0] + '. Abre Tractive y activa el modo LIVE.'); } catch (e) {} }
+  else toast('✅ Ya llegan las posiciones de los collares');
+  pintarVivo();
   return 'ok';
 };
 window.vivoCongelado = function (o) {
@@ -14065,6 +14076,39 @@ async function principal() {
     }
   }
   // Cada ~4 s: solo la última posición de cada collar, para ir dibujando el recorrido como un GPS
+  // v133: «23 minutos tarde» (usuario, 21/12): el directo estuvo 23 min sin ninguna posición nueva de los collares y
+  // solo ponía «esperando…». Ahora, si a los 2 min de empezar un collar no ha mandado nada desde el inicio: aviso en voz y
+  // notificación con qué hacer, se vuelve a pedir el modo en vivo cada minuto (antes 90 s) y se anota la causa en errores
+  // (zona de ahorro, batería, Tractive sin contestar, sin GPS) para poder arreglarlo con datos.
+  async function vigilarArranque(tk, lista, out) {
+    if (!vivo || vivo.pausa || vivo.terminando) return
+    const desde = Date.now() - vivo.inicio
+    vivo.arrOk = vivo.arrOk || {}; vivo.arrAviso = vivo.arrAviso || {}
+    for (const o of out) if (o.t * 1000 >= vivo.inicio - 30000) vivo.arrOk[o.id] = true
+    if (desde < 120000) return
+    const mudos = lista.filter(p => !vivo.arrOk[p.id])
+    if (!mudos.length) {
+      if (vivo.arrTxt) { traza("Directo: llegan posiciones tras " + Math.round(desde / 60000) + " min"); anotarError("Directo · primeras posiciones tarde", new Error("llegaron a los " + Math.round(desde / 60000) + " min de empezar")); vivo.arrTxt = ""; if (abierto) await js("typeof vivoArranque==='function'&&vivoArranque(null)") }
+      return
+    }
+    if (Date.now() - (vivo.ultReintento || 0) > 60000) { vivo.ultReintento = Date.now(); vivo.liveOn = 0 }
+    const nuevos = mudos.filter(p => Date.now() - (vivo.arrAviso[p.id] || 0) > 300000)
+    if (!nuevos.length) return
+    const causas = []
+    for (const p of nuevos) {
+      vivo.arrAviso[p.id] = Date.now()
+      let h = null; try { h = await get("/device_hw_report/" + p.id, tk, true) } catch (e) {}
+      const c = h && h.power_saving_zone_id ? "zona de ahorro (wifi)" : h && h.battery_level != null && h.battery_level <= 10 ? "batería al " + h.battery_level + " %" : Date.now() - SIN_RESP < 60000 ? "Tractive no contesta" : "sin GPS o sin cobertura"
+      causas.push(nomBonito(p.nombre) + ": " + c)
+    }
+    if (!vivo) return
+    const l = mudos.map(p => nomBonito(p.nombre)), nom = l.length < 2 ? l[0] : l.slice(0, -1).join(", ") + " y " + l[l.length - 1]
+    const txt = "El collar de " + nom + " no manda posiciones desde que empezaste (" + Math.round(desde / 60000) + " min). " + causas.join(" · ") + ". Abre Tractive y activa LIVE; yo lo sigo pidiendo cada minuto."
+    vivo.arrTxt = txt
+    anotarError("Directo · sin posiciones al empezar", new Error(causas.join(" · ") + " · " + Math.round(desde / 60000) + " min"))
+    if (abierto) await js("typeof vivoArranque==='function'&&vivoArranque(" + JSON.stringify(txt) + ")")
+    await avisar("arranqueVivo", "📡 Sin posiciones del collar", txt)
+  }
   async function rapidoVivo() {
     if (!puedeVivo()) return
     vivoEnCurso = true
@@ -14083,6 +14127,10 @@ async function principal() {
         out.push({ id: p.id, lat: q.latlong[0], lon: q.latlong[1], t: q.time, prec: q.pos_uncertainty, sensor: q.sensor_used || null, alt: altDe(q), rumbo: typeof q.course === "number" && q.course >= 0 ? q.course : null })
       }
       if (abierto && out.length) await js("ponerPos(" + JSON.stringify(out) + ")")
+      if (vivo !== V) return
+      // v133: si Tractive no contesta, se dice (antes parecía que todo iba bien y solo ponía «esperando…»)
+      if (qs.some(q => !q) && Date.now() - SIN_RESP < 15000) diagV.err = "No llego a Tractive (sin cobertura en el móvil o Tractive no contesta). Sigo intentándolo."
+      try { await vigilarArranque(tk, lista, out) } catch (e) {}
       if (vivo !== V) return
       diagV.tPos = Date.now(); fallosVivo = 0; vivo.tras429 = false
       if (!vivo.ritmoT) vivo.ritmoT = Date.now(); if (Date.now() - vivo.ritmoT > 1800000) { vivo.ritmoT = Date.now(); if (!tractiveTenso()) ritmoCambiar(0.9, "media hora sin cortes") }
