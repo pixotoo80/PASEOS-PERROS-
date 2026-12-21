@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-21",
+"v": "144",
+"que": "Nuevo botón «GPX del día» con todos los paseos de un perro en un archivo, Hoy abre antes (lo plegado se calcula al abrirlo) y la app ya puede actualizarse aunque el código deje de ser público"
+},
+{
+"fecha": "2026-12-21",
 "v": "143",
 "que": "Si se corta la conexión mientras hablas con Claude en el chat, la app lo vuelve a intentar sola"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-18",
 "v": "108",
 "que": "5 pestañas abajo (Mapa, Tiempo y Llamar dentro), Actividad más compacta, ficha de cada perro, retos semanales del Duelo, Duelo en el resumen del domingo, aviso de directo también corriendo, arranque más rápido y pruebas automáticas"
-},
-{
-"fecha": "2026-12-18",
-"v": "107",
-"que": "App más compacta y limpia: lo secundario plegado, ajustes por apartados, lo técnico al final, títulos sin emojis, km estimados sin directo y aviso de batería baja en el directo"
 }
 ]

@@ -191,6 +191,24 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       if (!(await p.evaluate(() => { const f = document.getElementById('ficha'); return !!(f && f.classList.contains('on') && f.textContent.length > 50) }))) mal('la ficha del perro no se abre'); else bien('ficha del perro')
       await p.evaluate(() => cerrarFicha())
     }
+    // v144: una tarjeta plegada no se calcula hasta abrirla, y al abrirla sale igual que si no se hubiera plegado
+    const plegOk = await p.evaluate(() => {
+      irTab('hoy'); PLEG.cargaCard = false; todo(); const antes = document.getElementById('carga').innerHTML;
+      PLEG.cargaCard = true; document.getElementById('carga').innerHTML = ''; todo();
+      const vacia = document.getElementById('carga').innerHTML === '' && !!PEND.cargaCard;
+      document.querySelector('#cargaCard > h2').click();
+      const despues = document.getElementById('carga').innerHTML;
+      return vacia && antes.length > 20 && despues === antes ? 'ok' : 'vacía al plegar: ' + vacia + ', igual al abrir: ' + (despues === antes);
+    })
+    if (plegOk !== 'ok') mal('tarjetas plegadas: ' + plegOk); else bien('las tarjetas plegadas se calculan al abrirlas y salen igual')
+    // v144: GPX con todos los paseos del día (solo los «ok»)
+    const gpxOk = await p.evaluate(() => {
+      const ok = D.paseos.filter(x => x.estado === 'ok' && x.ruta && x.ruta.length >= 2), por = {}
+      ok.forEach(x => { const k = x.perro + x.dia; por[k] = (por[k] || 0) + 1 })
+      const x = ok.find(y => por[y.perro + y.dia] > 1); if (!x) return 'sin día con 2 paseos en los datos de prueba'
+      const l = paseosDiaGpx(x); return l.length === por[x.perro + x.dia] && l.every(y => y.estado === 'ok' && y.perro === x.perro && y.dia === x.dia) ? 'ok' : 'salen ' + l.length
+    })
+    if (gpxOk !== 'ok') mal('GPX del día: ' + gpxOk); else bien('GPX del día junta solo los paseos de ese perro y día')
     if (errs.length) mal('errores de JavaScript en el panel: ' + errs.slice(0, 5).join(' | ')); else bien('sin errores de JavaScript')
   } finally { await b.close() }
 }

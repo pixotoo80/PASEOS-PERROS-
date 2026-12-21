@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "143"
+const VERSION_APP = "144"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -7784,6 +7784,7 @@ function kmNuevos(dia) { var T = territorio(); return dia < iso(sumarDias(PRIMER
 function pintarExplorado(r) {
   var c = $('expl');
   if (S.tipo === 'dia' || TAB === 'hoy') { $('explCard').style.display = 'none'; return; }
+  if (diferir('explCard', function () { pintarExplorado(r); })) return;
   var T = territorio(), tot = 0, mejores = [];
   r.dias.forEach(function (d) { var k = kmNuevos(d); tot += k; if (k > 0.05) mejores.push([d, k]); });
   mejores.sort(function (a, b) { return b[1] - a[1]; });
@@ -7875,6 +7876,7 @@ function pdfLibro(anio) {
 function pintarApuesta() {
   var c = $('apu'); if (!c) return;
   if (TAB !== 'hoy' || D.perros.length < 2) { $('apuCard').style.display = 'none'; return; }
+  if (diferir('apuCard', pintarApuesta)) return;
   var A = ((D.usr || {}).apuestas) || {}, hoy = iso(HOY), anio = hoy.slice(0, 4), ac = 0, fa = 0;
   Object.keys(A).forEach(function (d) {
     if (d >= hoy || d.slice(0, 4) !== anio) return;
@@ -8213,6 +8215,7 @@ function olfateo(lista) {
 function pintarOlfateo(r) {
   var c = $('olf'); if (!c) return;
   if (S.tipo === 'dia' || TAB === 'hoy') { $('olfCard').style.display = 'none'; return; }
+  if (diferir('olfCard', function () { pintarOlfateo(r); })) return;
   var l = olfateo(paseosEn(r, true)).slice(0, 6);
   if (!l.length) { c.innerHTML = '<div class="dim">Todavía no hay sitios donde se paren varias veces en este periodo.</div>'; return; }
   c.innerHTML = l.map(function (x, i) { var si = sitioDe([x.lat, x.lon]); return '<div class="cmpR" style="grid-template-columns:1fr auto"><span>👃 ' + (si ? esc(si.nombre) : 'Punto ' + (i + 1)) + '</span><b>' + x.veces + ' veces · ' + fmtMin(Math.round(x.t / 60)) + '</b></div>'; }).join('') +
@@ -8480,6 +8483,7 @@ function fmtSeg(sg) { sg = Math.round(sg); return sg < 60 ? sg + ' s' : Math.flo
 function pintarCarreras(r) {
   var c = $('carr'); if (!c) return;
   if (S.tipo === 'dia' || TAB === 'hoy') { $('carrCard').style.display = 'none'; return; }
+  if (diferir('carrCard', function () { pintarCarreras(r); })) return;
   var hay = D.paseos.some(function (x) { return x.carr != null; });
   if (!hay) { c.innerHTML = '<div class="dim">Se calcula la próxima vez que se actualice la app (repasa el historial una vez, sin descargar nada).</div>'; return; }
   c.innerHTML = D.perros.filter(function (p) { return S.perro === 'todos' || S.perro === p.id; }).map(function (p) {
@@ -8506,6 +8510,7 @@ function pintarCarreras(r) {
 function pintarCarga() {
   var c = $('carga'); if (!c) return;
   if (TAB !== 'hoy') { $('cargaCard').style.display = 'none'; return; }
+  if (diferir('cargaCard', pintarCarga)) return;
   var ayer = iso(sumarDias(HOY, -1)), ante = iso(sumarDias(HOY, -2));
   var filas = D.perros.map(function (p) {
     var kms = [], carrs = [], suenos = [];
@@ -8528,6 +8533,9 @@ Array.prototype.forEach.call(document.querySelectorAll('#saludSeg button'), func
 (function () { var seg = $('saludSeg'), top = document.querySelector('.cab .top'); if (seg && top && top.parentNode) top.parentNode.insertBefore(seg, top.nextSibling); })();
 // ---------- Tarjetas plegables ----------
 var PLEG = {}; try { PLEG = JSON.parse(localStorage.getItem('pp_pleg') || '{}') || {}; } catch (e) { PLEG = {}; }
+// v144: lo que va dentro de una tarjeta plegada no se calcula hasta que se abre (Hoy y Actividad salen antes)
+var PEND = {};
+function diferir(id, fn) { if (!PLEG[id]) { delete PEND[id]; return false; } PEND[id] = fn; return true; }
 function aplicarPleg() { Array.prototype.forEach.call(document.querySelectorAll('.card[id]'), function (c) { if (c.classList) c.classList.toggle('pleg', !!PLEG[c.id]); }); }
 document.addEventListener('click', function (e) {
   var t = e.target; if (!t || !t.closest) return;
@@ -8537,6 +8545,7 @@ document.addEventListener('click', function (e) {
   PLEG[c.id] = !PLEG[c.id]; if (!PLEG[c.id]) delete PLEG[c.id];
   try { localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); } catch (er) {}
   c.classList.toggle('pleg', !!PLEG[c.id]);
+  if (!PLEG[c.id] && PEND[c.id]) { var f = PEND[c.id]; delete PEND[c.id]; try { f(); } catch (er) {} }
 });
 // v107: más compacta (petición del usuario): las tarjetas secundarias empiezan plegadas (solo el título); con un toque se abren y se recuerda
 (function () { try { if (!localStorage.getItem('pp_pleg_v107')) { ['cargaCard', 'rutaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'temaCard', 'stravaCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v107', '1'); } } catch (e) {} })();
@@ -8646,6 +8655,7 @@ function pintarRecuerdo() {
   var elegido = null;
   for (var i = 0; i < cand.length && !elegido; i++) { var d = iso(cand[i][0]); if (D.paseos.some(function (x) { return x.dia === d && x.estado === 'ok'; })) elegido = [d, cand[i][1]]; }
   if (!elegido) { $('recuerdoCard').style.display = 'none'; return; }
+  if (diferir('recuerdoCard', pintarRecuerdo)) return;
   var fotos = []; Object.keys(((D.usr || {}).fotos) || {}).forEach(function (k) { var t = +k.split('|')[2]; if (t && iso(new Date(t * 1000)) === elegido[0]) fotos = fotos.concat(D.usr.fotos[k]); });
   c.innerHTML = '<div class="libroTxt"><b>' + elegido[1] + ' (' + fechaLarga(elegido[0]) + ').</b> ' + esc(textoDia(elegido[0])) + '</div>' +
     (fotos.length ? '<span class="fMinis">' + fotos.slice(0, 5).map(function (f) { return '<img src="' + f.th + '">'; }).join('') + '</span>' : '') +
@@ -10030,6 +10040,8 @@ function seleccionar(x) {
   setTimeout(function () { mapa.fitBounds(x.ruta, { padding: [80, 50], maxZoom: 17 }); }, 200);
   setTimeout(function () { fichaTrayecto(x); }, 550);
 }
+// v144: los paseos (solo «ok», ni coche ni borrados) de ese perro ese día, en orden, para un GPX con todos
+function paseosDiaGpx(x) { return D.paseos.filter(function (y) { return y.perro === x.perro && y.dia === x.dia && y.estado === 'ok' && y.ruta && y.ruta.length >= 2; }).sort(function (a, b) { return a.inicio - b.inicio; }); }
 // Ficha del trayecto en el mapa: sus datos, por qué se clasificó así y botones para corregirlo o borrarlo
 function fichaTrayecto(x) {
   if (!mapa || !x.ruta || !x.ruta.length) return;
@@ -10047,6 +10059,7 @@ function fichaTrayecto(x) {
     (x.estado !== 'borrado' ? '<button data-acc="editar">✏️ Editar</button>' : '') +
     '<button data-acc="foto">📷 Foto</button>' +
     (x.estado === 'ok' ? '<button data-acc="gpx">🗺 GPX</button>' : '') +
+    (x.estado === 'ok' && paseosDiaGpx(x).length > 1 ? '<button data-acc="gpxDia">🗺 GPX del día</button>' : '') +
     (x.estado === 'ok' ? '<button data-acc="compartir">📤 Compartir</button>' : '') +
     (x.estado === 'ok' ? '<button data-acc="favorita">⭐ Favorita</button>' : '') +
     (x.editado ? '<button data-acc="original">↺ Original</button>' : '') +
@@ -10067,6 +10080,7 @@ function fichaTrayecto(x) {
       if (a === 'compartir') { compartir(x); return; }
       if (a === 'favorita') { mapa.closePopup(); guardarFavorita(x); return; }
       if (a.indexOf('quien:') === 0) { mapa.closePopup(); asignarPaseador(x, a.slice(6)); return; }
+      if (a === 'gpxDia') { mapa.closePopup(); var nD = nomC(PERROS[x.perro]), lD = paseosDiaGpx(x); COLA.push({ tipo: 'gpxDia', nombre: 'Paseos ' + nD + ' ' + x.dia + '.gpx', titulo: 'Paseos de ' + nD + ' · ' + fechaLarga(x.dia), perro: x.perro, l: lD.map(function (y) { return { inicio: y.inicio, fin: y.fin, ruta: y.ruta, titulo: 'Paseo de ' + nD + ' · ' + hora(y.inicio) }; }) }); toast('Preparando el GPX del día (' + lD.length + ' paseos)…'); return; }
       if (a === 'gpx') { mapa.closePopup(); var nP = nomC(PERROS[x.perro]); COLA.push({ tipo: 'gpx', nombre: 'Paseo ' + nP + ' ' + x.dia + ' ' + hora(x.inicio).replace(':', '') + '.gpx', titulo: 'Paseo de ' + nP + ' · ' + fechaLarga(x.dia), inicio: x.inicio, fin: x.fin, ruta: x.ruta, perro: x.perro }); toast('Preparando el GPX…'); return; }
       if (a === 'original') {
         mapa.closePopup();
@@ -12414,6 +12428,7 @@ window.ponerTiempo = function (t) { if (t) { D.tiempo = t; pintarTiempo(); } ret
 function pintarTendencias() {
   var c = $('tend'), l = D.tendencias || [];
   if (S.tipo !== 'dia' || S.off !== 0 || !l.length) { $('tendCard').style.display = 'none'; return; }
+  if (diferir('tendCard', pintarTendencias)) return;
   c.innerHTML = l.map(function (t) { var p = PERROS[t.perro] || {}; return '<div class="tnd ' + t.nivel + '"><span class="dot" style="background:' + (p.color || '#888') + '"></span><div>' + esc(capN(t.texto)) + '</div></div>'; }).join('') +
     '<div class="hpie" style="margin:8px 0 0">Comparado con sus últimas semanas. No es un diagnóstico: si algo te preocupa, coméntalo con el veterinario.</div>';
 }
@@ -13525,13 +13540,24 @@ async function ghConfigurar() {
   return { msg: "✅ Activado" + (n ? " · enviados " + n + " tipos de error" : " · sin errores nuevos que enviar") }
 }
 
+// v144: con la clave de GitHub se baja por la API (vale también con el repositorio privado); sin clave o si falla, por la dirección pública
+async function bajarGH(ruta, seg) {
+  try {
+    if (Keychain.contains(KC_GH)) {
+      const r = new Request("https://api.github.com/repos/" + GH_REPO + "/contents/" + ruta + "?ref=main&t=" + Date.now()); r.timeoutInterval = seg
+      r.headers = { "Authorization": "Bearer " + Keychain.get(KC_GH), "Accept": "application/vnd.github.raw", "X-GitHub-Api-Version": "2022-11-28" }
+      const t = await r.loadString(); if (r.response && r.response.statusCode === 200) return t
+    }
+  } catch (e) {}
+  const r = new Request(GH_RAW + ruta + "?t=" + Date.now()); r.timeoutInterval = seg
+  const t = await r.loadString(); if (r.response && r.response.statusCode !== 200) throw new Error("GitHub respondió " + r.response.statusCode + " al bajar " + ruta)
+  return t
+}
 async function autoActualizar() {
   try {
-    const rv = new Request(GH_RAW + "version.txt?t=" + Date.now()); rv.timeoutInterval = 6
-    const nueva = parseInt(String(await rv.loadString()).trim(), 10)
+    const nueva = parseInt(String(await bajarGH("version.txt", 6)).trim(), 10)
     if (!(nueva > +VERSION_APP)) return null
-    const rs = new Request(GH_RAW + "PASEOS-PERROS.js?t=" + Date.now()); rs.timeoutInterval = 40
-    const txt = await rs.loadString()
+    const txt = await bajarGH("PASEOS-PERROS.js", 40)
     const m = txt.match(/const VERSION_APP = "(\d+)"/)
     // Solo si el archivo bajado está entero y es de verdad este script
     if (!m || +m[1] <= +VERSION_APP || txt.length < 200000 || txt.indexOf("TRACTIVE KM") < 0 || !/Script\.complete\(\)\s*$/.test(txt.trim() + "\n")) return null
@@ -13935,22 +13961,32 @@ async function principal() {
         try { const t = await Dictation.start("es-ES"); await js("notaDictada(" + JSON.stringify(t || "") + ")") } catch (e) { await js("notaDictada(" + JSON.stringify("") + ")") }
       }
       else if (m.tipo === "compartirTexto") { try { await ShareSheet.present([String(m.txt || "")]) } catch (e) {} }
-      else if (m.tipo === "gpx") {
+      else if (m.tipo === "gpx" || m.tipo === "gpxDia") {
         try {
-          const r = m.ruta || [], t0 = m.inicio, t1 = m.fin, n = Math.max(1, r.length - 1)
           const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;")
           const iso = t => new Date(t * 1000).toISOString()
           // Con los puntos de verdad del collar y su hora real (así Strava calcula bien tiempos y velocidades).
           // Si no se pueden conseguir, como antes: la ruta con las horas repartidas.
-          let reales = null
-          if (m.perro) { try { const tk = bloqueado() ? null : await login(); const rr = await puntosPaseo({ perro: m.perro, inicio: t0, fin: t1 }, tk, true); if (rr && rr.l.length >= 2) reales = rr.l.filter(q => q[0] >= t0 - 30 && q[0] <= t1 + 30) } catch (e) {} }
-          const filas = reales && reales.length >= 2
-            ? reales.map(q => '<trkpt lat="' + q[1].toFixed(6) + '" lon="' + q[2].toFixed(6) + '"><time>' + iso(q[0]) + '</time></trkpt>')
-            : r.map((q, i) => '<trkpt lat="' + q[0] + '" lon="' + q[1] + '"><time>' + iso(t0 + (t1 - t0) * i / n) + '</time></trkpt>')
-          const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="PASEOS PERROS" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>' + esc(m.titulo) + '</name><type>walking</type><trkseg>\n' +
-            filas.join("\n") + '\n</trkseg></trk>\n</gpx>\n'
+          // v144: «GPX del día» = un <trk> por paseo en el mismo archivo (una sola sesión de Tractive para todos)
+          const lista = m.tipo === "gpxDia" ? (m.l || []) : [{ inicio: m.inicio, fin: m.fin, ruta: m.ruta, titulo: m.titulo }]
+          let tk = null, nReal = 0
+          if (m.perro) { try { tk = bloqueado() ? null : await login() } catch (e) {} }
+          const trks = []
+          for (const p of lista) {
+            const r = p.ruta || [], t0 = p.inicio, t1 = p.fin, n = Math.max(1, r.length - 1)
+            let reales = null
+            if (m.perro && tk) { try { const rr = await puntosPaseo({ perro: m.perro, inicio: t0, fin: t1 }, tk, true); if (rr && rr.l.length >= 2) reales = rr.l.filter(q => q[0] >= t0 - 30 && q[0] <= t1 + 30) } catch (e) {} }
+            if (reales && reales.length >= 2) nReal++; else reales = null
+            const filas = reales
+              ? reales.map(q => '<trkpt lat="' + q[1].toFixed(6) + '" lon="' + q[2].toFixed(6) + '"><time>' + iso(q[0]) + '</time></trkpt>')
+              : r.map((q, i) => '<trkpt lat="' + q[0] + '" lon="' + q[1] + '"><time>' + iso(t0 + (t1 - t0) * i / n) + '</time></trkpt>')
+            if (filas.length >= 2) trks.push('<trk><name>' + esc(p.titulo || m.titulo) + '</name><type>walking</type><trkseg>\n' + filas.join("\n") + '\n</trkseg></trk>')
+          }
+          if (!trks.length) throw new Error("no hay paseos con recorrido")
+          const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="PASEOS PERROS" xmlns="http://www.topografix.com/GPX/1/1">\n' + (lista.length > 1 ? '<metadata><name>' + esc(m.titulo) + '</name></metadata>\n' : '') + trks.join("\n") + '\n</gpx>\n'
           const g = guardarArchivo(limpiarNombre(m.nombre, "Paseo.gpx"), (f, ruta) => f.writeString(ruta, gpx))
-          await js("toast(" + JSON.stringify("🗺 GPX guardado en " + g.txt + (reales ? " · con los puntos reales del collar" : " · horas aproximadas")) + ")")
+          const det = lista.length > 1 ? " · " + trks.length + " paseos" + (nReal === trks.length ? " con los puntos reales del collar" : nReal ? " (" + nReal + " con los puntos reales)" : " · horas aproximadas") : (nReal ? " · con los puntos reales del collar" : " · horas aproximadas")
+          await js("toast(" + JSON.stringify("🗺 GPX guardado en " + g.txt + det) + ")")
           try { QuickLook.present(g.ruta, false).catch(() => {}) } catch (e) {}
         } catch (e) { anotarError("GPX", e); await js("toast(" + JSON.stringify("No se pudo guardar el GPX: " + e.message) + ")") }
       }
@@ -13988,7 +14024,7 @@ async function principal() {
       else if (m.tipo === "verErrores") { const l = (leerJSON(F_ERRORES, []) || []).filter(x => Date.now() - x.t < 86400000); await js("verErrores(" + JSON.stringify(l) + ")") }
       else if (m.tipo === "ghConfig") { const r = await ghConfigurar(); await js("ghRes(" + JSON.stringify(Object.assign(r, ghEstado())) + ")") }
       else if (m.tipo === "ghQuitar") { if (Keychain.contains(KC_GH)) Keychain.remove(KC_GH); await js("ghRes(" + JSON.stringify(Object.assign({ msg: "Envío automático desactivado" }, ghEstado())) + ")") }
-      else if (m.tipo === "arreglos") { try { const r = new Request(GH_RAW + "arreglos.json?t=" + Date.now()); r.timeoutInterval = 10; const l = await r.loadJSON(); guardarJSON(fm.joinPath(DIR, "arreglos.json"), l); await js("ponerArreglos(" + JSON.stringify(l) + ")") } catch (e) { await js("ponerArreglos(" + JSON.stringify(leerJSON(fm.joinPath(DIR, "arreglos.json"), []) || []) + ")") } }
+      else if (m.tipo === "arreglos") { try { const l = JSON.parse(await bajarGH("arreglos.json", 10)); guardarJSON(fm.joinPath(DIR, "arreglos.json"), l); await js("ponerArreglos(" + JSON.stringify(l) + ")") } catch (e) { await js("ponerArreglos(" + JSON.stringify(leerJSON(fm.joinPath(DIR, "arreglos.json"), []) || []) + ")") } }
       else if (m.tipo === "repararYa") {
         let n = 0; try { n = await enviarErroresGH(true) } catch (e) {}
         const orden = "Revisa y arregla ahora los errores de mi app PASEOS PERROS siguiendo las instrucciones del archivo REPARAR.md de este repositorio." + (n ? " Acabo de mandar " + n + (n === 1 ? " tipo" : " tipos") + " de error nuevos." : "")
