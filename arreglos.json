@@ -1,4 +1,5 @@
 [
+ {"fecha": "2026-12-21", "v": "135", "que": "Un paseo a paso de perro por una calle por donde sueles ir en coche ya no se cuenta como coche: sus km vuelven a contar"},
  {"fecha": "2026-12-21", "v": "134", "que": "Si paseas a un solo perro, la app ya no avisa cada 5 minutos de que el collar del que se queda en casa no manda posiciones"},
  {"fecha": "2026-12-21", "v": "133", "que": "Si al empezar un paseo en directo los collares no mandan nada en 2 minutos, la app te avisa en voz y con una notificación, dice la causa probable y vuelve a pedir el modo en vivo cada minuto"},
  {"fecha": "2026-12-20", "v": "132", "que": "El resumen diario que manda la app para revisarla ya incluye los paseos del día (antes a veces salía sin ellos)"},
@@ -37,6 +38,5 @@
  {"fecha": "2026-12-18", "v": "100", "que": "Cuando corriges un trayecto, la app apunta bien lo que había decidido ella, para aprender de sus fallos"},
  {"fecha": "2026-12-18", "v": "99", "que": "En Actividad, los trayectos del día salen de lo último a lo primero"},
  {"fecha": "2026-12-18", "v": "98", "que": "Si el mapa de carreteras no responde, se pide de otra forma más ligera, a un servidor más, y se espera un poco antes de insistir"},
- {"fecha": "2026-12-18", "v": "97", "que": "«Reparar ahora» manda también el detalle de los paseos de hoy de cada perro (sin ubicaciones) para encontrar la diferencia de km"},
- {"fecha": "2026-12-18", "v": "96", "que": "Cada perro vuelve a contar sus propios km, y el temblor del GPS en el directo ya no suma km de más"}
+ {"fecha": "2026-12-18", "v": "97", "que": "«Reparar ahora» manda también el detalle de los paseos de hoy de cada perro (sin ubicaciones) para encontrar la diferencia de km"}
 ]

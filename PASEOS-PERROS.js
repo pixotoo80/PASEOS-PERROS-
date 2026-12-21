@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "134"
+const VERSION_APP = "135"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1676,7 +1676,7 @@ function versionValida(v, inicio, fin) { const suf = sufijoBici(inicio, fin); re
 // Ahora, cuando cambian las reglas (REGLAS_RECIENTES), las últimas SEMANAS_REGLAS semanas se recalculan una vez con los
 // puntos ya guardados en el iPhone (sin pedir nada a Tractive). El historial antiguo no se toca (pantalla en negro).
 // SUBE REGLAS_RECIENTES CADA VEZ QUE CAMBIE CÓMO SE DECIDE PASEO / COCHE / KM.
-const REGLAS_RECIENTES = "96"
+const REGLAS_RECIENTES = "135"
 const SEMANAS_REGLAS = 3
 function semanaReciente(inicio) { return inicio.getTime() >= lunes(new Date()).getTime() - 7 * 86400000 * (SEMANAS_REGLAS - 1) }
 async function semanaAnalizada(tok, perro, inicio) {
@@ -2755,7 +2755,10 @@ function cerebro(paseos) {
     if (x.dia >= desde && !x.carretera && !x.enLugar && x.bici !== 2 && x.ruta && x.ruta.length >= 2 && x.km >= 0.3 && (x.estadoA === "ok" || x.estadoA === "coche") && corregido(x) == null) {
       const spA = parteSobre(x.ruta, memPaseo, C.metrosRuta), scA = parteSobre(x.ruta, memCocheTuyo, C.metrosRuta)
       if (spA >= 0.7 && spA >= scA && (x.velMedia || 0) <= AJUSTES.velPerroMax && x.km <= AJUSTES.maxKmPorPaseo) { x.estado = "ok"; x.estado0 = "ok"; x.aprendido = "paseo"; x.cerebro = null; x.motivo = "Aprendido: va por un paseo que confirmaste"; continue }
-      if (scA >= 0.7 && scA > spA) { x.estado = "coche"; x.estado0 = "coche"; x.aprendido = "coche"; x.cerebro = null; x.motivo = "Aprendido: va por una ruta que marcaste en coche"; continue }
+      // v135: la ruta aprendida de coche solo decide «coche» si el trozo va a velocidad de coche (media > 6 km/h) o tiene
+      // tramos a más de 30 km/h. Un paseo a paso de perro por la misma calle (p. ej. desde donde se aparca) ya no es coche.
+      const vmA = (x.velMedia || 0) > 0 ? x.velMedia : (x.mov > 0 ? x.km / (x.mov / 3600) : (x.fin > x.inicio ? x.km / ((x.fin - x.inicio) / 3600) : 0))
+      if (scA >= 0.7 && scA > spA && (vmA > 6 || (x.kmNo || 0) >= 0.2)) { x.estado = "coche"; x.estado0 = "coche"; x.aprendido = "coche"; x.cerebro = null; x.motivo = "Aprendido: va por una ruta que marcaste en coche"; continue }
     }
     if (x.dia < desde || x.estadoA !== "ok" || x.carretera || x.enLugar || x.bici || !x.ruta || x.ruta.length < 2) continue
     const pistas = []
