@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "136"
+const VERSION_APP = "137"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3051,6 +3051,7 @@ async function recopilar(tok, maxSemanas, progreso) {
   try { salud = await saludPerros(tok, lista) } catch (e) { salud = leerJSON(F_SALUD, { dias: {} }) }
   const datos0 = aligerar(aplicarCorr({ generado: Date.now(), rr: REGLAS_RECIENTES, version: VERSION_ANALISIS, ajustes: AJUSTES, perros: lista, dias, paseos, salud: salud.dias || {}, saludMed: salud.med || {}, saludCrudo: saludCrudo(lista), lugares: LUGARES }, leerCorr()))
   const datos = datos0
+  datos.vApp = VERSION_APP // v137: qué versión de la app calculó estos datos (el resumen del día espera a los de la versión en uso)
   try { datos.tendencias = tendencias(datos) } catch (e) { datos.tendencias = [] }
   if (!maxSemanas) { guardarJSON(F_ULTIMO, datos); guardarResumenWidget(datos) }
   return datos
@@ -3081,6 +3082,7 @@ async function fusionar(viejo, nuevo, progreso, maxCar, semanas) {
   try { deshacerJuntos(paseos) } catch (e) {}
   const datos = aligerar(aplicarCorr({ ...nuevo, perros: nuevo.perros.length ? nuevo.perros : viejo.perros, dias, paseos }, leerCorr()))
   datos.rr = (semanas || AJUSTES.semanasRapidas) >= SEMANAS_REGLAS ? REGLAS_RECIENTES : viejo.rr // v92: ya recalculadas las últimas semanas con las reglas nuevas
+  datos.vApp = VERSION_APP // v137
   try { datos.tendencias = tendencias(datos) } catch (e) { datos.tendencias = [] }
   guardarJSON(F_ULTIMO, datos)
   guardarResumenWidget(datos)
@@ -13057,6 +13059,8 @@ function resumenDiasGH() {
       l.map(f => "| " + f.dia + " | " + f.perro + " | " + f.n + " | " + f.ok.toFixed(2) + (maxDia[f.dia] >= 2 && f.ok < maxDia[f.dia] / 2 ? " ⚠️" : "") + " | " + f.coche.toFixed(2) + " | " + f.otros.toFixed(2) + " | " + f.no.toFixed(2) + " | " + f.pts + " | " + (f.pts > 1 ? Math.round(f.seg / f.pts) : "") + " | " + Math.round(f.mov / 60) + " | " + Object.keys(f.motivos).map(m => errLimpio(m)).join(" · ").replace(/\|/g, "/") + " |").join("\n") + det + medidasGH()
   } catch (e) { return "" }
 }
+// v137: con qué versión y a qué hora se calcularon los datos del informe (si no es la versión en uso, los trayectos pueden ser de las reglas viejas)
+function datosDeGH() { try { const g = leerGuardado(); if (!g || !g.generado) return ""; const d = new Date(g.generado); return "\n- Datos calculados con: " + (g.vApp ? "v" + g.vApp : "una versión anterior a v137") + " · " + d.toLocaleDateString("es-ES") + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") } catch (e) { return "" } }
 async function enviarAprendeGH(forzar) {
   const env = leerJSON(F_ERR_ENV, {}) || {}
   if (!forzar && env.tA && Date.now() - env.tA < 1800000) return 0 // v87: como mucho cada 30 min (antes 6 h); v97: «Reparar ahora» lo fuerza
@@ -13065,6 +13069,11 @@ async function enviarAprendeGH(forzar) {
   // (incidencia 21: sin «Trayectos de hoy» y sin el día en curso, aunque ya había un paseo en directo medido). Si se está
   // actualizando, se espera: al terminar la actualización se vuelve a llamar.
   if (!l.length && !forzar && EN_SYNC) return 0
+  // v137: el resumen salía con los datos que había calculado la versión ANTERIOR (incidencia 27: «v136» con el paseo lento de
+  // las 08:30 aún «Aprendido: … en coche», cosa que v135 ya no hace). Pasa al instalarse una versión nueva: se abre la app con ella
+  // pero la última actualización (hace menos de 5 min) la hizo la vieja. Sin correcciones, se espera a que la versión en uso
+  // actualice (al acabar, sincronizar vuelve a llamar aquí).
+  if (!l.length && !forzar) { try { const gV = leerGuardado(); if (gV && gV.vApp !== VERSION_APP) return 0 } catch (e) {} }
   env.tA = Date.now()
   // v93: aunque no haya correcciones, una vez al día se manda el resumen por perro (sin ubicaciones), para ver
   // por qué un perro suma muchos menos km que el otro (aviso del usuario: Choco 5,5 km y Moa 16,2 km con el mismo tiempo en marcha)
@@ -13075,7 +13084,7 @@ async function enviarAprendeGH(forzar) {
     const res = resumenDiasGH()
     if (!res) { guardarJSON(F_ERR_ENV, env); return 0 }
     try {
-      const r = await ghPeticion("POST", "/repos/" + GH_REPO + "/issues", { title: "Aprendizaje app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · resumen del día", body: "Resumen diario automático (sin correcciones). Sin ubicaciones.\n\n- Versión: " + VERSION_APP + res }, Keychain.get(KC_GH))
+      const r = await ghPeticion("POST", "/repos/" + GH_REPO + "/issues", { title: "Aprendizaje app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · resumen del día", body: "Resumen diario automático (sin correcciones). Sin ubicaciones.\n\n- Versión: " + VERSION_APP + datosDeGH() + res }, Keychain.get(KC_GH))
       if (r.st === 201) { env.resDia = hoyRes; env.resV = VERSION_APP; traza("Resumen del día enviado a GitHub") }
     } catch (e) {}
     guardarJSON(F_ERR_ENV, env); return 0
@@ -13083,7 +13092,7 @@ async function enviarAprendeGH(forzar) {
   const resumen = resumenDiasGH()
   const QUE = { coche: "Fue en coche", ok: "Fue un paseo", borrado: "Borrado", deshacer: "Deshecho", trozo: "Trozo quitado", retoque: "Retocado a mano" }
   const c = v => v == null ? "" : String(v).replace(/\|/g, "/").replace(/\n/g, " ")
-  const cuerpo = "Correcciones hechas a mano en la app (para aprender). Sin ubicaciones.\n\n- Versión: " + VERSION_APP + "\n\n| Cuándo | Perro | Corrección | La app dijo | Motivo de la app | km antes → después | Media / máx km/h | Hora del paseo | Duración |\n|---|---|---|---|---|---|---|---|---|\n" +
+  const cuerpo = "Correcciones hechas a mano en la app (para aprender). Sin ubicaciones.\n\n- Versión: " + VERSION_APP + datosDeGH() + "\n\n| Cuándo | Perro | Corrección | La app dijo | Motivo de la app | km antes → después | Media / máx km/h | Hora del paseo | Duración |\n|---|---|---|---|---|---|---|---|---|\n" +
     l.map(x => "| " + new Date(x.t).toLocaleString("es-ES") + " | " + c(x.perro) + " | " + c(QUE[x.que] || x.que) + " | " + c(x.app) + " | " + errLimpio(x.motivo || "") + " | " + c(x.km) + (x.km2 != null ? " → " + c(x.km2) : "") + " | " + c(x.vm) + " / " + c(x.vmax) + " | " + c(x.hora) + " | " + c(x.min) + " min |").join("\n") + resumen
   const titulo = "Aprendizaje app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · " + l.length + (l.length === 1 ? " corrección" : " correcciones")
   try {
