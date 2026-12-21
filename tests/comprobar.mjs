@@ -231,6 +231,18 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       return r && n === D.perros.length && cr && cr.offsetParent && graf ? 'ok' : 'resumen ' + n + ', cartilla ' + !!(cr && cr.offsetParent) + ', gráfica ' + graf
     })
     if (saludOk !== 'ok') mal('Salud: ' + saludOk); else bien('Salud: resumen de cada perro arriba y detalle plegado')
+    // v150: copia de iCloud en Hoy (verde al día, roja vieja o sin copia)
+    const copiaOk = await p.evaluate(() => {
+      const u0 = D.usr.copiaOk, c0 = D.usr.copia, txt = () => { irTab('hoy'); todo(); return (document.getElementById('perrosDia') || document.body).textContent }
+      D.usr.copiaOk = Date.now() - 3600000; const a = /Copia en iCloud al día/.test(txt())
+      D.usr.copiaOk = Date.now() - 5 * 86400000; const b = /Hace 5 días que no se hace la copia/.test(txt())
+      D.usr.copiaOk = null; D.usr.copia = null; const c = /Todavía no hay copia en iCloud/.test(txt())
+      D.usr.copiaOk = u0; D.usr.copia = c0; todo(); return a && b && c ? 'ok' : 'al día ' + a + ', vieja ' + b + ', ninguna ' + c
+    })
+    if (copiaOk !== 'ok') mal('copia de iCloud en Hoy: ' + copiaOk); else bien('copia de iCloud en Hoy: al día, vieja y sin copia')
+    // v150: cuánto tarda en pintarse cada pestaña (solo informativo)
+    const tiempos = await p.evaluate(() => ['hoy', 'paseos', 'descanso', 'cartilla'].map(t => { const t0 = performance.now(); irTab(t); return t + ' ' + Math.round(performance.now() - t0) + ' ms' }).join(' · '))
+    bien('tiempo en pintar: ' + tiempos)
     if (errs.length) mal('errores de JavaScript en el panel: ' + errs.slice(0, 5).join(' | ')); else bien('sin errores de JavaScript')
   } finally { await b.close() }
 }

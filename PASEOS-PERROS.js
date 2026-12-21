@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "149"
+const VERSION_APP = "150"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -666,8 +666,26 @@ function informeErrores() {
 function anotarAviso(titulo, cuerpo) {
   try { const l = leerJSON(F_AVISOS, []) || []; l.push({ t: Date.now(), titulo, cuerpo }); guardarJSON(F_AVISOS, l.slice(-60)) } catch (e) {}
 }
+// v150 (incidencia 44): los avisos que no corren prisa (récords, objetivo cumplido, collar que falla, km que no cuadran, tendencias…)
+// se juntan en UNA notificación a la hora elegida (20:00 por defecto). Lo urgente o con hora (salir de casa, batería, perro parado,
+// calor, lluvia, carga antes del paseo, directo, cartilla) sigue llegando al momento. Pasada esa hora, todo llega al momento, como antes.
+const AVISOS_JUNTABLES = /^(record_|cumplido_|duelo|exactitud|separados|sesgo|medidas|med_|dir_|falla_|ahorroFuera_|tend_)/
+async function juntarAviso(id, titulo) {
+  const a = (leerUsr() || {}).avisos || {}
+  if (a.resumenAvisos === false || !AVISOS_JUNTABLES.test(id)) return false
+  const ahora = new Date(), lim = new Date(ahora); lim.setHours(+(a.horaResumen || 20), 0, 0, 0)
+  if (ahora >= lim) return false
+  const F = fm.joinPath(DIR, "avisos_resumen.json"), hoy = isoDia(ahora)
+  let R = leerJSON(F, null); if (!R || R.dia !== hoy) R = { dia: hoy, l: [] }
+  R.l = R.l.filter(x => x.id !== id); R.l.push({ id, t: titulo }); guardarJSON(F, R)
+  const n = new Notification(); n.identifier = "pp_resumenAvisos_" + hoy; n.threadIdentifier = "paseos"
+  n.title = "🐾 Resumen del día · " + R.l.length + (R.l.length === 1 ? " aviso" : " avisos"); n.body = R.l.map(x => "• " + x.t).join("\n")
+  n.openURL = URLScheme.forRunningScript(); n.setTriggerDate(lim); await n.schedule() // mismo identificador: se sustituye, sale una sola
+  return true
+}
 async function avisar(id, titulo, cuerpo, cuando) {
   if (!cuando) anotarAviso(titulo, cuerpo)
+  try { if (!cuando && await juntarAviso(id, titulo)) return } catch (e) {}
   try {
     const n = new Notification()
     n.identifier = "pp_" + id; n.title = titulo; n.body = cuerpo; n.threadIdentifier = "paseos"
@@ -5900,7 +5918,7 @@ function textoCopia() {
   var t = (D.usr || {}).copiaOk || (D.usr || {}).copia;
   if (!t) return { txt: '💾 Copia en iCloud: <b>todavía ninguna</b> · se hace sola al abrir la app (necesita iCloud Drive para Scriptable)', vieja: true };
   var dias = (Date.now() - t) / 86400000;
-  return { txt: '💾 Copia en iCloud: <b>' + haceTxt(t / 1000) + '</b> ' + (dias > 3 ? '⚠️' : '✅') + (dias > 3 ? ' · hace días que no se copia: abre Más › Ajustes › Copia de seguridad y toca «Probar»' : ''), vieja: dias > 3, dias: dias };
+  return { txt: '💾 Copia en iCloud: <b>' + haceTxt(t / 1000) + '</b> ' + (dias > 3 ? '⚠️' : '✅') + (dias > 3 ? ' · hace días que no se copia: abre Más › Ajustes › Copia de seguridad y toca «Probar»' : ''), vieja: dias > 3, dias: dias, t: t };
 }
 function pintarCopiaLin() { try { var e = $('copiaLin'); if (!e) return; var P = AHORA && AHORA.pets; e.innerHTML = textoCopia().txt + (P ? '<br>📡 Preguntas a Tractive hoy: <b>' + P.n + '</b> · ' + (P.cortes ? '⚠️ <b>' + P.cortes + (P.cortes === 1 ? ' corte' : ' cortes') + '</b> por pedir demasiado' : 'sin cortes ✅') + (P.ayer ? ' · ayer ' + P.ayer.n + (P.ayer.cortes ? ' (' + P.ayer.cortes + ' cortes)' : '') : '') : ''); } catch (e) {} }
 function batBajas() { return ((AHORA && AHORA.collares) || []).filter(function (x) { return PERROS[x.id] && x.bateria != null && x.bateria <= 35 && !x.cargando; }).map(function (x) { return nomC(PERROS[x.id]) + ' al ' + x.bateria + ' %'; }); }
@@ -5914,7 +5932,12 @@ function pintarPerrosDia(r) {
   var h = '<div class="hoyHero" data-mapa="todos">' + anillos(ri) + '<div><div class="l">' + et + ' <span style="color:var(--dim)">›</span></div><div class="big">' + fmt(km) + '<small>km</small></div>' +
     '<div class="sub">' + (todos.length ? todos.length + (todos.length === 1 ? ' paseo' : ' paseos') + ' · ' + dur(sumaT(todos)) + ' en marcha' : 'Sin paseos todavía') + '</div>' +
     (function () { var e = kmEstimado(todos); return e > km * 1.02 + 0.05 ? '<div class="hEst">≈ ' + fmt(e) + ' km estimados con lo que el collar no ve sin directo</div>' : ''; })() +
-    (function () { if (S.off !== 0) return ''; var C = textoCopia(); return C.vieja && C.dias != null ? '<div class="hBat" style="color:#FF8A8A;background:rgba(255,90,90,.12)">💾 Hace ' + Math.floor(C.dias) + ' días que no se hace la copia en iCloud</div>' : ''; })() +
+    (function () { // v150 (incidencia 45): verde si la copia está al día, rojo si es vieja o no hay ninguna
+      if (S.off !== 0) return ''; var C = textoCopia(), rojo = ' style="color:#FF8A8A;background:rgba(255,90,90,.12)"';
+      if (C.dias == null) return '<div class="hBat"' + rojo + '>💾 Todavía no hay copia en iCloud</div>';
+      if (C.vieja) return '<div class="hBat"' + rojo + '>💾 Hace ' + Math.floor(C.dias) + ' días que no se hace la copia en iCloud</div>';
+      return '<div class="hBat" style="color:#46D483;background:rgba(70,212,131,.10);font-weight:600">💾 Copia en iCloud al día ✅ · ' + haceTxt(C.t / 1000) + '</div>';
+    })() +
     (function () { if (S.off !== 0) return ''; var l = batBajas(); return l.length ? '<div class="hBat">🔋 ' + l.join(' · ') + ' · cárgalo antes de salir</div>' : ''; })() +
     (function () { try { var F = fiabDia(r.ia); if (F.c === 'n') return ''; return '<div class="hFiab" id="hFiab"><i class="fd ' + F.c + '"></i>' + (F.c === 'v' ? 'Datos fiables' : F.c === 'a' ? 'Datos con alguna duda' : 'Datos dudosos') + ' <span style="color:var(--dim)">›</span></div>'; } catch (e) { return ''; } })() +
     '<div class="rleg">' + ri.map(function (a) { return '<span data-mapa="' + a.id + '"><i style="background:' + a.color + '"></i>' + a.nombre + '<b style="margin-left:auto">' + Math.round(a.f * 100) + ' %</b></span>'; }).join('') + '<span class="rlegN" style="font-size:10.5px;color:var(--dim);font-weight:600">' + (D.perros.some(function (p) { return objetivoDe(p.id); }) ? 'de su objetivo diario' : 'de su media diaria (30 días) · pon un objetivo en Más › Objetivos y avisos') + '</span></div></div></div><div class="pdg">';
@@ -6390,6 +6413,7 @@ function pintarRecords(r, ok) {
   if (S.tipo === 'dia') return;
   var c = $('recs');
   if (!ok.length) { $('recsCard').style.display = 'none'; return; }
+  if (diferir('recsCard', function () { pintarRecords(r, ok); })) return;
   var largo = ok.reduce(function (a, x) { return x.km > a.km ? x : a; }, ok[0]);
   var rapido = ok.reduce(function (a, x) { return x.velMax > a.velMax ? x : a; }, ok[0]);
   var porDia = {}; ok.forEach(function (x) { porDia[x.dia] = (porDia[x.dia] || 0) + x.km; });
@@ -6827,6 +6851,7 @@ function esRuta(x, f) {
 function pintarFavoritas() {
   var c = $('fav'), l = favs();
   if (S.tipo === 'dia') { $('favCard').style.display = 'none'; return; }
+  if (diferir('favCard', pintarFavoritas)) return;
   if (!l.length) { c.innerHTML = '<div class="dim" style="line-height:1.5">Toca un paseo en el mapa y pulsa «⭐ Favorita» para guardarlo. Aquí verás cuántas veces lo habéis hecho, el mejor tiempo y cómo llegar.</div>'; $('favSub').textContent = ''; return; }
   $('favSub').textContent = l.length + (l.length === 1 ? ' ruta' : ' rutas');
   c.innerHTML = l.map(function (f, i) {
@@ -12264,7 +12289,7 @@ setInterval(function () { try { pintarBiciFab(); } catch (e) {} }, 60000);
 // ---------- Objetivos y avisos ----------
 var AJ = null;
 function pintarAjustes() {
-  var u = D.usr || {}, av = Object.assign({ parado: true, paradoMin: 40, objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true, antesPaseo: true, exactitud: true, llegada: true, mediaVuelta: true }, u.avisos || {});
+  var u = D.usr || {}, av = Object.assign({ resumenAvisos: true, horaResumen: 20, parado: true, paradoMin: 40, objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true, antesPaseo: true, exactitud: true, llegada: true, mediaVuelta: true }, u.avisos || {});
   if (!AJ) AJ = { objetivo: Object.assign({}, u.objetivo || {}), avisos: av };
   var a = AJ.avisos;
   var sw = function (k, t, sub) { return '<button class="ajSw' + (a[k] ? ' on' : '') + '" data-sw="' + k + '"><span><b>' + t + '</b><em>' + sub + '</em></span><i></i></button>'; };
@@ -12295,6 +12320,8 @@ function pintarAjustes() {
     sw('separados', 'Aviso si los km no cuadran', 'Por la mañana, si ayer uno sumó bastantes más km que el otro yendo juntos, con la causa más probable. Nunca se igualan los km') +
     sw('kmEst', 'Ver km estimados sin directo', 'Junto a los km de cada perro, cuántos serían contando lo que el collar no ve sin directo. Sale cuando ya hay 10 paseos medidos con el directo (' + ((D.medKm || {}).n || 0) + ' de 10). Los km contados no cambian') +
     sw('collarFalla', 'Aviso si un collar falla', 'Si uno manda muchas menos posiciones que el otro de lo normal, o lleva más de 12 h sin mandar nada') +
+    sw('resumenAvisos', 'Juntar los avisos que no corren prisa', 'Récords, objetivo cumplido, collar que falla, km que no cuadran o tendencias llegan juntos en un solo aviso a las ' + (a.horaResumen || 20) + ':00. Lo urgente (salir de casa, batería, perro parado, calor, lluvia) sigue llegando al momento') +
+    (a.resumenAvisos ? '<div class="ajHoras">' + [18, 19, 20, 21, 22].map(function (hh) { return '<button data-hr="' + hh + '"' + ((a.horaResumen || 20) === hh ? ' class="on"' : '') + '>' + hh + ':00</button>'; }).join('') + '</div>' : '') +
     sw('parado', 'Aviso si se queda parado lejos', 'Si un collar lleva mucho rato sin moverse fuera de casa y de tus lugares (no durante el directo). Un aviso por parada') +
     (a.parado ? '<div class="ajHoras">' + [30, 40, 60, 90].map(function (m) { return '<button data-pm="' + m + '"' + ((a.paradoMin || 40) === m ? ' class="on"' : '') + '>' + m + ' min</button>'; }).join('') + '</div>' : '') +
     sw('actividad', 'Aviso cuando empiecen a moverse', 'Aunque no tengas el directo: te avisa (y habla si la app está abierta) cuando los collares detectan que se han puesto en marcha') +
@@ -12336,6 +12363,7 @@ function pintarAjustes() {
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-obj]'), function (i) { i.oninput = function () { var v = parseFloat(String(i.value).replace(',', '.')); if (v > 0) AJ.objetivo[i.getAttribute('data-obj')] = v; else delete AJ.objetivo[i.getAttribute('data-obj')]; }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-sw]'), function (b) { b.onclick = function () { var k = b.getAttribute('data-sw'); a[k] = !a[k]; pintarAjustes(); }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-hora]'), function (b) { b.onclick = function () { a.horaObjetivo = +b.getAttribute('data-hora'); pintarAjustes(); }; });
+  Array.prototype.forEach.call($('aj').querySelectorAll('[data-hr]'), function (b) { b.onclick = function () { a.horaResumen = +b.getAttribute('data-hr'); pintarAjustes(); }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-pm]'), function (b) { b.onclick = function () { a.paradoMin = +b.getAttribute('data-pm'); pintarAjustes(); }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-bat]'), function (b) { b.onclick = function () { a.bateria = +b.getAttribute('data-bat'); pintarAjustes(); }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-calor]'), function (b) { b.onclick = function () { a.umbralCalor = +b.getAttribute('data-calor'); pintarAjustes(); }; });
@@ -12581,6 +12609,7 @@ function pintarTendencias() {
 window.copiaRes = function (t) { toast(t); var e = $('copiaTxt'); if (e) e.textContent = t; return 'ok'; };
 
 function pintarCrudo() {
+  if (diferir('crudoCard', pintarCrudo)) return; // v150
   var C = D.saludCrudo || {}, h = '', tec = '';
   D.perros.forEach(function (p) {
     var x = C[p.id];
@@ -12652,6 +12681,7 @@ function pintarDescanso() {
   });
   $('desc2').innerHTML = h;
   try { pintarSaludRes(dia); } catch (e) {}
+  if (diferir('desc7Card', pintarDescanso)) { pintarHistorico(); return; } // v150: los 7 días, al abrirlos
   // Últimos 7 días hasta el día elegido
   var h7 = '';
   D.perros.forEach(function (p) {
@@ -12757,6 +12787,7 @@ function barrasHist(cub, ser, color) {
 }
 function pintarHistorico() {
   var c = $('hist'); if (!c) return;
+  if (diferir('histCard', pintarHistorico)) return;
   $('histRap').innerHTML = HIST_OP.map(function (o) { return '<button class="chip' + (HIST === o[0] ? ' on' : '') + '" data-h="' + o[0] + '">' + o[1] + '</button>'; }).join('');
   Array.prototype.forEach.call($('histRap').children, function (b) { b.onclick = function () { HIST = b.getAttribute('data-h'); pintarHistorico(); }; });
   var dias = diasHist(), cub = cubosHist(dias);
@@ -12921,6 +12952,7 @@ function pintarYo(r) {
 function pintarLugStats(r) {
   var c = $('lugStat'), lugs = LUG.filter(function (l) { return l.tipo !== 'no'; });
   if (S.tipo === 'dia' || !lugs.length) { $('lugStatCard').style.display = 'none'; c.innerHTML = ''; return; }
+  if (diferir('lugStatCard', function () { pintarLugStats(r); })) return;
   var ok = paseosEn(r, true), res = lugs.map(function (l) { return { l: l, dias: {}, km: 0, veces: 0, rec: null }; }), otros = 0;
   ok.forEach(function (x) {
     if (!x.ruta || !x.ruta.length) return;

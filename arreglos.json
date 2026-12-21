@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-21",
+"v": "150",
+"que": "Menos avisos sueltos (lo que no corre prisa llega junto a las 20:00), la copia de iCloud se ve en verde en Hoy cuando está al día y Salud y Actividad abren más rápido"
+},
+{
+"fecha": "2026-12-21",
 "v": "149",
 "que": "Salud más clara: arriba cómo está cada perro en una frase (y si hay algo a vigilar), y en la cartilla un resumen de lo importante; el detalle queda plegado"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "114",
 "que": "Al volver a la app tras pasar a segundo plano, los km de hoy, el Duelo y el directo ya no se ponen a cero: salen al momento con lo último que se contó"
-},
-{
-"fecha": "2026-12-19",
-"v": "113",
-"que": "Los km de hoy y el Duelo de hoy se actualizan en vivo durante el directo; sin directo, mientras se mueven, se actualiza cada 2 min en vez de cada 5"
 }
 ]
