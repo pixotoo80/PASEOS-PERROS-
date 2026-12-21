@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-21",
+"v": "146",
+"que": "Botón «📨 Al programador» en el chat: con un toque, las mejoras que propone Claude se pasan a la revisión automática sin tener que escribirlo"
+},
+{
+"fecha": "2026-12-21",
 "v": "145",
 "que": "Arreglado el error del chat «Claude respondió 400»: un emoji cortado por la mitad hacía que Claude no aceptara ningún mensaje"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-18",
 "v": "110",
 "que": "La comprobación de autovías con el mapa de carreteras se identifica mejor ante los servidores para que fallen menos, y si fallan se apunta qué contestaron"
-},
-{
-"fecha": "2026-12-18",
-"v": "109",
-"que": "Avisos de récord, el Duelo del mes el día 1, aviso al tener 10 paseos medidos con opción de ver los km estimados, y copia diaria en iCloud de tus ajustes y la cartilla"
 }
 ]
