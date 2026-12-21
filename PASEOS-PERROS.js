@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "135"
+const VERSION_APP = "136"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -2751,14 +2751,16 @@ function cerebro(paseos) {
     // APRENDIDO: si el trayecto va por una ruta que ya le dijiste (paseo o coche), se decide eso y no se vuelve a preguntar.
     // Antes solo restaba puntos y, si el análisis por velocidad lo veía como coche (p. ej. corriendo detrás de la furgoneta
     // en La Roda), ni lo miraba: por eso preguntaba lo mismo todos los días.
-    if (x.aprendido) { delete x.aprendido; if (x.estadoA === "ok" || x.estadoA === "coche") { x.estado = x.estadoA; x.estado0 = x.estadoA } }
+    // v136: al repasar de nuevo, el motivo «Aprendido…» de la vez anterior se quita (vuelve el del análisis, motivoA). Si no,
+    // un trayecto que ya no cumple la regla (p. ej. lento por una ruta de coche, v135) salía «paseo · Aprendido: … en coche».
+    if (x.aprendido) { delete x.aprendido; if (x.estadoA === "ok" || x.estadoA === "coche") { x.estado = x.estadoA; x.estado0 = x.estadoA } if (/^Aprendido: va por (un paseo que confirmaste|una ruta que marcaste en coche)$/.test(x.motivo || "")) x.motivo = x.motivoA != null ? x.motivoA : ""; delete x.motivoA }
     if (x.dia >= desde && !x.carretera && !x.enLugar && x.bici !== 2 && x.ruta && x.ruta.length >= 2 && x.km >= 0.3 && (x.estadoA === "ok" || x.estadoA === "coche") && corregido(x) == null) {
       const spA = parteSobre(x.ruta, memPaseo, C.metrosRuta), scA = parteSobre(x.ruta, memCocheTuyo, C.metrosRuta)
-      if (spA >= 0.7 && spA >= scA && (x.velMedia || 0) <= AJUSTES.velPerroMax && x.km <= AJUSTES.maxKmPorPaseo) { x.estado = "ok"; x.estado0 = "ok"; x.aprendido = "paseo"; x.cerebro = null; x.motivo = "Aprendido: va por un paseo que confirmaste"; continue }
+      if (spA >= 0.7 && spA >= scA && (x.velMedia || 0) <= AJUSTES.velPerroMax && x.km <= AJUSTES.maxKmPorPaseo) { x.estado = "ok"; x.estado0 = "ok"; x.aprendido = "paseo"; x.cerebro = null; x.motivoA = x.motivo || ""; x.motivo = "Aprendido: va por un paseo que confirmaste"; continue }
       // v135: la ruta aprendida de coche solo decide «coche» si el trozo va a velocidad de coche (media > 6 km/h) o tiene
       // tramos a más de 30 km/h. Un paseo a paso de perro por la misma calle (p. ej. desde donde se aparca) ya no es coche.
       const vmA = (x.velMedia || 0) > 0 ? x.velMedia : (x.mov > 0 ? x.km / (x.mov / 3600) : (x.fin > x.inicio ? x.km / ((x.fin - x.inicio) / 3600) : 0))
-      if (scA >= 0.7 && scA > spA && (vmA > 6 || (x.kmNo || 0) >= 0.2)) { x.estado = "coche"; x.estado0 = "coche"; x.aprendido = "coche"; x.cerebro = null; x.motivo = "Aprendido: va por una ruta que marcaste en coche"; continue }
+      if (scA >= 0.7 && scA > spA && (vmA > 6 || (x.kmNo || 0) >= 0.2)) { x.estado = "coche"; x.estado0 = "coche"; x.aprendido = "coche"; x.cerebro = null; x.motivoA = x.motivo || ""; x.motivo = "Aprendido: va por una ruta que marcaste en coche"; continue }
     }
     if (x.dia < desde || x.estadoA !== "ok" || x.carretera || x.enLugar || x.bici || !x.ruta || x.ruta.length < 2) continue
     const pistas = []
