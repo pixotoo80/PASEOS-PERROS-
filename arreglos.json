@@ -1,6 +1,16 @@
 [
 {
 "fecha": "2026-12-21",
+"v": "139",
+"que": "Un trayecto que mezcla coche por la carretera y paseo (como el de esta tarde junto al aparcamiento) se parte: la carretera no cuenta y el paseo sí"
+},
+{
+"fecha": "2026-12-21",
+"v": "139",
+"que": "El chat con Claude ya no se queda callado: enseña lo que va haciendo, dice el error si algo falla (clave, saldo…), comprueba la clave al guardarla, tiene sugerencias y botón para deshacer cada cambio"
+},
+{
+"fecha": "2026-12-21",
 "v": "138",
 "que": "Un paseo en directo a paso de perro por una calle que marcaste en coche ya no se cuenta como coche (a Choco le quitaba 2,5 km el 21/12 por la tarde)"
 },
@@ -188,15 +198,5 @@
 "fecha": "2026-12-18",
 "v": "103",
 "que": "Nuevo «Duelo» entre Choco y Moa: cada día compiten en distancia, tiempo, carreras y velocidad, con marcador de la semana y del año y rachas"
-},
-{
-"fecha": "2026-12-18",
-"v": "102",
-"que": "La app empieza a medir cuántos km se pierden en los paseos sin directo, usando tus paseos en directo (de momento solo mide, no cambia ningún km)"
-},
-{
-"fecha": "2026-12-18",
-"v": "101",
-"que": "Cuando un trayecto no suma por ser coche, el motivo que se ve es el de verdad (antes a veces decía «pocas posiciones» sin serlo)"
 }
 ]

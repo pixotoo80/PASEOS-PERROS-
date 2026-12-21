@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "138"
+const VERSION_APP = "139"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1676,7 +1676,7 @@ function versionValida(v, inicio, fin) { const suf = sufijoBici(inicio, fin); re
 // Ahora, cuando cambian las reglas (REGLAS_RECIENTES), las últimas SEMANAS_REGLAS semanas se recalculan una vez con los
 // puntos ya guardados en el iPhone (sin pedir nada a Tractive). El historial antiguo no se toca (pantalla en negro).
 // SUBE REGLAS_RECIENTES CADA VEZ QUE CAMBIE CÓMO SE DECIDE PASEO / COCHE / KM.
-const REGLAS_RECIENTES = "138"
+const REGLAS_RECIENTES = "139"
 const SEMANAS_REGLAS = 3
 function semanaReciente(inicio) { return inicio.getTime() >= lunes(new Date()).getTime() - 7 * 86400000 * (SEMANAS_REGLAS - 1) }
 async function semanaAnalizada(tok, perro, inicio) {
@@ -2653,6 +2653,59 @@ async function marcarCarreteras(paseos, maxNuevos, progreso) {
   }
 }
 
+// v138: un trayecto que mezcla coche por una ruta que marcaste en coche y paseo (p. ej. 21/12 18:13: llegar por la carretera
+// y pasear en el prado junto al aparcamiento) se parte: el trozo que va por esa ruta A VELOCIDAD DE COCHE (mediana ≥12 km/h,
+// ≥0,25 km seguidos) es coche y el resto sigue siendo paseo. Andar por esa misma calle a paso de perro sigue contando.
+function partirRutasCoche(paseos) {
+  const C = CEREBRO, desde = isoDia(new Date(Date.now() - C.dias * 86400000)), corr = leerCorr()
+  const corregido = x => { const m = (x.inicio + x.fin) / 2; for (const c of corr) if (c.perro === x.perro && m >= c.inicio && m <= c.fin) return c.estado; return null }
+  const mem = []
+  for (const x of paseos) { if (!x.ruta || x.ruta.length < 2) continue; const c = corregido(x); if (c === "coche" || c === "borrado") mem.push(cajaRuta(reducirCoords(x.ruta, 80), 0.0005)) }
+  if (!mem.length) return 0
+  const quitar = new Set(), nuevos = []
+  for (const x of paseos) {
+    if (x.cc3 || x.dia < desde || x.estado !== "ok" || x.carretera || x.enLugar || x.bici || x.editado || (x.km || 0) < 0.4) continue
+    const r = x.ruta
+    if (!r || r.length < 4 || !x.vr || x.vr.length !== r.length || corregido(x) != null) continue
+    const en = r.map(q => mem.some(m => dentroCaja(q, m) && distARuta(q, m.r) <= C.metrosRuta))
+    const seg = []; let tot = 0
+    for (let i = 1; i < r.length; i++) { const d = distanciaKm(r[i - 1], r[i]); seg.push({ d, en: en[i - 1] && en[i] }); tot += d }
+    if (tot <= 0) continue
+    for (let i = 0; i < seg.length; i++) {
+      if (!seg[i].en) continue
+      let j = i, L = 0
+      while (j < seg.length && seg[j].en) { L += seg[j].d; j++ }
+      const vs = x.vr.slice(i, j + 1).slice().sort((a, b) => a - b), med = vs[Math.floor(vs.length / 2)] || 0
+      if (L < 0.25 || med < 12) for (let m = i; m < j; m++) seg[m].en = false
+      i = j
+    }
+    const kmEn = seg.reduce((a, z) => a + (z.en ? z.d : 0), 0)
+    if (!kmEn) continue
+    const motivo = "Por una ruta que marcaste en coche, a velocidad de coche"
+    if (kmEn / tot >= 0.9) { x.estado = "coche"; x.estado0 = "coche"; x.motivo = motivo; x.cc3 = 1; continue }
+    const piezas = []; let act = null, acum = 0
+    seg.forEach((z, i) => { if (!act || act.en !== z.en) { act = { en: z.en, i0: i, d: 0, a0: acum }; piezas.push(act) } act.d += z.d; act.i1 = i + 1; acum += z.d })
+    const dur = x.fin - x.inicio
+    for (const p of piezas) {
+      const f = p.d / tot
+      if (!p.en && x.km * f < 0.03) continue
+      const y = Object.assign({}, x, {
+        inicio: Math.round(x.inicio + dur * p.a0 / tot), fin: Math.round(x.inicio + dur * (p.a0 + p.d) / tot),
+        km: +(x.km * f).toFixed(3), mov: Math.round((x.mov || 0) * f), ruta: r.slice(p.i0, p.i1 + 1), cc3: 1,
+        kmNo: +((x.kmNo || 0) * f).toFixed(2), vr: x.vr.slice(p.i0, p.i1 + 1), n: Math.max(2, Math.round((x.n || 0) * f))
+      })
+      delete y.estadoA; delete y.aprendido; delete y.motivoA; delete y.cerebro
+      const vv = y.vr.filter(v => v > 0); y.velMedia = vv.length ? +(vv.reduce((a, b) => a + b, 0) / vv.length).toFixed(1) : y.velMedia
+      if (p.en) { y.estado = "coche"; y.estado0 = "coche"; y.motivo = motivo }
+      else { y.estado = "ok"; y.estado0 = "ok"; y.motivo = "" }
+      nuevos.push(y)
+    }
+    quitar.add(x)
+  }
+  if (quitar.size) { const resto = paseos.filter(x => !quitar.has(x)).concat(nuevos).sort((p, q) => p.inicio - q.inicio); paseos.splice(0, paseos.length, ...resto) }
+  return quitar.size
+}
+
 // ------------------------- CEREBRO -------------------------
 // Repasa cada paseo dudoso de los últimos 30 días y suma pistas a favor y en contra del coche.
 // Pesa más lo que está claro (rutas que tú has corregido, perros pegados a la misma velocidad) y aprende de tus correcciones:
@@ -3049,6 +3102,7 @@ async function recopilar(tok, maxSemanas, progreso) {
   try { await marcarCarreteras(paseos, sinPantalla() ? 2 : (maxSemanas ? 4 : 25), progreso) } catch (e) {}
   pausaSiDirecto()
   try { aplicarEdic({ paseos }) } catch (e) {}
+  try { partirRutasCoche(paseos) } catch (e) {}
   try { cerebro(paseos) } catch (e) {}
   try { deshacerJuntos(paseos) } catch (e) {}
   let salud = { dias: {} }
@@ -3082,6 +3136,7 @@ async function fusionar(viejo, nuevo, progreso, maxCar, semanas) {
   try { await marcarCarreteras(paseos, maxCar == null ? 4 : maxCar, progreso) } catch (e) {}
   pausaSiDirecto()
   try { aplicarEdic({ paseos }) } catch (e) {}
+  try { partirRutasCoche(paseos) } catch (e) {}
   try { cerebro(paseos) } catch (e) {}
   try { deshacerJuntos(paseos) } catch (e) {}
   const datos = aligerar(aplicarCorr({ ...nuevo, perros: nuevo.perros.length ? nuevo.perros : viejo.perros, dias, paseos }, leerCorr()))
@@ -11895,21 +11950,29 @@ setTimeout(function () { try { COLA.push({ tipo: 'arreglos' }); } catch (e) {} }
 $('ghOff').onclick = function () { COLA.push({ tipo: 'ghQuitar' }); };
 setTimeout(function () { try { COLA.push({ tipo: 'ghEstado' }); } catch (e) {} }, 4000);
 // v138: chat con Claude en Más
-var CHAT_OCUPADO = false;
+var CHAT_OCUPADO = false, CHAT_VIGIA = null;
+function chatHora(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
 window.chatPintar = function (r) {
   try {
-    CHAT_OCUPADO = false;
+    CHAT_OCUPADO = false; if (CHAT_VIGIA) { clearTimeout(CHAT_VIGIA); CHAT_VIGIA = null; }
     var l = $('chatLista'); if (!l) return 'ok';
     var h = (r.hist || []).slice(-40);
-    if (!h.length) l.innerHTML = '<div class="chatM auto">' + (r.clave ? 'Pregúntale lo que quieras sobre los km de Choco y Moa.' : 'Toca 🔑 Clave para conectar con Claude (una sola vez).') + '</div>';
-    else l.innerHTML = h.map(function (m) { return '<div class="chatM ' + (m.rol === 'auto' ? 'auto' : m.rol) + '">' + (m.rol === 'auto' ? '🤖 ' : '') + esc(m.txt) + '</div>'; }).join('');
+    if (!h.length) l.innerHTML = '<div class="chatM auto">' + (r.clave ? 'Cuéntale qué no cuadra o toca una de las sugerencias de abajo.' : 'Toca 🔑 Clave para conectar con Claude (una sola vez).') + '</div>';
+    else l.innerHTML = h.map(function (m) {
+      var cls = m.rol === 'auto' ? 'auto' : m.rol, pre = m.rol === 'auto' ? '🤖 Revisión automática · ' : '';
+      var des = (m.rol === 'hecho' && m.id && !m.deshecho) ? ' <button class="chatDes" data-id="' + esc(m.id) + '">Deshacer</button>' : '';
+      return '<div class="chatM ' + cls + '">' + pre + esc(m.txt) + des + '<span class="chatT">' + chatHora(m.t) + '</span></div>';
+    }).join('');
     l.scrollTop = l.scrollHeight;
+    Array.prototype.forEach.call(l.querySelectorAll('.chatDes'), function (b) { b.onclick = function () { b.disabled = true; b.textContent = '…'; COLA.push({ tipo: 'chatDeshacer', id: b.getAttribute('data-id') }); }; });
+    $('chatEstado').innerHTML = r.clave ? '🟢 Conectado' + (r.auto ? ' · última revisión automática ' + chatHora(r.auto) : '') : '🔴 Sin conectar · toca 🔑 Clave';
     $('chatEst').textContent = r.est || '';
     $('chatEnv').disabled = false; $('chatEnv').textContent = 'Enviar';
-    if (r.est && /guardada|quitada/.test(r.est)) toast(r.est);
+    if (r.est) toast(r.est);
   } catch (e) {}
   return 'ok';
 };
+window.chatPaso = function (t) { try { var p = $('chatPiensa'); if (p) p.textContent = '⏳ ' + t; else $('chatEst').textContent = t; } catch (e) {} return 'ok'; };
 window.chatMarcar = function (id, estado) {
   try {
     var x = (D.paseos || []).filter(function (p) { return p.perro + '|' + p.inicio === id; })[0];
@@ -11921,11 +11984,13 @@ window.chatMarcar = function (id, estado) {
 function chatMandar(txt) {
   if (CHAT_OCUPADO || !txt) return;
   CHAT_OCUPADO = true;
-  var l = $('chatLista'); l.insertAdjacentHTML('beforeend', '<div class="chatM yo">' + esc(txt) + '</div><div class="chatM auto" id="chatPiensa">Claude está mirando los trayectos…</div>'); l.scrollTop = l.scrollHeight;
+  var l = $('chatLista'); l.insertAdjacentHTML('beforeend', '<div class="chatM yo">' + esc(txt) + '</div><div class="chatM auto" id="chatPiensa">⏳ Mandando a Claude…</div>'); l.scrollTop = l.scrollHeight;
   $('chatEnv').disabled = true; $('chatEnv').textContent = '…'; $('chatEst').textContent = '';
   COLA.push({ tipo: 'chat', txt: txt });
+  CHAT_VIGIA = setTimeout(function () { CHAT_OCUPADO = false; $('chatEnv').disabled = false; $('chatEnv').textContent = 'Enviar'; var p = $('chatPiensa'); if (p) p.textContent = '⚠️ Claude tarda demasiado. Si no contesta, vuelve a enviarlo.'; }, 180000);
 }
-$('chatEnv').onclick = function () { var t = $('chatTxt').value.trim(); if (!t) return; $('chatTxt').value = ''; $('chatTxt').blur(); chatMandar(t); };
+$('chatEnv').onclick = function () { var t = $('chatTxt').value.trim(); if (!t) { $('chatTxt').focus(); return; } $('chatTxt').value = ''; $('chatTxt').blur(); chatMandar(t); };
+Array.prototype.forEach.call(document.querySelectorAll('#chatSug button'), function (b) { b.onclick = function () { chatMandar(b.getAttribute('data-t')); }; });
 $('chatRev').onclick = function () { chatMandar('Revisa los km de hoy de Choco y Moa y corrige lo que esté mal.'); };
 $('chatClave').onclick = function () { COLA.push({ tipo: 'chatClave' }); };
 $('chatBorrar').onclick = function () { var b = $('chatBorrar'); if (b.dataset.ok) { delete b.dataset.ok; b.textContent = 'Borrar'; COLA.push({ tipo: 'chatBorrar' }); } else { b.dataset.ok = 1; b.textContent = '¿Seguro?'; setTimeout(function () { delete b.dataset.ok; b.textContent = 'Borrar'; }, 3000); } };
@@ -12944,7 +13009,7 @@ ${cabeceraLibs(libs)}
 <div class="card"><h2>Histórico <span class="sub" id="histSub"></span></h2><div class="chips infChips" id="histRap" style="margin-bottom:12px"></div><div id="hist"></div></div>
 <div class="pie">Tractive solo da el resumen del día en curso: se guarda cada vez que se abre la app o se actualiza el widget. Con el widget en la pantalla de inicio, el historial se completa solo.<br>El movimiento por horas sale del GPS del collar (en casa, con la zona de ahorro, apenas manda posiciones).</div></div>
 <div id="tabCartilla"><div class="chips" id="cartPerros" style="margin-top:0"></div><div id="cart"></div></div>
-<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="copiaLin" id="copiaLin"></div><div class="card" id="chatCard"><style>#chatCard .chatLista{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}#chatCard .chatM{padding:8px 11px;border-radius:14px;font-size:14px;line-height:1.4;max-width:86%;white-space:pre-wrap;word-wrap:break-word}#chatCard .yo{align-self:flex-end;background:rgba(var(--accRGB),.25)}#chatCard .claude{align-self:flex-start;background:var(--card2)}#chatCard .auto{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .hecho{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .chatFila{display:flex;gap:6px;align-items:flex-end}#chatCard textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:12px;padding:8px 10px;font:inherit;font-size:15px}#chatCard #chatEnv{border:0;border-radius:12px;padding:10px 14px;font-weight:800;background:var(--acc);color:var(--accTxt)}</style><h2 style="margin-bottom:2px">💬 Claude <span class="sub">revisa y corrige los km</span></h2><div class="dim" style="font-size:12px">Cuéntale qué está mal («hoy a Choco le ha contado 300 m») y lo corrige él. Si ve algo raro al actualizar, lo revisa solo.</div><div class="chatLista" id="chatLista"></div><div class="chatFila"><textarea id="chatTxt" rows="2" placeholder="Escribe a Claude…"></textarea><button id="chatEnv">Enviar</button></div><div class="ajHoras" style="margin-top:8px"><button id="chatRev">🔎 Revisar hoy</button><button id="chatClave">🔑 Clave</button><button id="chatBorrar">Borrar</button></div><div class="dim" id="chatEst" style="font-size:12px;margin-top:2px"></div></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🤖 Arreglos automáticos</h2><div><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div><button class="emMapa" id="repYa" style="margin-top:10px;width:100%">🔧 Reparar ahora</button><div class="dim" style="font-size:12px;margin-top:4px">Manda los errores y abre Claude con la orden ya escrita: solo tienes que pulsar enviar.</div><div style="margin-top:12px"><b style="font-size:14px">✅ Arreglados</b><div id="arrLista" class="dim" style="font-size:13px;margin-top:4px">Cargando…</div></div></div><div style="margin-top:14px"><b style="font-size:14px">🧾 Registro de errores</b><div class="dim" style="font-size:12px">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
+<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="copiaLin" id="copiaLin"></div><div class="card" id="chatCard"><style>#chatCard .chatLista{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}#chatCard .chatM{padding:8px 11px;border-radius:14px;font-size:14px;line-height:1.4;max-width:86%;white-space:pre-wrap;word-wrap:break-word}#chatCard .yo{align-self:flex-end;background:rgba(var(--accRGB),.25)}#chatCard .claude{align-self:flex-start;background:var(--card2)}#chatCard .auto{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .hecho{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .chatFila{display:flex;gap:6px;align-items:flex-end}#chatCard textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:12px;padding:8px 10px;font:inherit;font-size:15px}#chatCard .chatSug{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}#chatCard .chatSug button{flex:0 0 auto;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:16px;padding:6px 11px;font-size:13px}#chatCard .error{align-self:flex-start;font-size:13px;color:#FF8A80;background:rgba(255,80,80,.10)}#chatCard .chatT{display:block;font-size:10px;opacity:.5;margin-top:2px}#chatCard .chatDes{margin-left:6px;border:1px solid var(--line2);background:var(--bg);color:var(--sub);border-radius:8px;padding:2px 8px;font-size:11px;font-weight:700}#chatCard #chatEnv{border:0;border-radius:12px;padding:10px 14px;font-weight:800;background:var(--acc);color:var(--accTxt)}</style><h2 style="margin-bottom:2px">💬 Claude <span class="sub">revisa y corrige los km</span></h2><div id="chatEstado" style="font-size:12px;font-weight:700;margin-bottom:2px">…</div><div class="dim" style="font-size:12px">Cuéntale qué está mal («hoy a Choco le ha contado 300 m») y lo corrige él. Si ve algo raro al actualizar, lo revisa solo.</div><div class="chatLista" id="chatLista"></div><div class="chatSug" id="chatSug"><button data-t="Hoy a Choco le ha contado muy poco, revísalo">Choco cuenta poco</button><button data-t="Hoy a Moa le ha contado muy poco, revísalo">Moa cuenta poco</button><button data-t="¿Cuántos km llevan hoy y cuadran entre los dos?">¿Cuadran hoy?</button><button data-t="Revisa los km de ayer de los dos">Revisar ayer</button></div><div class="chatFila"><textarea id="chatTxt" rows="2" placeholder="Escribe a Claude…"></textarea><button id="chatEnv">Enviar</button></div><div class="ajHoras" style="margin-top:8px"><button id="chatRev">🔎 Revisar hoy</button><button id="chatClave">🔑 Clave</button><button id="chatBorrar">Borrar</button></div><div class="dim" id="chatEst" style="font-size:12px;margin-top:2px"></div></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🤖 Arreglos automáticos</h2><div><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div><button class="emMapa" id="repYa" style="margin-top:10px;width:100%">🔧 Reparar ahora</button><div class="dim" style="font-size:12px;margin-top:4px">Manda los errores y abre Claude con la orden ya escrita: solo tienes que pulsar enviar.</div><div style="margin-top:12px"><b style="font-size:14px">✅ Arreglados</b><div id="arrLista" class="dim" style="font-size:13px;margin-top:4px">Cargando…</div></div></div><div style="margin-top:14px"><b style="font-size:14px">🧾 Registro de errores</b><div class="dim" style="font-size:12px">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
 <div class="emBtns"><button id="emPerdido" class="emRojo">🆘 Perro perdido</button><button id="emVet">🏥 Veterinarios cerca</button><button id="emSitios">💧 Fuentes y parques</button></div>
 <div id="emPerros"></div><div id="cercaLista"></div></div>
 <div class="card" id="ajCard"><h2>Objetivos y avisos <span class="sub">en este móvil</span></h2><div id="aj"></div></div>
@@ -13063,6 +13128,7 @@ function errLimpio(t) {
 const KC_CLAUDE = KC + "claude_api"
 const F_CHAT = fm.joinPath(DIR, "chat_claude.json"), F_CHAT_AUTO = fm.joinPath(DIR, "chat_claude_auto.json")
 const MODELO_CHAT = "claude-sonnet-5-5"
+function estadoChat() { const a = leerJSON(F_CHAT_AUTO, {}) || {}; return { hist: leerChat(), clave: Keychain.contains(KC_CLAUDE), auto: a.t || 0 } }
 function leerChat() { return leerJSON(F_CHAT, []) || [] }
 function guardarChat(l) { guardarJSON(F_CHAT, l.slice(-60)) }
 function horaMin(t) { const d = new Date(t * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") }
@@ -13094,58 +13160,114 @@ const HERR_CHAT = [
   { name: "marcar_trayecto", description: "Corrige un trayecto como si David pulsara el botón en la app. estado: ok = fue un paseo (sus km cuentan), coche = fue en coche (no cuentan), borrado = no cuenta ni sale, deshacer = quita una corrección a mano anterior.", input_schema: { type: "object", properties: { id: { type: "string", description: "id del trayecto tal cual sale en los datos" }, estado: { type: "string", enum: ["ok", "coche", "borrado", "deshacer"] }, motivo: { type: "string", description: "por qué, en pocas palabras" } }, required: ["id", "estado"] } },
   { name: "avisar_programador", description: "Abre una incidencia en GitHub para que se cambie el código de la app (una regla que falla y se repetirá, o un cambio que pide David). No uses ubicaciones.", input_schema: { type: "object", properties: { titulo: { type: "string" }, explicacion: { type: "string" } }, required: ["titulo", "explicacion"] } }
 ]
-async function llamarClaude(mensajes) {
+async function llamarClaude(mensajes, opc) {
+  opc = opc || {}
   const r = new Request("https://api.anthropic.com/v1/messages"); r.method = "POST"; r.timeoutInterval = 120
   r.headers = { "x-api-key": Keychain.get(KC_CLAUDE), "anthropic-version": "2023-06-01", "content-type": "application/json" }
-  r.body = JSON.stringify({ model: MODELO_CHAT, max_tokens: 1500, system: sistemaChat(), tools: HERR_CHAT, messages: mensajes })
-  let j = null; try { j = await r.loadJSON() } catch (e) {}
+  const cuerpo = { model: MODELO_CHAT, max_tokens: opc.max || 2000, system: sistemaChat(), messages: mensajes }
+  if (!opc.sinHerr) cuerpo.tools = HERR_CHAT
+  r.body = JSON.stringify(cuerpo)
+  let j = null, txt = ""
+  try { txt = await r.loadString(); j = JSON.parse(txt) } catch (e) { if (!txt) throw new Error("no hay conexión con Claude (" + e.message + ")") }
   const st = r.response ? r.response.statusCode : 0
-  if (st !== 200 || !j) throw new Error(st === 401 ? "la clave de Claude no vale (tócala en 🔑)" : ((j && j.error && j.error.message) || ("Claude no contesta (" + st + ")")))
-  return j
+  if (st === 200 && j && j.content) return j
+  const m = (j && j.error && j.error.message) || String(txt).slice(0, 160)
+  if (st === 401) throw new Error("la clave de Claude no vale: vuelve a ponerla en 🔑 Clave")
+  if (st === 400 && /credit|balance|billing/i.test(m)) throw new Error("no queda saldo en la cuenta de la API: añade crédito en platform.claude.com › Billing")
+  if (st === 404 && /model/i.test(m)) throw new Error("el modelo " + MODELO_CHAT + " no está disponible en tu cuenta (" + m + ")")
+  if (st === 429 || st === 529) throw new Error("Claude está saturado ahora mismo: prueba en un minuto")
+  throw new Error("Claude respondió " + st + ": " + m)
 }
-async function charlarClaude(texto, marcarFn, auto) {
-  const hist = leerChat()
-  hist.push({ rol: auto ? "auto" : "yo", txt: texto, t: Date.now() })
-  // conversación para la API: los últimos mensajes, alternando usuario / Claude
-  const msgs = []
-  const poner = (role, txt) => { if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += "\n" + txt; else msgs.push({ role, content: txt }) }
-  for (const h of hist.slice(-14, -1)) { if (h.rol === "claude" || h.rol === "hecho") poner("assistant", h.txt); else poner("user", h.txt) }
-  while (msgs.length && msgs[0].role !== "user") msgs.shift()
-  const datos = "\n\n[Datos de la app ahora, " + new Date().toLocaleString("es-ES") + " · v" + VERSION_APP + "]\nTrayectos de hoy y los 2 días anteriores (JSON):\n" + JSON.stringify(trayectosChat(2)) + "\n" + resumenDiasGH()
-  poner("user", (auto ? "Revisión automática (David no ha escrito nada): " : "") + texto + datos)
-  const hechos = []; let respuesta = ""
-  for (let vuelta = 0; vuelta < 6; vuelta++) {
-    const j = await llamarClaude(msgs)
-    msgs.push({ role: "assistant", content: j.content })
-    const txt = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim()
-    if (txt) respuesta = txt
-    const usos = (j.content || []).filter(c => c.type === "tool_use")
-    if (j.stop_reason !== "tool_use" || !usos.length) break
-    const res = []
-    for (const u of usos) {
-      let out = ""
-      try {
-        if (u.name === "marcar_trayecto") {
-          const tr = trayectosChat(2).find(x => x.id === u.input.id)
-          out = tr ? await marcarFn(u.input.id, u.input.estado) : "no existe ese id"
-          if (tr && /^hecho/.test(out)) hechos.push("✔️ " + tr.perro + " " + tr.hora + " (" + tr.km.toFixed(2).replace(".", ",") + " km) → " + ({ ok: "paseo", coche: "coche", borrado: "borrado", deshacer: "como lo decidió la app" })[u.input.estado] + (u.input.motivo ? " · " + u.input.motivo : ""))
-        } else if (u.name === "avisar_programador") {
-          if (!Keychain.contains(KC_GH)) out = "no hay clave de GitHub en la app: dile a David que la active en Arreglos automáticos"
-          else {
-            const r = await ghPeticion("POST", "/repos/" + GH_REPO + "/issues", { title: "Retoque app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · " + String(u.input.titulo || "").slice(0, 80), body: "Escrito por Claude desde el chat de la app (" + (auto ? "revisión automática" : "a petición de David") + "). Sin ubicaciones.\n\n" + String(u.input.explicacion || "") + "\n\n- Versión: " + VERSION_APP + datosDeGH() + resumenDiasGH() }, Keychain.get(KC_GH))
-            out = r.st === 201 ? "incidencia nº " + r.j.number + " creada" : "GitHub respondió " + r.st
-            if (r.st === 201) hechos.push("📨 Avisado para cambiar la app (nº " + r.j.number + "): " + String(u.input.titulo || ""))
-          }
-        } else out = "herramienta desconocida"
-      } catch (e) { out = "error: " + e.message }
-      res.push({ type: "tool_result", tool_use_id: u.id, content: out })
-    }
-    msgs.push({ role: "user", content: res })
+async function probarClaveClaude() {
+  try { await llamarClaude([{ role: "user", content: "Responde solo: ok" }], { sinHerr: true, max: 10 }); return "✅ Claude conectado: ya puedes escribirle" }
+  catch (e) { return "⚠️ " + e.message }
+}
+// km que cuentan cada día por perro, aplicando los cambios que Claude acaba de hacer (la app los recalcula después)
+function totalesChat(cambios) {
+  const t = {}
+  for (const x of trayectosChat(2)) {
+    const est = cambios[x.id] || x.estado.split(" ")[0]
+    const k = x.dia + " " + x.perro; t[k] = t[k] || 0
+    if (est === "ok") t[k] += x.km
   }
-  for (const h of hechos) hist.push({ rol: "hecho", txt: h, t: Date.now() })
-  if (respuesta) hist.push({ rol: "claude", txt: respuesta, t: Date.now() })
-  guardarChat(hist)
-  return { hist, hechos, respuesta }
+  return Object.keys(t).sort().map(k => k + ": " + t[k].toFixed(2) + " km").join(" · ")
+}
+async function charlarClaude(texto, marcarFn, auto, paso) {
+  paso = paso || (async () => {})
+  const hist = leerChat()
+  const previos = hist.slice(-14)
+  hist.push({ rol: auto ? "auto" : "yo", txt: texto, t: Date.now() })
+  guardarChat(hist) // lo que escribes se guarda ya, pase lo que pase después
+  const anota = (rol, txt, extra) => { hist.push(Object.assign({ rol, txt, t: Date.now() }, extra || {})); guardarChat(hist) }
+  try {
+    // conversación para la API: los últimos mensajes, alternando usuario / Claude
+    const msgs = []
+    const poner = (role, txt) => { if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += "\n" + txt; else msgs.push({ role, content: txt }) }
+    for (const h of previos) { if (h.rol === "error") continue; if (h.rol === "claude" || h.rol === "hecho") poner("assistant", h.txt); else poner("user", h.txt) }
+    while (msgs.length && msgs[0].role !== "user") msgs.shift()
+    await paso("Leyendo los trayectos…")
+    const tr = trayectosChat(2), cambios = {}
+    if (!tr.length) { anota("error", "No encuentro trayectos guardados de estos días: toca ↻ para actualizar y vuelve a probar."); return { hist, hechos: [], respuesta: "" } }
+    const ahora = new Date()
+    const datos = "\n\n[Datos de la app ahora: " + ahora.toLocaleString("es-ES") + " · v" + VERSION_APP + " · hoy es " + isoDia(ahora) + "]\nKm que cuentan: " + totalesChat({}) + "\nTrayectos de hoy y los 2 días anteriores (JSON):\n" + JSON.stringify(tr) + "\n" + resumenDiasGH()
+    poner("user", (auto ? "Revisión automática (David no ha escrito nada): " : "") + texto + datos)
+    const hechos = []; let respuesta = ""
+    await paso("Claude está mirando " + tr.length + " trayectos…")
+    for (let vuelta = 0; vuelta < 8; vuelta++) {
+      const j = await llamarClaude(msgs)
+      msgs.push({ role: "assistant", content: j.content })
+      const txt = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim()
+      respuesta = txt // vale lo último que dice (lo de antes de usar herramientas suele ser «miro…»)
+      const usos = (j.content || []).filter(c => c.type === "tool_use")
+      if (j.stop_reason !== "tool_use" || !usos.length) break
+      const res = []
+      for (const u of usos) {
+        let out = ""
+        try {
+          if (u.name === "marcar_trayecto") {
+            const x = trayectosChat(2).find(z => z.id === u.input.id)
+            const nomEst = { ok: "paseo", coche: "coche", borrado: "borrado", deshacer: "como lo decidió la app" }[u.input.estado] || u.input.estado
+            if (!x) out = "no existe ese id; usa uno de los de la lista"
+            else {
+              await paso("Corrigiendo " + x.perro + " " + x.hora + "…")
+              out = await marcarFn(u.input.id, u.input.estado)
+              if (/^hecho/.test(out)) {
+                cambios[x.id] = u.input.estado === "deshacer" ? (x.estado.split(" ")[0]) : u.input.estado
+                out = "hecho. Km que cuentan ahora: " + totalesChat(cambios)
+                const h = "✔️ " + x.perro + " " + x.hora + " (" + x.km.toFixed(2).replace(".", ",") + " km) → " + nomEst + (u.input.motivo ? " · " + u.input.motivo : "")
+                hechos.push(h); anota("hecho", h, u.input.estado !== "deshacer" ? { id: x.id } : null)
+              } else anota("error", "No he podido corregir " + x.perro + " " + x.hora + ": " + out)
+            }
+          } else if (u.name === "avisar_programador") {
+            await paso("Avisando para cambiar la app…")
+            if (!Keychain.contains(KC_GH)) out = "no hay clave de GitHub en la app: dile a David que la active en Arreglos automáticos"
+            else {
+              const r = await ghPeticion("POST", "/repos/" + GH_REPO + "/issues", { title: "Retoque app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · " + String(u.input.titulo || "").slice(0, 80), body: "Escrito por Claude desde el chat de la app (" + (auto ? "revisión automática" : "a petición de David") + "). Sin ubicaciones.\n\n" + String(u.input.explicacion || "") + "\n\n- Versión: " + VERSION_APP + datosDeGH() + resumenDiasGH() }, Keychain.get(KC_GH))
+              out = r.st === 201 ? "incidencia nº " + r.j.number + " creada" : "GitHub respondió " + r.st
+              if (r.st === 201) { const h = "📨 Avisado para cambiar la app (nº " + r.j.number + "): " + String(u.input.titulo || ""); hechos.push(h); anota("hecho", h) }
+              else anota("error", "No he podido avisar a GitHub (" + r.st + ")")
+            }
+          } else out = "herramienta desconocida"
+        } catch (e) { out = "error: " + e.message; anota("error", "Fallo al aplicar un cambio: " + e.message) }
+        res.push({ type: "tool_result", tool_use_id: u.id, content: out })
+      }
+      msgs.push({ role: "user", content: res })
+      await paso("Claude está comprobando cómo queda…")
+    }
+    // Nunca se queda callado: si no ha escrito nada, se le pide un resumen sin herramientas
+    if (!respuesta) {
+      if (msgs[msgs.length - 1].role !== "user") msgs.push({ role: "user", content: "Di en una o dos frases qué has revisado, qué has cambiado y cómo quedan los km de hoy." })
+      else msgs[msgs.length - 1].content.push({ type: "text", text: "Di en una o dos frases qué has revisado, qué has cambiado y cómo quedan los km de hoy." })
+      try { const j = await llamarClaude(msgs, { sinHerr: true, max: 400 }); respuesta = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim() } catch (e) {}
+      if (!respuesta) respuesta = hechos.length ? "Hecho. Km que cuentan ahora: " + totalesChat(cambios) : "He revisado los trayectos y no he visto nada que cambiar. Km que cuentan: " + totalesChat({})
+    }
+    anota("claude", respuesta)
+    return { hist, hechos, respuesta }
+  } catch (e) {
+    anota("error", "⚠️ " + e.message)
+    try { anotarError("Chat Claude", e) } catch (e2) {}
+    return { hist, hechos: [], respuesta: "", error: e.message }
+  }
 }
 async function pedirClaveClaude() {
   const a = new Alert(); a.title = "Clave de Claude"
@@ -13635,7 +13757,7 @@ async function principal() {
       if (st.firma === firma || (st.t && Date.now() - st.t < 7200000)) return
       guardarJSON(F_CHAT_AUTO, { firma, t: Date.now() })
       const r = await charlarClaude("He visto esto raro hoy: " + an.join("; ") + ". Revisa los trayectos de hoy y corrige lo que esté claro.", marcarChat, true)
-      if (abierto && hayPanel) await js("chatPintar(" + JSON.stringify({ hist: r.hist, clave: true }).replace(/</g, "\\u003c") + ")")
+      if (abierto && hayPanel) await js("chatPintar(" + JSON.stringify(estadoChat()).replace(/</g, "\\u003c") + ")")
       if (r.hechos.length) await avisar("pp_claudeAuto", "Claude ha corregido los km", (r.respuesta || r.hechos.join(" · ")).slice(0, 220))
     } catch (e) { anotarError("Chat Claude · revisión automática", e) }
   }
@@ -13753,14 +13875,28 @@ async function principal() {
         const url = "https://claude.ai/code/new?q=" + encodeURIComponent(orden) + "&repo=" + encodeURIComponent(GH_REPO) + "&branch=main"
         Safari.open(url)
       }
-      else if (m.tipo === "chatCargar") await js("chatPintar(" + JSON.stringify({ hist: leerChat(), clave: Keychain.contains(KC_CLAUDE) }).replace(/</g, "\\u003c") + ")")
-      else if (m.tipo === "chatClave") { const t = await pedirClaveClaude(); await js("chatPintar(" + JSON.stringify({ hist: leerChat(), clave: Keychain.contains(KC_CLAUDE), est: t }).replace(/</g, "\\u003c") + ")") }
-      else if (m.tipo === "chatBorrar") { guardarChat([]); await js("chatPintar(" + JSON.stringify({ hist: [], clave: Keychain.contains(KC_CLAUDE) }) + ")") }
+      else if (m.tipo === "chatCargar") await js("chatPintar(" + JSON.stringify(estadoChat()).replace(/</g, "\\u003c") + ")")
+      else if (m.tipo === "chatClave") {
+        let t = await pedirClaveClaude()
+        if (/guardada/.test(t)) { await js("chatPaso('Probando la clave…')"); t = await probarClaveClaude() }
+        await js("chatPintar(" + JSON.stringify(Object.assign(estadoChat(), { est: t })).replace(/</g, "\\u003c") + ")")
+      }
+      else if (m.tipo === "chatBorrar") { guardarChat([]); await js("chatPintar(" + JSON.stringify(estadoChat()) + ")") }
+      else if (m.tipo === "chatDeshacer") {
+        (async () => {
+          const hist = leerChat(), h = hist.find(z => z.id === m.id && !z.deshecho)
+          let r = "no encontrado"; try { r = await marcarChat(m.id, "deshacer") } catch (e) { r = e.message }
+          if (h && /^hecho/.test(r)) { h.deshecho = 1; hist.push({ rol: "hecho", txt: "↩️ Deshecho: " + h.txt.replace(/^✔️ /, ""), t: Date.now() }) }
+          else hist.push({ rol: "error", txt: "No he podido deshacerlo: " + r, t: Date.now() })
+          guardarChat(hist); await js("chatPintar(" + JSON.stringify(estadoChat()).replace(/</g, "\\u003c") + ")")
+        })()
+      }
       else if (m.tipo === "chat") {
         (async () => {
-          if (!Keychain.contains(KC_CLAUDE)) { const t = await pedirClaveClaude(); if (!Keychain.contains(KC_CLAUDE)) { await js("chatPintar(" + JSON.stringify({ hist: leerChat(), clave: false, est: t || "Sin clave no puedo hablar con Claude" }) + ")"); return } }
-          try { const r = await charlarClaude(String(m.txt || "").slice(0, 2000), marcarChat, false); await js("chatPintar(" + JSON.stringify({ hist: r.hist, clave: true }).replace(/</g, "\\u003c") + ")") }
-          catch (e) { anotarError("Chat Claude", e); await js("chatPintar(" + JSON.stringify({ hist: leerChat(), clave: true, est: "⚠️ " + e.message }).replace(/</g, "\\u003c") + ")") }
+          if (!Keychain.contains(KC_CLAUDE)) { const t = await pedirClaveClaude(); if (!Keychain.contains(KC_CLAUDE)) { await js("chatPintar(" + JSON.stringify(Object.assign(estadoChat(), { est: t || "Sin clave no puedo hablar con Claude" })) + ")"); return } }
+          const paso = async t => { try { await js("chatPaso(" + JSON.stringify(t) + ")") } catch (e) {} }
+          await charlarClaude(String(m.txt || "").slice(0, 2000), marcarChat, false, paso)
+          await js("chatPintar(" + JSON.stringify(estadoChat()).replace(/</g, "\\u003c") + ")")
         })()
       }
       else if (m.tipo === "ghEstado") { await js("ghRes(" + JSON.stringify(ghEstado()) + ")") }
