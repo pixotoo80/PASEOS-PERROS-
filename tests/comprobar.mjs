@@ -209,6 +209,20 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       const l = paseosDiaGpx(x); return l.length === por[x.perro + x.dia] && l.every(y => y.estado === 'ok' && y.perro === x.perro && y.dia === x.dia) ? 'ok' : 'salen ' + l.length
     })
     if (gpxOk !== 'ok') mal('GPX del día: ' + gpxOk); else bien('GPX del día junta solo los paseos de ese perro y día')
+    // v148: esta semana frente a la anterior y costumbres, en Actividad › semana
+    await p.evaluate(() => { irTab('paseos'); S.tipo = 'semana'; S.off = 0; todo(); }); await p.waitForTimeout(400)
+    const semOk = await p.evaluate(() => { const c = document.getElementById('semVsCard'), h = document.getElementById('habCard'); return (c && c.offsetParent && document.querySelectorAll('#semVsC .cmpR').length === D.perros.length ? 'ok' : 'semana vs anterior no sale') + (h && h.offsetParent && document.getElementById('habC').textContent.length > 20 ? '' : ' · costumbres no sale') })
+    if (semOk !== 'ok') mal(semOk); else bien('Actividad: esta semana frente a la anterior y costumbres')
+    // v148: resumen al terminar el directo, con los km de cada uno (sin igualar) y compartir sin mapa
+    const resOk = await p.evaluate(() => {
+      const V0 = VIVO; VIVO = { activo: false, inicio: Date.now() - 40 * 60000, fin: Date.now(), trazo: {}, ult: {}, vel: {}, alt2: {}, datos: { perros: [{ id: D.perros[0].id, km: 2.4, mov: 1800, velMax: 20, velMedia: 4.8 }, { id: D.perros[1].id, km: 2.1, mov: 1750, velMax: 18, velMedia: 4.3 }] } }
+      try { pintarVivo() } catch (e) {}
+      const t = (document.getElementById('vResumen') || {}).textContent || '', n0 = COLA.length
+      try { document.getElementById('vrComp').click() } catch (e) {}
+      const m = COLA[COLA.length - 1]; VIVO = V0
+      return /2,40 km/.test(t) && /2,10 km/.test(t) && /tiró más/.test(t) && COLA.length === n0 + 1 && m.sinMapa && !m.rutas ? 'ok' : 'texto «' + t.slice(0, 120) + '»'
+    })
+    if (resOk !== 'ok') mal('resumen al terminar el directo: ' + resOk); else bien('resumen al terminar el directo (sin mapa al compartir)')
     if (errs.length) mal('errores de JavaScript en el panel: ' + errs.slice(0, 5).join(' | ')); else bien('sin errores de JavaScript')
   } finally { await b.close() }
 }

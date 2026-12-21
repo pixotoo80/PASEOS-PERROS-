@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "147"
+const VERSION_APP = "148"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1159,6 +1159,25 @@ async function revisarCollares(collares, perros) {
       if (antes && antes !== "fuera" && !zona) await avisar("zona_" + c.id, "⚠️ " + nomBonito(nombre) + " ha salido de «" + antes + "»", "Última posición a las " + horaCorta(c.pos.t * 1000) + ". Abre la app para verla en el mapa.")
       u.notif["zona_" + c.id] = zona ? zona.nombre : "fuera"
     }
+    // v148 (incidencia 37): parado mucho rato lejos de casa y de tus lugares, sin directo. Un aviso por parada.
+    // La posición de la parada se guarda solo en el móvil (usuario.json), nunca en el repositorio.
+    try {
+      const P = u.notif.parado = u.notif.parado || {}, minP = +(u.avisos.paradoMin || 40)
+      const ud = Array.isArray(u.directos) ? u.directos[u.directos.length - 1] : null
+      const enVivo = !!(ud && !ud[1] && ahora - ud[0] < 6 * 3600000)
+      if (u.avisos.parado === false || !c.pos || c.ahorro || enVivo || !casas.length || ahora / 1000 - c.pos.t > 3600) { if (!c.pos || c.ahorro || enVivo) delete P[c.id] }
+      else {
+        const ll = [c.pos.lat, c.pos.lon]
+        const conocido = LUGARES.some(z => z.tipo !== "no" && z.lat != null && distanciaKm([z.lat, z.lon], ll) * 1000 <= Math.max(z.tipo === "casa" ? 500 : 200, z.r || 0))
+        const a = P[c.id]
+        if (conocido) delete P[c.id]
+        else if (!a || distanciaKm([a.lat, a.lon], ll) > 0.12) P[c.id] = { lat: ll[0], lon: ll[1], desde: c.pos.t, av: 0 }
+        else if (!a.av && ahora / 1000 - a.desde >= minP * 60) {
+          a.av = 1
+          await avisar("parado_" + c.id, "📍 " + nomBonito(nombre) + " lleva " + Math.round((ahora / 1000 - a.desde) / 60) + " min parado lejos de casa", "Su collar no se ha movido desde las " + horaCorta(a.desde * 1000) + " y no está en casa ni en ninguno de tus lugares. Abre la app para verlo en el mapa. (Se quita en Ajustes › Aviso si se queda parado lejos)")
+        }
+      }
+    } catch (e) {}
     // v120: zona de ahorro lejos de casa (p. ej. una wifi de la obra guardada en Tractive): ahí el collar no usa el GPS y cuenta menos
     if (u.avisos.collarFalla !== false && c.ahorro && c.pos && casas.length && !casas.some(z => distanciaKm([z.lat, z.lon], [c.pos.lat, c.pos.lon]) * 1000 <= Math.max(500, z.r || 0))) {
       const k = "ahorroFuera_" + c.id + "_" + isoDia(new Date())
@@ -3960,7 +3979,7 @@ body.tab-directo #vivo:not(.on) .dirInicio{display:block}
 .pillP b{font-weight:800}.pillP span{color:#656B6E;font-weight:600}.pillP span.v{color:#457C5C;font-weight:800}.pillP span.k{color:var(--txt);font-weight:700;padding-left:6px;border-left:1px solid rgba(16,24,32,.2)}
 .tabbar button.vivoOn{color:#FF5A5A}.tabbar button.vivoOn .i{animation:latido 1.4s infinite}
 @keyframes latido{50%{transform:scale(1.18)}}
-.vCompacto{display:none;flex-direction:column;gap:2px;margin:2px 0 4px}
+.vResumen{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:12px;margin:0 0 10px}.vrT{font-weight:800;margin-bottom:6px}.vrP{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;margin:4px 0}.vrP span:last-child{color:var(--sub);flex-basis:100%;padding-left:14px}.vrG{font-weight:700;margin-top:6px}.vCompacto{display:none;flex-direction:column;gap:2px;margin:2px 0 4px}
 #vivo:not(.det) .vCompacto{display:flex}
 #vivo:not(.det) .vgrid,#vivo:not(.det) .gps,#vivo:not(.det) .vtx,#vivo:not(.det) #vYo{display:none}
 .vcYo{opacity:.85}.vcYo .vcKm,.vcYo .vcV{font-size:16px}
@@ -5037,7 +5056,7 @@ body.tab-directo #vivo:not(.on) .dirInicio{display:block}
 .pillP b{font-weight:800}.pillP span{color:#B8C2C8;font-weight:600}.pillP span.v{color:#7EE2A8;font-weight:800}.pillP span.k{color:#fff;font-weight:700;padding-left:6px;border-left:1px solid rgba(255,255,255,.2)}
 .tabbar button.vivoOn{color:#FF5A5A}.tabbar button.vivoOn .i{animation:latido 1.4s infinite}
 @keyframes latido{50%{transform:scale(1.18)}}
-.vCompacto{display:none;flex-direction:column;gap:2px;margin:2px 0 4px}
+.vResumen{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:12px;margin:0 0 10px}.vrT{font-weight:800;margin-bottom:6px}.vrP{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;margin:4px 0}.vrP span:last-child{color:var(--sub);flex-basis:100%;padding-left:14px}.vrG{font-weight:700;margin-top:6px}.vCompacto{display:none;flex-direction:column;gap:2px;margin:2px 0 4px}
 #vivo:not(.det) .vCompacto{display:flex}
 #vivo:not(.det) .vgrid,#vivo:not(.det) .gps,#vivo:not(.det) .vtx,#vivo:not(.det) #vYo{display:none}
 .vcYo{opacity:.85}.vcYo .vcKm,.vcYo .vcV{font-size:16px}
@@ -5764,9 +5783,9 @@ function layout() {
   document.body.classList.toggle('dia', dia);
   var orden = TAB === 'hoy' ? CARTAS_HOY : TAB === 'tiempo' ? CARTAS_TIEMPO
     : dia ? ['revCard', 'resumen', 'grafDiaCard', 'paseosCard', 'descCard']
-    : (S.tipo === 'semana' || S.tipo === 'mes') ? ['revCard', 'resumen', 'duelo2Card', 'vsCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'diasCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard', 'descCard']
-    : ['resumen', 'duelo2Card', 'vsCard', 'libroCard', 'grafCard', 'quienCard', 'carrCard', 'explCard', 'olfCard', 'medCard', 'compCard', 'diasCard', 'recsCard', 'favCard', 'lugStatCard', 'yoCard', 'descCard'];
-  ['resumen', 'vsCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'duelo2Card', 'exCard', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
+    : (S.tipo === 'semana' || S.tipo === 'mes') ? ['revCard', 'resumen', 'duelo2Card', 'semVsCard', 'vsCard', 'grafCard', 'quienCard', 'habCard', 'carrCard', 'explCard', 'olfCard', 'diasCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard', 'descCard']
+    : ['resumen', 'duelo2Card', 'vsCard', 'libroCard', 'grafCard', 'quienCard', 'habCard', 'carrCard', 'explCard', 'olfCard', 'medCard', 'compCard', 'diasCard', 'recsCard', 'favCard', 'lugStatCard', 'yoCard', 'descCard'];
+  ['resumen', 'vsCard', 'semVsCard', 'habCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'duelo2Card', 'exCard', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
     var e = $(id); if (!e) return;
     var i = orden.indexOf(id);
     e.style.display = i < 0 ? 'none' : '';
@@ -8453,6 +8472,38 @@ function statsPerro(p, x) {
   h += '<div class="vRumbo vsx">' + dir + (u && u.alt != null && A ? ' · entre ' + Math.round(A.min) + ' y ' + Math.round(A.max) + ' m' : '') + '</div>' + sparkVel(p.id, p.color);
   return h;
 }
+// v148 (incidencia 35): al terminar el directo, tarjeta de resumen (km, tiempo, ritmo, desnivel y quién tiró más) que se comparte
+// como imagen SIN mapa (ni ubicaciones). Solo datos que ya calcula el directo: los km de cada uno, sin igualar.
+function datosResumenVivo(d) {
+  var l = D.perros.map(function (p) {
+    var x = d && d.perros ? d.perros.filter(function (q) { return q.id === p.id; })[0] : null, A = (VIVO.alt2 || {})[p.id];
+    return x && x.km > 0.01 ? { p: p, km: +x.km, mov: x.mov || 0, vm: x.velMedia || (x.mov ? x.km / (x.mov / 3600) : 0), vmax: x.velMax || 0, sube: A ? Math.round(A.sube) : null, baja: A ? Math.round(A.baja) : null } : null;
+  }).filter(Boolean);
+  var min = Math.round(((VIVO.fin || Date.now()) - VIVO.inicio - (VIVO.pausado || 0)) / 60000), gana = '';
+  if (l.length > 1) {
+    var o = l.slice().sort(function (a, b) { return b.km - a.km; });
+    if (o[0].km - o[1].km >= Math.max(0.05, o[0].km * 0.03)) gana = nomC(o[0].p) + ' tiró más: ' + fmt(o[0].km - o[1].km, 2) + ' km más';
+    else { var v = l.slice().sort(function (a, b) { return b.vm - a.vm; }); gana = Math.abs(v[0].vm - v[1].vm) >= 0.3 ? 'Casi los mismos km; ' + nomC(v[0].p) + ' fue más deprisa' : 'Empate: los dos a la par'; }
+  }
+  return { l: l, min: min, gana: gana };
+}
+function pintarResumenVivo(d) {
+  var c = $('vResumen'); if (!c) return;
+  if (VIVO.activo || !VIVO.fin) { c.style.display = 'none'; return; }
+  var R = datosResumenVivo(d);
+  if (!R.l.length) { c.style.display = 'none'; return; }
+  c.style.display = '';
+  c.innerHTML = '<div class="vrT">🏁 Resumen del paseo · ' + R.min + ' min</div>' + R.l.map(function (e) {
+    return '<div class="vrP"><span class="dot" style="background:' + e.p.color + '"></span><b>' + esc(nomC(e.p)) + '</b><span>' + fmt(e.km, 2) + ' km · ' + (e.mov ? dur(e.mov) + ' en marcha · ' : '') + 'ritmo ' + ritmoDe(e.vm) + ' min/km' + (e.sube != null ? ' · ↑' + e.sube + ' m ↓' + e.baja + ' m' : '') + '</span></div>';
+  }).join('') + (R.gana ? '<div class="vrG">🏆 ' + esc(R.gana) + '</div>' : '') + '<button class="emMapa" id="vrComp" style="margin-top:8px;width:100%">📤 Compartir el resumen (imagen sin mapa)</button>';
+  $('vrComp').onclick = function () {
+    var dia = iso(new Date(VIVO.inicio));
+    COLA.push({ tipo: 'compartir', sinMapa: true, color: R.l[0].p.color, nombre: 'Resumen ' + R.l.map(function (e) { return nomC(e.p); }).join(' y ') + ' ' + dia + '.png',
+      titulo: '🏁 ' + R.l.map(function (e) { return nomC(e.p); }).join(' y ') + ' · ' + mayus(fechaLarga(dia)), lineas: [R.min + ' min de paseo'].concat(R.gana ? [R.gana] : []),
+      filas: R.l.map(function (e) { return { c: e.p.color, t: nomC(e.p) + ': ' + fmt(e.km, 2) + ' km · ' + (e.mov ? dur(e.mov) + ' en marcha · ' : '') + 'ritmo ' + ritmoDe(e.vm) + ' min/km' + (e.sube != null ? ' · ↑' + e.sube + ' m' : '') }; }) });
+    toast('Preparando la imagen…');
+  };
+}
 // Vista general: una línea por perro con su punto de color, la distancia y la velocidad
 function pintarCompacto(d) {
   var c = $('vCompacto'); if (!c) return;
@@ -8963,6 +9014,51 @@ window.ponerHistAvisos = function (l) {
     : '<div class="dim">Todavía no te ha llegado ningún aviso. Se configuran en Ajustes, arriba.</div>';
   return 'ok';
 };
+// ---------- v148 (incidencia 38): esta semana frente a la anterior, cada perro, los mismos días ----------
+function pintarSemVs(r) {
+  var c = $('semVsC'); if (!c) return;
+  if (TAB !== 'paseos' || S.tipo !== 'semana') { $('semVsCard').style.display = 'none'; return; }
+  var ia0 = iso(sumarDias(parse(r.ia), -7)), ib0 = iso(sumarDias(parse(r.ib), -7)), r0 = rangoDe(ia0, ib0), entera = r.dias.length >= 7;
+  var hayAntes = D.paseos.some(function (x) { return x.estado === 'ok' && x.dia >= ia0 && x.dia <= ib0; });
+  var filas = D.perros.filter(function (p) { return S.perro === 'todos' || S.perro === p.id; }).map(function (p) {
+    var a = sumaKm(paseosEn(r, true, p.id)), b = sumaKm(paseosEn(r0, true, p.id)), dif = b > 0.1 ? Math.round((a - b) / b * 100) : null;
+    var cls = dif == null ? '' : dif > 2 ? ' up' : dif < -2 ? ' down' : '';
+    var txt = !hayAntes ? '' : dif == null ? (a > 0.1 ? 'nuevo' : '—') : (dif > 2 ? '▲ ' : dif < -2 ? '▼ ' : '= ') + Math.abs(dif) + ' %';
+    return '<div class="cmpR" style="grid-template-columns:1fr auto auto"><span><span class="dot" style="background:' + p.color + '"></span>' + esc(nomC(p)) + '</span><b>' + fmt(a) + ' km</b><em class="vsDif' + cls + '">' + txt +
+      (hayAntes ? '<small>antes ' + fmt(b) + ' km' + (a - b !== 0 && b > 0.1 ? ' · ' + (a >= b ? '+' : '−') + fmt(Math.abs(a - b)) : '') + '</small>' : '') + '</em></div>';
+  }).join('');
+  c.innerHTML = '<div class="cmp">' + filas + '</div><div class="hpie" style="margin:8px 0 0">' +
+    (!hayAntes ? 'La semana anterior no tiene paseos: solo se ve esta.' : entera ? 'Semana entera frente a la semana entera anterior.' : 'Para que sea justo, ' + (r.dias.length === 1 ? 'solo el lunes' : 'del lunes al ' + parse(r.ib).toLocaleDateString('es-ES', { weekday: 'long' })) + ' de cada semana.') + ' Solo los km que cuentan.</div>';
+}
+// ---------- v148 (incidencia 39): mejor día y franja para pasear, y el día que os quedáis cortos ----------
+function pintarHabitos() {
+  var c = $('habC'); if (!c) return;
+  if (TAB !== 'paseos' || S.tipo === 'dia') { $('habCard').style.display = 'none'; return; }
+  var DS = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'], FR = ['por la mañana', 'por la tarde', 'por la noche'];
+  var fin = sumarDias(HOY, -1), prim = D.paseos.reduce(function (m, x) { return x.estado === 'ok' && (!m || x.dia < m) ? x.dia : m; }, null);
+  var ini = sumarDias(HOY, -84); if (prim && parse(prim) > ini) ini = parse(prim);
+  var nDias = Math.round((fin - ini) / 86400000) + 1, nP = D.perros.length || 1;
+  if (!prim || nDias < 28) { c.innerHTML = '<div class="dim">Hacen falta al menos 4 semanas de paseos para sacar conclusiones' + (prim && nDias > 0 ? ' (lleváis ' + nDias + ' días)' : '') + '.</div>'; return; }
+  var veces = [0, 0, 0, 0, 0, 0, 0], km = [0, 0, 0, 0, 0, 0, 0], kmF = {}, ia = iso(ini), ib = iso(fin);
+  for (var d = new Date(ini); d <= fin; d = sumarDias(d, 1)) veces[d.getDay()]++;
+  D.paseos.forEach(function (x) {
+    if (x.estado !== 'ok' || x.dia < ia || x.dia > ib) return;
+    var wd = parse(x.dia).getDay(), h = new Date(x.inicio * 1000).getHours(), f = h >= 6 && h < 13 ? 0 : h >= 13 && h < 20 ? 1 : 2;
+    km[wd] += x.km; kmF[wd + '_' + f] = (kmF[wd + '_' + f] || 0) + x.km;
+  });
+  var media = function (wd) { return veces[wd] ? km[wd] / veces[wd] / nP : 0; };
+  var total = km.reduce(function (a, b) { return a + b; }, 0) / nDias / nP;
+  if (total < 0.1) { c.innerHTML = '<div class="dim">Todavía hay muy pocos km para sacar conclusiones.</div>'; return; }
+  var mejorF = null; Object.keys(kmF).forEach(function (k) { var wd = +k.split('_')[0], v = kmF[k] / veces[wd] / nP; if (!mejorF || v > mejorF.v) mejorF = { wd: wd, f: +k.split('_')[1], v: v }; });
+  var orden = [0, 1, 2, 3, 4, 5, 6].sort(function (a, b) { return media(b) - media(a); }), peor = orden[6], mejor = orden[0];
+  var fr = [];
+  if (mejorF) fr.push('🏆 Vuestros mejores paseos son los <b>' + DS[mejorF.wd] + ' ' + FR[mejorF.f] + '</b>: ' + fmt(mejorF.v) + ' km de media cada uno.');
+  if (mejor !== (mejorF && mejorF.wd) && media(mejor) > total * 1.15) fr.push('📈 El día que más andáis en total son los <b>' + DS[mejor] + '</b> (' + fmt(media(mejor)) + ' km de media).');
+  if (media(peor) < total * 0.75) fr.push('🐢 Los <b>' + DS[peor] + '</b> os soléis quedar cortos: ' + fmt(media(peor)) + ' km de media, frente a ' + fmt(total) + ' km un día normal.');
+  else fr.push('⚖️ Ningún día flojea mucho: todos rondan los ' + fmt(total) + ' km de media.');
+  c.innerHTML = fr.map(function (t) { return '<div class="libroTxt" style="margin-bottom:6px">' + t + '</div>'; }).join('') +
+    '<div class="hpie" style="margin:6px 0 0">Km que cuentan por perro, del ' + fechaCorta(ia) + ' al ' + fechaCorta(ib) + ' (' + Math.round(nDias / 7) + ' semanas). Mañana: 6-13 h · tarde: 13-20 h · noche: el resto.</div>';
+}
 // ---------- Comparado con el año pasado ----------
 function pintarVsAnio(r) {
   var c = $('vsC'); if (!c) return;
@@ -9389,6 +9485,7 @@ function pintarVivo() {
       '<div><span>Máx</span><b>' + (x && x.velMax ? fmt(x.velMax, 0) : '–') + '</b></div></div>' + botonesCollar(p.id) + '</div>';
   });
   $('vGrid').innerHTML = h;
+  try { pintarResumenVivo(d); } catch (e) {}
   pintarCompacto(d);
   pintarTiempoVivo();
   $('vTit').textContent = VIVO.activo ? 'Paseo en directo' : 'Paseo terminado';
@@ -11050,7 +11147,7 @@ function todo() {
   setTimeout(function () {
     if (vez !== PINTA_VEZ) return;
     try { pintarRaro(); pintarProc(); pintarRutaTiempo(); pintarRecuerdo(); pintarWrapCard(); } catch (e) {}
-    setTimeout(function () { if (vez !== PINTA_VEZ) return; try { pintarExplorado(r); pintarOlfateo(r); pintarCarreras(r); pintarQuien(r); pintarVsAnio(r); } catch (e) {} }, 30);
+    setTimeout(function () { if (vez !== PINTA_VEZ) return; try { pintarExplorado(r); pintarOlfateo(r); pintarCarreras(r); pintarQuien(r); pintarVsAnio(r); } catch (e) {} try { pintarSemVs(r); pintarHabitos(); } catch (e) {} }, 30);
   }, 30);
 }
 var PINTA_VEZ = 0;
@@ -12165,7 +12262,7 @@ setInterval(function () { try { pintarBiciFab(); } catch (e) {} }, 60000);
 // ---------- Objetivos y avisos ----------
 var AJ = null;
 function pintarAjustes() {
-  var u = D.usr || {}, av = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true, antesPaseo: true, exactitud: true, llegada: true, mediaVuelta: true }, u.avisos || {});
+  var u = D.usr || {}, av = Object.assign({ parado: true, paradoMin: 40, objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true, antesPaseo: true, exactitud: true, llegada: true, mediaVuelta: true }, u.avisos || {});
   if (!AJ) AJ = { objetivo: Object.assign({}, u.objetivo || {}), avisos: av };
   var a = AJ.avisos;
   var sw = function (k, t, sub) { return '<button class="ajSw' + (a[k] ? ' on' : '') + '" data-sw="' + k + '"><span><b>' + t + '</b><em>' + sub + '</em></span><i></i></button>'; };
@@ -12196,6 +12293,8 @@ function pintarAjustes() {
     sw('separados', 'Aviso si los km no cuadran', 'Por la mañana, si ayer uno sumó bastantes más km que el otro yendo juntos, con la causa más probable. Nunca se igualan los km') +
     sw('kmEst', 'Ver km estimados sin directo', 'Junto a los km de cada perro, cuántos serían contando lo que el collar no ve sin directo. Sale cuando ya hay 10 paseos medidos con el directo (' + ((D.medKm || {}).n || 0) + ' de 10). Los km contados no cambian') +
     sw('collarFalla', 'Aviso si un collar falla', 'Si uno manda muchas menos posiciones que el otro de lo normal, o lleva más de 12 h sin mandar nada') +
+    sw('parado', 'Aviso si se queda parado lejos', 'Si un collar lleva mucho rato sin moverse fuera de casa y de tus lugares (no durante el directo). Un aviso por parada') +
+    (a.parado ? '<div class="ajHoras">' + [30, 40, 60, 90].map(function (m) { return '<button data-pm="' + m + '"' + ((a.paradoMin || 40) === m ? ' class="on"' : '') + '>' + m + ' min</button>'; }).join('') + '</div>' : '') +
     sw('actividad', 'Aviso cuando empiecen a moverse', 'Aunque no tengas el directo: te avisa (y habla si la app está abierta) cuando los collares detectan que se han puesto en marcha') +
     '<div class="ajSec">🩺 Salud</div>' +
     sw('cartilla', 'Recordatorios de la cartilla', 'Vacunas y desparasitaciones') +
@@ -12235,6 +12334,7 @@ function pintarAjustes() {
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-obj]'), function (i) { i.oninput = function () { var v = parseFloat(String(i.value).replace(',', '.')); if (v > 0) AJ.objetivo[i.getAttribute('data-obj')] = v; else delete AJ.objetivo[i.getAttribute('data-obj')]; }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-sw]'), function (b) { b.onclick = function () { var k = b.getAttribute('data-sw'); a[k] = !a[k]; pintarAjustes(); }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-hora]'), function (b) { b.onclick = function () { a.horaObjetivo = +b.getAttribute('data-hora'); pintarAjustes(); }; });
+  Array.prototype.forEach.call($('aj').querySelectorAll('[data-pm]'), function (b) { b.onclick = function () { a.paradoMin = +b.getAttribute('data-pm'); pintarAjustes(); }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-bat]'), function (b) { b.onclick = function () { a.bateria = +b.getAttribute('data-bat'); pintarAjustes(); }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-calor]'), function (b) { b.onclick = function () { a.umbralCalor = +b.getAttribute('data-calor'); pintarAjustes(); }; });
   $('ajBici').onclick = cambiarBici;
@@ -13022,7 +13122,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="compCard"><h2>Choco y Moa <span class="sub">comparados</span></h2><div id="comp"></div></div>
 <div class="card" id="yoCard" style="display:none"><div id="yo"></div></div>
 <div class="card" id="favCard"><h2>Rutas favoritas <span class="sub" id="favSub"></span></h2><div id="fav"></div></div>
-<div class="card" id="vsCard"><h2>Comparado con el año pasado</h2><div id="vsC"></div></div>
+<div class="card" id="vsCard"><h2>Comparado con el año pasado</h2><div id="vsC"></div></div><div class="card" id="semVsCard"><h2>Esta semana frente a la anterior</h2><div id="semVsC"></div></div><div class="card" id="habCard"><h2>Vuestras costumbres <span class="sub">últimas 12 semanas</span></h2><div id="habC"></div></div>
 <div class="card" id="histCard"><h2>Últimos avisos <span class="sub">lo que te ha mandado la app</span></h2><div id="histC"><div class="dim">Cargando…</div></div></div>
 <div class="card" id="saludoCard"><div id="saludo"></div></div>
 <div class="card" id="wrapCard"><h2>🎁 Vuestro año <span class="sub" id="wrapSub"></span></h2><div id="wrapC"></div></div>
@@ -13121,7 +13221,7 @@ body.mapaGrande .biciFab{display:none}
 <div class="vBotones"><button id="vAct" class="vact"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>Actualizar ubicación</button><button id="vCapa" class="vmini">🗺</button><button id="vNota" class="vmini">🎙</button><button id="vFoto" class="vmini">📷</button><button id="vMarca" class="vmini">📍</button><button id="vSalida" class="vmini">🚩</button><button id="vCentrar" class="vcentrar" style="display:none">◎ Seguir</button></div>
 <div class="vMarcas" id="vMarcas"><button data-mk="agua">💧 Agua</button><button data-mk="peligro">⚠️ Peligro</button><button data-mk="bonito">⭐ Bonito</button><button data-mk="perros">🐕 Perro suelto</button><button data-mk="veneno">☠️ Veneno</button><button data-mk="procesionaria">🐛 Procesionaria</button><button data-mk="cazadores">🦺 Cazadores</button></div>
 <div class="vHoja"><button class="vAsa" id="vAsa" aria-label="Plegar o desplegar los datos"></button>
-<div class="vTiempo" id="vTiempo"></div><div class="vCompacto" id="vCompacto"></div><button class="vDet" id="vDet">Ver todos los datos ▾</button><div class="vgrid" id="vGrid"></div>
+<div class="vTiempo" id="vTiempo"></div><div class="vResumen" id="vResumen" style="display:none"></div><div class="vCompacto" id="vCompacto"></div><button class="vDet" id="vDet">Ver todos los datos ▾</button><div class="vgrid" id="vGrid"></div>
 <div class="gps">
 <div class="gt"><span>Velocidad</span><b id="gVel">–</b><small>km/h</small></div>
 <div class="gt"><span>Media</span><b id="gMed">–</b><small>km/h</small></div>
@@ -14393,8 +14493,8 @@ async function principal() {
   async function compartirPaseo(m) {
     try {
       await js("informeRes('Preparando la imagen…')")
-      const mp = await mapaImg(m.rutas)
-      const W = 1440, Hm = mp ? mp.h : 700, H = Hm + 260
+      const mp = m.sinMapa ? null : await mapaImg(m.rutas), filas = m.filas || [] // v148: resumen del directo, sin mapa
+      const W = 1440, Hm = m.sinMapa ? 0 : (mp ? mp.h : 700), H = Hm + 260 + filas.length * 70
       const dc = new DrawContext(); dc.size = new Size(W, H); dc.opaque = true; dc.respectScreenScale = false
       dc.setFillColor(new Color("#FFFFFF")); dc.fillRect(new Rect(0, 0, W, H))
       if (mp) dc.drawImageInRect(mp.img, new Rect(0, 0, W, Hm))
@@ -14403,8 +14503,13 @@ async function principal() {
       dc.drawTextInRect(m.titulo || "Paseo", new Rect(60, Hm + 40, W - 120, 80))
       dc.setTextColor(new Color("#4B5563")); dc.setFont(Font.systemFont(40))
       dc.drawTextInRect((m.lineas || []).join("   ·   "), new Rect(60, Hm + 130, W - 120, 56))
+      filas.forEach((f, i) => {
+        const y = Hm + 205 + i * 70
+        dc.setFillColor(new Color(f.c || "#46D483")); dc.fillEllipse(new Rect(60, y + 12, 28, 28))
+        dc.setTextColor(new Color("#111827")); dc.setFont(Font.semiboldSystemFont(38)); dc.drawTextInRect(String(f.t || ""), new Rect(110, y, W - 170, 56))
+      })
       dc.setTextColor(new Color("#9CA3AF")); dc.setFont(Font.systemFont(28))
-      dc.drawTextInRect("🐾 Paseos de Choco y Moa", new Rect(60, Hm + 200, W - 120, 40))
+      dc.drawTextInRect("🐾 Paseos de Choco y Moa", new Rect(60, H - 60, W - 120, 40))
       const img = dc.getImage()
       try { await Photo.save(img) } catch (e) {}
       const g = guardarArchivo(limpiarNombre(m.nombre, "Paseo.png"), (f, ruta) => f.writeImage(ruta, img))
