@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "146"
+const VERSION_APP = "147"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5977,10 +5977,42 @@ function pintarExactitud() {
   var cal = ''; try { cal = htmlCalExact(); } catch (e) {}
   var dv = ''; try { dv = htmlDirectosRev(); } catch (e) {}
   var pr = ''; try { pr = htmlPruebaRec(); } catch (e) {}
-  c.innerHTML = sz + (h || '<div class="dim">Aún no hay paseos esta semana.</div>') + dv + cal + zs + pr +
+  var rj = null, rjh = ''; try { rj = revisarJuntosHoy(); rjh = htmlRevJuntos(rj); } catch (e) {}
+  c.innerHTML = rjh + sz + (h || '<div class="dim">Aún no hay paseos esta semana.</div>') + dv + cal + zs + pr +
     '<div class="hpie" style="margin:8px 0 0">🟢 fiable · 🟡 alguna duda · 🔴 dudoso. Tractive no da sus km a otras apps: da los minutos que le ve activo, y aquí se comparan con el tiempo en marcha de los paseos. Los km nunca se cambian ni se igualan entre los dos: esto solo dice dónde mirar.</div>';
   try { conectarZonasSug(c); } catch (e) {}
   try { conectarPruebaRec(c); } catch (e) {}
+  var rb = $('exRevJ'); if (rb && rj) rb.onclick = function () {
+    if (rj.x) { seleccionar(rj.x); return; }
+    S.perro = rj.menos.id; S.tipo = 'dia'; S.off = 0; irTab('paseos', true);
+  };
+}
+// v147 (incidencia 34): hoy, si un perro lleva mucho menos que el otro (mismos umbrales que la fila del día: 1,5 km y 25 %),
+// se busca el trayecto suyo marcado «coche» que coincide con un paseo del otro y va a paso de perro, para revisarlo con un toque.
+// Nunca cambia ni iguala km: solo lleva al trayecto, y se decide con «Fue un paseo» / «Fue en coche» de su ficha.
+function revisarJuntosHoy() {
+  if (D.perros.length < 2) return null;
+  var dia = iso(HOY), A = D.perros[0], B = D.perros[1];
+  var ok = function (p) { return D.paseos.filter(function (x) { return x.perro === p.id && x.dia === dia && x.estado === 'ok'; }); };
+  var ka = sumaKm(ok(A)), kb = sumaKm(ok(B)), menos = ka < kb ? A : B, mas = menos === A ? B : A, kMas = Math.max(ka, kb), kMenos = Math.min(ka, kb), d = kMas - kMenos;
+  if (!(d >= 1.5 && d >= 0.25 * kMas)) return null;
+  var lm = ok(mas);
+  var cand = D.paseos.filter(function (x) {
+    if (x.perro !== menos.id || x.dia !== dia || x.estado !== 'coche' || x.manual || !x.ruta || x.ruta.length < 2 || !(x.km >= 0.1)) return false;
+    // a paso de perro: media de hasta 10 km/h, nada por encima de 30 km/h (ni km sin contar por ir a más de 30)
+    if ((x.velMedia || 0) > 10 || (x.velMax || 0) > 30 || (x.kmNo || 0) >= 0.2) return false;
+    var dur = Math.max(60, x.fin - x.inicio);
+    return lm.some(function (y) { return Math.min(x.fin, y.fin) - Math.max(x.inicio, y.inicio) >= 0.5 * dur; });
+  }).sort(function (a, b) { return b.km - a.km; });
+  if (!cand.length && kMenos <= 0) return null; // sin paseos suyos hoy y nada sospechoso: lo normal es que se quedara en casa
+  return { menos: menos, mas: mas, d: d, kMenos: kMenos, kMas: kMas, x: cand[0] || null };
+}
+function htmlRevJuntos(r) {
+  if (!r) return '';
+  var t = '<b>' + esc(nomC(r.menos)) + '</b> lleva hoy ' + fmt(r.kMenos) + ' km y <b>' + esc(nomC(r.mas)) + '</b> ' + fmt(r.kMas) + ' km, y suelen ir juntos. ';
+  t += r.x ? 'Su trayecto de las ' + hora(r.x.inicio) + ' (' + fmt(r.x.km, 2) + ' km a ' + fmt(r.x.velMedia || 0, 1) + ' km/h) está marcado «coche» pero va a paso de perro, a la vez que un paseo de ' + esc(nomC(r.mas)) + '. Míralo y decide si fue paseo o coche.'
+    : 'No hay ningún trayecto suyo marcado «coche» a paso de perro: mira sus paseos de hoy (puede ser el collar).';
+  return '<div class="exD"><b>⚠️ Hoy no cuadra</b><div class="exM" style="margin-top:2px">' + t + '</div><button class="fix" id="exRevJ" style="margin-top:6px">🔎 Revisar</button></div>';
 }
 // v120: ¿cuenta un collar menos que el otro? Paseos de los dos a la vez (solapan ≥70 % y salen y llegan a menos de 200 m):
 // se suman los km de cada uno en esas parejas. Solo informa: los km nunca se cambian ni se igualan.

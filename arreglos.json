@@ -1,202 +1,202 @@
 [
-{
-"fecha": "2026-12-21",
-"v": "146",
-"que": "Botón «📨 Al programador» en el chat: con un toque, las mejoras que propone Claude se pasan a la revisión automática sin tener que escribirlo"
-},
-{
-"fecha": "2026-12-21",
-"v": "145",
-"que": "Arreglado el error del chat «Claude respondió 400»: un emoji cortado por la mitad hacía que Claude no aceptara ningún mensaje"
-},
-{
-"fecha": "2026-12-21",
-"v": "144",
-"que": "Nuevo botón «GPX del día» con todos los paseos de un perro en un archivo, Hoy abre antes (lo plegado se calcula al abrirlo) y la app ya puede actualizarse aunque el código deje de ser público"
-},
-{
-"fecha": "2026-12-21",
-"v": "143",
-"que": "Si se corta la conexión mientras hablas con Claude en el chat, la app lo vuelve a intentar sola"
-},
-{
-"fecha": "2026-12-21",
-"v": "142",
-"que": "El Claude del chat ya lo hace todo: contesta cualquier pregunta sobre la app leyendo su código y la programa él mismo (prepara el cambio, comprueba que no rompe nada y publica la versión nueva)"
-},
-{
-"fecha": "2026-12-21",
-"v": "141",
-"que": "El Claude del chat ya distingue: si le pides mejorar la app, no se pone a revisar recorridos; te propone mejoras concretas o pasa tu petición para que se haga. Arriba del chat sale la versión que tienes"
-},
-{
-"fecha": "2026-12-21",
-"v": "140",
-"que": "Al Claude del chat ya puedes pedirle cualquier mejora de la app, no solo de los km: la apunta y se hace en la siguiente revisión (o ya, con «Reparar ahora»)"
-},
-{
-"fecha": "2026-12-21",
-"v": "139",
-"que": "Un trayecto que mezcla coche por la carretera y paseo (como el de esta tarde junto al aparcamiento) se parte: la carretera no cuenta y el paseo sí"
-},
-{
-"fecha": "2026-12-21",
-"v": "139",
-"que": "El chat con Claude ya no se queda callado: enseña lo que va haciendo, dice el error si algo falla (clave, saldo…), comprueba la clave al guardarla, tiene sugerencias y botón para deshacer cada cambio"
-},
-{
-"fecha": "2026-12-21",
-"v": "138",
-"que": "Un paseo en directo a paso de perro por una calle que marcaste en coche ya no se cuenta como coche (a Choco le quitaba 2,5 km el 21/12 por la tarde)"
-},
-{
-"fecha": "2026-12-21",
-"v": "138",
-"que": "Nuevo chat con Claude en Más: le dices qué está mal y corrige los trayectos él mismo; si ve km raros al actualizar, los revisa solo"
-},
-{
-"fecha": "2026-12-21",
-"v": "137",
-"que": "El resumen diario espera a que la versión nueva haya actualizado los paseos: ya no manda datos viejos de la versión anterior"
-},
-{
-"fecha": "2026-12-21",
-"v": "136",
-"que": "Un paseo que ya no es coche deja de decir «va por una ruta que marcaste en coche»: la explicación vuelve a ser la buena"
-},
-{
-"fecha": "2026-12-21",
-"v": "135",
-"que": "Un paseo a paso de perro por una calle por donde sueles ir en coche ya no se cuenta como coche: sus km vuelven a contar"
-},
-{
-"fecha": "2026-12-21",
-"v": "134",
-"que": "Si paseas a un solo perro, la app ya no avisa cada 5 minutos de que el collar del que se queda en casa no manda posiciones"
-},
-{
-"fecha": "2026-12-21",
-"v": "133",
-"que": "Si al empezar un paseo en directo los collares no mandan nada en 2 minutos, la app te avisa en voz y con una notificación, dice la causa probable y vuelve a pedir el modo en vivo cada minuto"
-},
-{
-"fecha": "2026-12-20",
-"v": "132",
-"que": "El resumen diario que manda la app para revisarla ya incluye los paseos del día (antes a veces salía sin ellos)"
-},
-{
-"fecha": "2026-12-20",
-"v": "131",
-"que": "Si descartas un paseo a medias al abrir la app, los viajes de después ya no se cuentan como parte del directo"
-},
-{
-"fecha": "2026-12-19",
-"v": "130",
-"que": "Si cierras la app justo después de terminar un paseo en directo, los viajes de después ya no se cuentan como parte del directo"
-},
-{
-"fecha": "2026-12-19",
-"v": "129",
-"que": "Si un paseo en directo se cortaba mal (fallo de Tractive o la app cerrada), el siguiente ya no pierde la marca de directo"
-},
-{
-"fecha": "2026-12-19",
-"v": "128",
-"que": "Los paseos en directo vuelven a contar como directo: a veces la app «olvidaba» que ibas en directo y los calculaba con las reglas de sin directo (más estrictas con las carreras)."
-},
-{
-"fecha": "2026-12-19",
-"v": "127",
-"que": "Más exacto: un salto del GPS ya no cuenta como «carrera», la velocidad de «ahora» se mide en los últimos segundos (no entre dos puntos que bailan) y el texto del directo ya no queda tapado por el botón de la bici."
-},
-{
-"fecha": "2026-12-19",
-"v": "126",
-"que": "Los viajes en coche vuelven a mostrar su velocidad máxima real (salía «máx 2 km/h» con media de 70) y «Marcar los de la zona como paseo» vuelve a dejar fuera los coches de verdad."
-},
-{
-"fecha": "2026-12-19",
-"v": "126",
-"que": "Cuando el mapa de autovías falla, ya no se guarda esa zona como «sin autovías»: se vuelve a pedir con más margen, y las zonas que se guardaron vacías se comprueban otra vez."
-},
-{
-"fecha": "2026-12-19",
-"v": "125",
-"que": "La medalla «Rayo» y la velocidad máxima ya no salen de un salto del GPS: hace falta correr de verdad al menos 20 s seguidos. Un sprint real de 25-30 km/h sí cuenta (antes, si los puntos llegaban muy seguidos, no contaba)."
-},
-{
-"fecha": "2026-12-19",
-"v": "124",
-"que": "El botón 🚩 ya indica bien la salida y el aviso de media vuelta no se repite cuando la app se cierra y se vuelve a abrir a mitad del paseo"
-},
-{
-"fecha": "2026-12-19",
-"v": "123",
-"que": "Revisión de cada paseo en directo frente a lo guardado, calendario de exactitud del mes, media de las pruebas con recorrido medido, botón para volver a la salida, aviso de media vuelta y peso con km en la ficha"
-},
-{
-"fecha": "2026-12-19",
-"v": "122",
-"que": "La app pregunta a Tractive bastante menos (batería y estado cada 10 min, no vuelve a bajar la semana si el collar no ha mandado nada nuevo), así choca menos con su límite; en Más se ve cuántas preguntas lleva hoy"
-},
-{
-"fecha": "2026-12-19",
-"v": "121",
-"que": "Arreglado un fallo al terminar el paseo en directo: una recogida de datos que iba a medias se quedaba colgada y daba error"
-},
-{
-"fecha": "2026-12-19",
-"v": "120",
-"que": "Avisa si un collar cuenta menos que el otro yendo juntos, si tiene muchas posiciones sin GPS o está en una zona de ahorro fuera de casa; prueba con un recorrido medido; aviso si iOS corta el directo; ahorro de batería con los perros quietos; ranking de vuestros sitios"
-},
-{
-"fecha": "2026-12-19",
-"v": "119",
-"que": "Pausa en el directo; aviso en voz si un collar se cae; resumen al llegar a casa; batería y copia de iCloud a la vista; pasos cortos en línea cuentan; un mismo rato no cuenta dos veces; vuelve la estimación de km sin directo"
-},
-{
-"fecha": "2026-12-19",
-"v": "118",
-"que": "Al terminar el paseo en directo vuelve a hablar: dice los minutos, los km de cada uno y quién ha andado más, y te llega una notificación con los km"
-},
-{
-"fecha": "2026-12-19",
-"v": "117",
-"que": "Si en el directo el collar de un perro se queda clavado en un sitio mientras el otro avanza (por eso Choco no pasaba de 0,38 km), la app te avisa, le vuelve a pedir el GPS y te dice si es la zona de ahorro. Quitado lo del Garmin"
-},
-{
-"fecha": "2026-12-19",
-"v": "116",
-"que": "Tus km del Garmin: la app ya entiende km o solo pasos que llegan del Atajo, y explica paso a paso cómo pasarlos desde Garmin Connect y Salud"
-},
-{
-"fecha": "2026-12-19",
-"v": "115",
-"que": "Si cerrabas la app justo al terminar un paseo, al volver ya no te pregunta si quieres seguir un paseo que ya habías terminado, y los km de ese paseo no se ponen a cero"
-},
-{
-"fecha": "2026-12-19",
-"v": "114",
-"que": "Al volver a la app tras pasar a segundo plano, los km de hoy, el Duelo y el directo ya no se ponen a cero: salen al momento con lo último que se contó"
-},
-{
-"fecha": "2026-12-19",
-"v": "113",
-"que": "Los km de hoy y el Duelo de hoy se actualizan en vivo durante el directo; sin directo, mientras se mueven, se actualiza cada 2 min en vez de cada 5"
-},
-{
-"fecha": "2026-12-19",
-"v": "112",
-"que": "Zonas de correr: la app las propone sola al ver tus correcciones; aviso para cargar el collar antes de vuestra hora de salir; informe de exactitud cada lunes"
-},
-{
-"fecha": "2026-12-19",
-"v": "111",
-"que": "Arreglos automáticos arriba del todo en Más; nueva tarjeta «¿Cuadran los km?» con un punto de color por día; aviso si los km de los dos no cuadran y aviso si un collar falla"
-},
-{
-"fecha": "2026-12-18",
-"v": "110",
-"que": "La comprobación de autovías con el mapa de carreteras se identifica mejor ante los servidores para que fallen menos, y si fallan se apunta qué contestaron"
-}
+ {
+  "fecha": "2026-12-21",
+  "v": "147",
+  "que": "En «¿Cuadran los km?», si hoy un perro lleva mucho menos que el otro, aviso con un botón «Revisar» que abre el trayecto sospechoso"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "146",
+  "que": "Botón «📨 Al programador» en el chat: con un toque, las mejoras que propone Claude se pasan a la revisión automática sin tener que escribirlo"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "145",
+  "que": "Arreglado el error del chat «Claude respondió 400»: un emoji cortado por la mitad hacía que Claude no aceptara ningún mensaje"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "144",
+  "que": "Nuevo botón «GPX del día» con todos los paseos de un perro en un archivo, Hoy abre antes (lo plegado se calcula al abrirlo) y la app ya puede actualizarse aunque el código deje de ser público"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "143",
+  "que": "Si se corta la conexión mientras hablas con Claude en el chat, la app lo vuelve a intentar sola"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "142",
+  "que": "El Claude del chat ya lo hace todo: contesta cualquier pregunta sobre la app leyendo su código y la programa él mismo (prepara el cambio, comprueba que no rompe nada y publica la versión nueva)"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "141",
+  "que": "El Claude del chat ya distingue: si le pides mejorar la app, no se pone a revisar recorridos; te propone mejoras concretas o pasa tu petición para que se haga. Arriba del chat sale la versión que tienes"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "140",
+  "que": "Al Claude del chat ya puedes pedirle cualquier mejora de la app, no solo de los km: la apunta y se hace en la siguiente revisión (o ya, con «Reparar ahora»)"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "139",
+  "que": "Un trayecto que mezcla coche por la carretera y paseo (como el de esta tarde junto al aparcamiento) se parte: la carretera no cuenta y el paseo sí"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "139",
+  "que": "El chat con Claude ya no se queda callado: enseña lo que va haciendo, dice el error si algo falla (clave, saldo…), comprueba la clave al guardarla, tiene sugerencias y botón para deshacer cada cambio"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "138",
+  "que": "Un paseo en directo a paso de perro por una calle que marcaste en coche ya no se cuenta como coche (a Choco le quitaba 2,5 km el 21/12 por la tarde)"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "138",
+  "que": "Nuevo chat con Claude en Más: le dices qué está mal y corrige los trayectos él mismo; si ve km raros al actualizar, los revisa solo"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "137",
+  "que": "El resumen diario espera a que la versión nueva haya actualizado los paseos: ya no manda datos viejos de la versión anterior"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "136",
+  "que": "Un paseo que ya no es coche deja de decir «va por una ruta que marcaste en coche»: la explicación vuelve a ser la buena"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "135",
+  "que": "Un paseo a paso de perro por una calle por donde sueles ir en coche ya no se cuenta como coche: sus km vuelven a contar"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "134",
+  "que": "Si paseas a un solo perro, la app ya no avisa cada 5 minutos de que el collar del que se queda en casa no manda posiciones"
+ },
+ {
+  "fecha": "2026-12-21",
+  "v": "133",
+  "que": "Si al empezar un paseo en directo los collares no mandan nada en 2 minutos, la app te avisa en voz y con una notificación, dice la causa probable y vuelve a pedir el modo en vivo cada minuto"
+ },
+ {
+  "fecha": "2026-12-20",
+  "v": "132",
+  "que": "El resumen diario que manda la app para revisarla ya incluye los paseos del día (antes a veces salía sin ellos)"
+ },
+ {
+  "fecha": "2026-12-20",
+  "v": "131",
+  "que": "Si descartas un paseo a medias al abrir la app, los viajes de después ya no se cuentan como parte del directo"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "130",
+  "que": "Si cierras la app justo después de terminar un paseo en directo, los viajes de después ya no se cuentan como parte del directo"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "129",
+  "que": "Si un paseo en directo se cortaba mal (fallo de Tractive o la app cerrada), el siguiente ya no pierde la marca de directo"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "128",
+  "que": "Los paseos en directo vuelven a contar como directo: a veces la app «olvidaba» que ibas en directo y los calculaba con las reglas de sin directo (más estrictas con las carreras)."
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "127",
+  "que": "Más exacto: un salto del GPS ya no cuenta como «carrera», la velocidad de «ahora» se mide en los últimos segundos (no entre dos puntos que bailan) y el texto del directo ya no queda tapado por el botón de la bici."
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "126",
+  "que": "Los viajes en coche vuelven a mostrar su velocidad máxima real (salía «máx 2 km/h» con media de 70) y «Marcar los de la zona como paseo» vuelve a dejar fuera los coches de verdad."
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "126",
+  "que": "Cuando el mapa de autovías falla, ya no se guarda esa zona como «sin autovías»: se vuelve a pedir con más margen, y las zonas que se guardaron vacías se comprueban otra vez."
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "125",
+  "que": "La medalla «Rayo» y la velocidad máxima ya no salen de un salto del GPS: hace falta correr de verdad al menos 20 s seguidos. Un sprint real de 25-30 km/h sí cuenta (antes, si los puntos llegaban muy seguidos, no contaba)."
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "124",
+  "que": "El botón 🚩 ya indica bien la salida y el aviso de media vuelta no se repite cuando la app se cierra y se vuelve a abrir a mitad del paseo"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "123",
+  "que": "Revisión de cada paseo en directo frente a lo guardado, calendario de exactitud del mes, media de las pruebas con recorrido medido, botón para volver a la salida, aviso de media vuelta y peso con km en la ficha"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "122",
+  "que": "La app pregunta a Tractive bastante menos (batería y estado cada 10 min, no vuelve a bajar la semana si el collar no ha mandado nada nuevo), así choca menos con su límite; en Más se ve cuántas preguntas lleva hoy"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "121",
+  "que": "Arreglado un fallo al terminar el paseo en directo: una recogida de datos que iba a medias se quedaba colgada y daba error"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "120",
+  "que": "Avisa si un collar cuenta menos que el otro yendo juntos, si tiene muchas posiciones sin GPS o está en una zona de ahorro fuera de casa; prueba con un recorrido medido; aviso si iOS corta el directo; ahorro de batería con los perros quietos; ranking de vuestros sitios"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "119",
+  "que": "Pausa en el directo; aviso en voz si un collar se cae; resumen al llegar a casa; batería y copia de iCloud a la vista; pasos cortos en línea cuentan; un mismo rato no cuenta dos veces; vuelve la estimación de km sin directo"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "118",
+  "que": "Al terminar el paseo en directo vuelve a hablar: dice los minutos, los km de cada uno y quién ha andado más, y te llega una notificación con los km"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "117",
+  "que": "Si en el directo el collar de un perro se queda clavado en un sitio mientras el otro avanza (por eso Choco no pasaba de 0,38 km), la app te avisa, le vuelve a pedir el GPS y te dice si es la zona de ahorro. Quitado lo del Garmin"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "116",
+  "que": "Tus km del Garmin: la app ya entiende km o solo pasos que llegan del Atajo, y explica paso a paso cómo pasarlos desde Garmin Connect y Salud"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "115",
+  "que": "Si cerrabas la app justo al terminar un paseo, al volver ya no te pregunta si quieres seguir un paseo que ya habías terminado, y los km de ese paseo no se ponen a cero"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "114",
+  "que": "Al volver a la app tras pasar a segundo plano, los km de hoy, el Duelo y el directo ya no se ponen a cero: salen al momento con lo último que se contó"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "113",
+  "que": "Los km de hoy y el Duelo de hoy se actualizan en vivo durante el directo; sin directo, mientras se mueven, se actualiza cada 2 min en vez de cada 5"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "112",
+  "que": "Zonas de correr: la app las propone sola al ver tus correcciones; aviso para cargar el collar antes de vuestra hora de salir; informe de exactitud cada lunes"
+ },
+ {
+  "fecha": "2026-12-19",
+  "v": "111",
+  "que": "Arreglos automáticos arriba del todo en Más; nueva tarjeta «¿Cuadran los km?» con un punto de color por día; aviso si los km de los dos no cuadran y aviso si un collar falla"
+ }
 ]
