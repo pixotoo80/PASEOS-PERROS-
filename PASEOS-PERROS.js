@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "144"
+const VERSION_APP = "145"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -13229,7 +13229,7 @@ async function herrLeerCodigo(inp) {
   const ruta = inp.archivo || "PASEOS-PERROS.js", c = await copiaCodigo(ruta), l = c.txt.split("\n")
   if (inp.buscar) {
     const q = String(inp.buscar).toLowerCase(), r = []
-    for (let i = 0; i < l.length && r.length < 40; i++) if (l[i].toLowerCase().indexOf(q) >= 0) r.push((i + 1) + ": " + (l[i].length > 300 ? l[i].slice(0, 300) + " …(línea larga: léela con desde/hasta)" : l[i]))
+    for (let i = 0; i < l.length && r.length < 40; i++) if (l[i].toLowerCase().indexOf(q) >= 0) r.push((i + 1) + ": " + (l[i].length > 300 ? sinSueltos(l[i].slice(0, 300)) + " …(línea larga: léela con desde/hasta)" : l[i]))
     return ruta + " (" + l.length + " líneas) · «" + inp.buscar + "»: " + (r.length ? r.length + (r.length === 40 ? "+" : "") + " líneas\n" + r.join("\n") : "nada")
   }
   const a = inp.desde || 1, b = inp.hasta || Math.min(l.length, a + 120)
@@ -13279,13 +13279,31 @@ async function herrPublicar(inp) {
   }
   return "publicada la v" + vN + ". La app se actualiza sola al cerrarla y abrirla (puede hacer falta abrirla dos veces). Si la versión nueva no abre, vuelve sola a la anterior."
 }
+// v145: un texto cortado a mitad de un emoji deja medio carácter suelto y la API de Claude rechaza TODO el mensaje (400 «unpaired surrogate»);
+// como queda en el historial, fallaban también los mensajes siguientes. Se quitan los medios caracteres sueltos de todo lo que se manda.
+function sinSueltos(t) {
+  t = String(t); let o = ""
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i)
+    if (c >= 0xD800 && c <= 0xDBFF) { const d = t.charCodeAt(i + 1); if (d >= 0xDC00 && d <= 0xDFFF) { o += t[i] + t[i + 1]; i++ } continue }
+    if (c >= 0xDC00 && c <= 0xDFFF) continue
+    o += t[i]
+  }
+  return o
+}
+function limpiarSueltos(v) {
+  if (typeof v === "string") return sinSueltos(v)
+  if (Array.isArray(v)) return v.map(limpiarSueltos)
+  if (v && typeof v === "object") { const o = {}; for (const k of Object.keys(v)) o[k] = limpiarSueltos(v[k]); return o }
+  return v
+}
 async function llamarClaude(mensajes, opc) {
   opc = opc || {}
   const r = new Request("https://api.anthropic.com/v1/messages"); r.method = "POST"; r.timeoutInterval = 180
   r.headers = { "x-api-key": Keychain.get(KC_CLAUDE), "anthropic-version": "2023-06-01", "content-type": "application/json" }
   const cuerpo = { model: MODELO_CHAT, max_tokens: opc.max || 8000, system: sistemaChat(), messages: mensajes }
   if (!opc.sinHerr) cuerpo.tools = HERR_CHAT
-  r.body = JSON.stringify(cuerpo)
+  r.body = JSON.stringify(limpiarSueltos(cuerpo))
   let j = null, txt = ""
   try { txt = await r.loadString(); j = JSON.parse(txt) } catch (e) {
     if (!txt) {

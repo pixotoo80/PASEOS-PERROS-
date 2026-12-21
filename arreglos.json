@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-21",
+"v": "145",
+"que": "Arreglado el error del chat «Claude respondió 400»: un emoji cortado por la mitad hacía que Claude no aceptara ningún mensaje"
+},
+{
+"fecha": "2026-12-21",
 "v": "144",
 "que": "Nuevo botón «GPX del día» con todos los paseos de un perro en un archivo, Hoy abre antes (lo plegado se calcula al abrirlo) y la app ya puede actualizarse aunque el código deje de ser público"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-18",
 "v": "109",
 "que": "Avisos de récord, el Duelo del mes el día 1, aviso al tener 10 paseos medidos con opción de ver los km estimados, y copia diaria en iCloud de tus ajustes y la cartilla"
-},
-{
-"fecha": "2026-12-18",
-"v": "108",
-"que": "5 pestañas abajo (Mapa, Tiempo y Llamar dentro), Actividad más compacta, ficha de cada perro, retos semanales del Duelo, Duelo en el resumen del domingo, aviso de directo también corriendo, arranque más rápido y pruebas automáticas"
 }
 ]
