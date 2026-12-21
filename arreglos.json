@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-21",
+"v": "140",
+"que": "Al Claude del chat ya puedes pedirle cualquier mejora de la app, no solo de los km: la apunta y se hace en la siguiente revisión (o ya, con «Reparar ahora»)"
+},
+{
+"fecha": "2026-12-21",
 "v": "139",
 "que": "Un trayecto que mezcla coche por la carretera y paseo (como el de esta tarde junto al aparcamiento) se parte: la carretera no cuenta y el paseo sí"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-18",
 "v": "104",
 "que": "La voz del directo dice en cada kilómetro los km, la media y el ritmo de los dos juntos, quién va delante y cuándo uno adelanta al otro"
-},
-{
-"fecha": "2026-12-18",
-"v": "103",
-"que": "Nuevo «Duelo» entre Choco y Moa: cada día compiten en distancia, tiempo, carreras y velocidad, con marcador de la semana y del año y rachas"
 }
 ]
