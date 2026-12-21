@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "142"
+const VERSION_APP = "143"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -13272,7 +13272,14 @@ async function llamarClaude(mensajes, opc) {
   if (!opc.sinHerr) cuerpo.tools = HERR_CHAT
   r.body = JSON.stringify(cuerpo)
   let j = null, txt = ""
-  try { txt = await r.loadString(); j = JSON.parse(txt) } catch (e) { if (!txt) throw new Error("no hay conexión con Claude (" + e.message + ")") }
+  try { txt = await r.loadString(); j = JSON.parse(txt) } catch (e) {
+    if (!txt) {
+      // conexión cortada (cambio de wifi/datos, app un momento en segundo plano): se reintenta solo, como mucho 2 veces
+      const n = opc.reint || 0
+      if (n < 2) { await esperar(n ? 6000 : 2500); return llamarClaude(mensajes, Object.assign({}, opc, { reint: n + 1 })) }
+      throw new Error("no hay conexión con Claude (" + e.message + "): mira la cobertura y vuelve a escribir")
+    }
+  }
   const st = r.response ? r.response.statusCode : 0
   if (st === 200 && j && j.content) return j
   const m = (j && j.error && j.error.message) || String(txt).slice(0, 160)

@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-21",
+"v": "143",
+"que": "Si se corta la conexión mientras hablas con Claude en el chat, la app lo vuelve a intentar sola"
+},
+{
+"fecha": "2026-12-21",
 "v": "142",
 "que": "El Claude del chat ya lo hace todo: contesta cualquier pregunta sobre la app leyendo su código y la programa él mismo (prepara el cambio, comprueba que no rompe nada y publica la versión nueva)"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-18",
 "v": "107",
 "que": "App más compacta y limpia: lo secundario plegado, ajustes por apartados, lo técnico al final, títulos sin emojis, km estimados sin directo y aviso de batería baja en el directo"
-},
-{
-"fecha": "2026-12-18",
-"v": "106",
-"que": "El Duelo sale más arriba: en Hoy, justo debajo de los km de cada uno, y en Actividad, debajo del resumen"
 }
 ]
