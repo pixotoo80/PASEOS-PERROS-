@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "133"
+const VERSION_APP = "134"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -14082,27 +14082,33 @@ async function principal() {
   // (zona de ahorro, batería, Tractive sin contestar, sin GPS) para poder arreglarlo con datos.
   async function vigilarArranque(tk, lista, out) {
     if (!vivo || vivo.pausa || vivo.terminando) return
-    const desde = Date.now() - vivo.inicio
-    vivo.arrOk = vivo.arrOk || {}; vivo.arrAviso = vivo.arrAviso || {}
+    // v134: se cuenta desde que esta sesión empezó a vigilar (al reabrir un directo de hace rato, un primer fallo de Tractive ya no avisa al instante)
+    vivo.arrT0 = vivo.arrT0 || Date.now()
+    const desde = Date.now() - Math.max(vivo.inicio, vivo.arrT0)
+    vivo.arrOk = vivo.arrOk || {}; vivo.arrAviso = vivo.arrAviso || {}; vivo.arrCasa = vivo.arrCasa || {}
     for (const o of out) if (o.t * 1000 >= vivo.inicio - 30000) vivo.arrOk[o.id] = true
     if (desde < 120000) return
     const mudos = lista.filter(p => !vivo.arrOk[p.id])
-    if (!mudos.length) {
-      if (vivo.arrTxt) { traza("Directo: llegan posiciones tras " + Math.round(desde / 60000) + " min"); anotarError("Directo · primeras posiciones tarde", new Error("llegaron a los " + Math.round(desde / 60000) + " min de empezar")); vivo.arrTxt = ""; if (abierto) await js("typeof vivoArranque==='function'&&vivoArranque(null)") }
-      return
-    }
-    if (Date.now() - (vivo.ultReintento || 0) > 60000) { vivo.ultReintento = Date.now(); vivo.liveOn = 0 }
     const nuevos = mudos.filter(p => Date.now() - (vivo.arrAviso[p.id] || 0) > 300000)
-    if (!nuevos.length) return
     const causas = []
     for (const p of nuevos) {
       vivo.arrAviso[p.id] = Date.now()
       let h = null; try { h = await get("/device_hw_report/" + p.id, tk, true) } catch (e) {}
-      const c = h && h.power_saving_zone_id ? "zona de ahorro (wifi)" : h && h.battery_level != null && h.battery_level <= 10 ? "batería al " + h.battery_level + " %" : Date.now() - SIN_RESP < 60000 ? "Tractive no contesta" : "sin GPS o sin cobertura"
+      // v134: en la zona de ahorro (wifi de casa) el perro se ha quedado en casa (paseo de uno solo): no es un fallo, no se avisa ni se insiste
+      if (h && h.power_saving_zone_id) { if (!vivo.arrCasa[p.id]) traza("Directo: " + nomBonito(p.nombre) + " en la zona de ahorro, no se avisa"); vivo.arrCasa[p.id] = true; continue }
+      vivo.arrCasa[p.id] = false
+      const c = h && h.battery_level != null && h.battery_level <= 10 ? "batería al " + h.battery_level + " %" : Date.now() - SIN_RESP < 60000 ? "Tractive no contesta" : "sin GPS o sin cobertura"
       causas.push(nomBonito(p.nombre) + ": " + c)
     }
     if (!vivo) return
-    const l = mudos.map(p => nomBonito(p.nombre)), nom = l.length < 2 ? l[0] : l.slice(0, -1).join(", ") + " y " + l[l.length - 1]
+    const faltan = mudos.filter(p => !vivo.arrCasa[p.id])
+    if (!faltan.length) {
+      if (vivo.arrTxt) { traza("Directo: llegan posiciones tras " + Math.round(desde / 60000) + " min"); anotarError("Directo · primeras posiciones tarde", new Error("llegaron a los " + Math.round(desde / 60000) + " min de empezar")); vivo.arrTxt = ""; if (abierto) await js("typeof vivoArranque==='function'&&vivoArranque(null)") }
+      return
+    }
+    if (Date.now() - (vivo.ultReintento || 0) > 60000) { vivo.ultReintento = Date.now(); vivo.liveOn = 0 }
+    if (!causas.length) return
+    const l = faltan.map(p => nomBonito(p.nombre)), nom = l.length < 2 ? l[0] : l.slice(0, -1).join(", ") + " y " + l[l.length - 1]
     const txt = "El collar de " + nom + " no manda posiciones desde que empezaste (" + Math.round(desde / 60000) + " min). " + causas.join(" · ") + ". Abre Tractive y activa LIVE; yo lo sigo pidiendo cada minuto."
     vivo.arrTxt = txt
     anotarError("Directo · sin posiciones al empezar", new Error(causas.join(" · ") + " · " + Math.round(desde / 60000) + " min"))
