@@ -223,6 +223,14 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       return /2,40 km/.test(t) && /2,10 km/.test(t) && /tiró más/.test(t) && COLA.length === n0 + 1 && m.sinMapa && !m.rutas ? 'ok' : 'texto «' + t.slice(0, 120) + '»'
     })
     if (resOk !== 'ok') mal('resumen al terminar el directo: ' + resOk); else bien('resumen al terminar el directo (sin mapa al compartir)')
+    // v149: Salud con resumen arriba y el detalle plegado; la gráfica de peso se pinta al desplegarla
+    const saludOk = await p.evaluate(() => {
+      irTab('descanso'); const r = !!document.getElementById('saludRes').offsetParent, n = document.querySelectorAll('#saludResC .srP').length
+      irTab('cartilla'); const cr = document.getElementById('cartRes'), pa = document.querySelector('#cartPesoAct > h2')
+      let graf = true; if (pa && PLEG.cartPesoAct) { pa.click(); graf = !PEND.cartPesoAct }
+      return r && n === D.perros.length && cr && cr.offsetParent && graf ? 'ok' : 'resumen ' + n + ', cartilla ' + !!(cr && cr.offsetParent) + ', gráfica ' + graf
+    })
+    if (saludOk !== 'ok') mal('Salud: ' + saludOk); else bien('Salud: resumen de cada perro arriba y detalle plegado')
     if (errs.length) mal('errores de JavaScript en el panel: ' + errs.slice(0, 5).join(' | ')); else bien('sin errores de JavaScript')
   } finally { await b.close() }
 }

@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-21",
+"v": "149",
+"que": "Salud más clara: arriba cómo está cada perro en una frase (y si hay algo a vigilar), y en la cartilla un resumen de lo importante; el detalle queda plegado"
+},
+{
+"fecha": "2026-12-21",
 "v": "148",
 "que": "Resumen al terminar el directo (con imagen para compartir sin mapa), aviso si un perro se queda mucho rato parado lejos de casa, esta semana frente a la anterior y vuestras costumbres (mejor día y hora para pasear)"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "113",
 "que": "Los km de hoy y el Duelo de hoy se actualizan en vivo durante el directo; sin directo, mientras se mueven, se actualiza cada 2 min en vez de cada 5"
-},
-{
-"fecha": "2026-12-19",
-"v": "112",
-"que": "Zonas de correr: la app las propone sola al ver tus correcciones; aviso para cargar el collar antes de vuestra hora de salir; informe de exactitud cada lunes"
 }
 ]

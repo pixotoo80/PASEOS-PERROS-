@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "148"
+const VERSION_APP = "149"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3979,7 +3979,7 @@ body.tab-directo #vivo:not(.on) .dirInicio{display:block}
 .pillP b{font-weight:800}.pillP span{color:#656B6E;font-weight:600}.pillP span.v{color:#457C5C;font-weight:800}.pillP span.k{color:var(--txt);font-weight:700;padding-left:6px;border-left:1px solid rgba(16,24,32,.2)}
 .tabbar button.vivoOn{color:#FF5A5A}.tabbar button.vivoOn .i{animation:latido 1.4s infinite}
 @keyframes latido{50%{transform:scale(1.18)}}
-.vResumen{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:12px;margin:0 0 10px}.vrT{font-weight:800;margin-bottom:6px}.vrP{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;margin:4px 0}.vrP span:last-child{color:var(--sub);flex-basis:100%;padding-left:14px}.vrG{font-weight:700;margin-top:6px}.vCompacto{display:none;flex-direction:column;gap:2px;margin:2px 0 4px}
+.srP{padding:8px 0;border-bottom:1px solid var(--line2)}.srP:last-of-type{border-bottom:0}.srN{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.srV{flex-basis:100%;font-weight:700;font-size:14px;line-height:1.35}.srV.ok{color:#46D483}.srV.ojo{color:#F2B33D}.srL{display:flex;flex-direction:column;gap:3px;margin-top:6px;font-size:13px;color:var(--sub)}.srL .ojo{color:#F2B33D;font-weight:600}.vResumen{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:12px;margin:0 0 10px}.vrT{font-weight:800;margin-bottom:6px}.vrP{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;margin:4px 0}.vrP span:last-child{color:var(--sub);flex-basis:100%;padding-left:14px}.vrG{font-weight:700;margin-top:6px}.vCompacto{display:none;flex-direction:column;gap:2px;margin:2px 0 4px}
 #vivo:not(.det) .vCompacto{display:flex}
 #vivo:not(.det) .vgrid,#vivo:not(.det) .gps,#vivo:not(.det) .vtx,#vivo:not(.det) #vYo{display:none}
 .vcYo{opacity:.85}.vcYo .vcKm,.vcYo .vcV{font-size:16px}
@@ -5056,7 +5056,7 @@ body.tab-directo #vivo:not(.on) .dirInicio{display:block}
 .pillP b{font-weight:800}.pillP span{color:#B8C2C8;font-weight:600}.pillP span.v{color:#7EE2A8;font-weight:800}.pillP span.k{color:#fff;font-weight:700;padding-left:6px;border-left:1px solid rgba(255,255,255,.2)}
 .tabbar button.vivoOn{color:#FF5A5A}.tabbar button.vivoOn .i{animation:latido 1.4s infinite}
 @keyframes latido{50%{transform:scale(1.18)}}
-.vResumen{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:12px;margin:0 0 10px}.vrT{font-weight:800;margin-bottom:6px}.vrP{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;margin:4px 0}.vrP span:last-child{color:var(--sub);flex-basis:100%;padding-left:14px}.vrG{font-weight:700;margin-top:6px}.vCompacto{display:none;flex-direction:column;gap:2px;margin:2px 0 4px}
+.srP{padding:8px 0;border-bottom:1px solid var(--line2)}.srP:last-of-type{border-bottom:0}.srN{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.srV{flex-basis:100%;font-weight:700;font-size:14px;line-height:1.35}.srV.ok{color:#46D483}.srV.ojo{color:#F2B33D}.srL{display:flex;flex-direction:column;gap:3px;margin-top:6px;font-size:13px;color:var(--sub)}.srL .ojo{color:#F2B33D;font-weight:600}.vResumen{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:12px;margin:0 0 10px}.vrT{font-weight:800;margin-bottom:6px}.vrP{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;margin:4px 0}.vrP span:last-child{color:var(--sub);flex-basis:100%;padding-left:14px}.vrG{font-weight:700;margin-top:6px}.vCompacto{display:none;flex-direction:column;gap:2px;margin:2px 0 4px}
 #vivo:not(.det) .vCompacto{display:flex}
 #vivo:not(.det) .vgrid,#vivo:not(.det) .gps,#vivo:not(.det) .vtx,#vivo:not(.det) #vYo{display:none}
 .vcYo{opacity:.85}.vcYo .vcKm,.vcYo .vcV{font-size:16px}
@@ -8632,6 +8632,8 @@ document.addEventListener('click', function (e) {
 });
 // v107: más compacta (petición del usuario): las tarjetas secundarias empiezan plegadas (solo el título); con un toque se abren y se recuerda
 (function () { try { if (!localStorage.getItem('pp_pleg_v107')) { ['cargaCard', 'rutaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'temaCard', 'stravaCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v107', '1'); } } catch (e) {} })();
+// v149: Salud más clara (petición del usuario): arriba el resumen; el detalle (7 días, histórico, datos de los collares y las tarjetas de la cartilla) plegado
+(function () { try { if (!localStorage.getItem('pp_pleg_v149')) { ['desc7Card', 'histCard', 'crudoCard', 'cartFicha', 'cartVac', 'cartDesp', 'cartComida', 'cartGastos', 'cartVet', 'cartVida', 'cartPesoAct'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v149', '1'); } } catch (e) {} })();
 // v108: lo mismo en Actividad (la semana ocupaba ~8 pantallas; «Retos y medallas» casi 2): lo secundario empieza plegado
 (function () { try { if (!localStorage.getItem('pp_pleg_v108')) { ['medCard', 'carrCard', 'explCard', 'olfCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v108', '1'); } } catch (e) {} })();
 setTimeout(aplicarPleg, 0);
@@ -12423,8 +12425,8 @@ function pintarCartilla() {
   Array.prototype.forEach.call($('cartPerros').children, function (b) { b.onclick = function () { CPERRO = b.getAttribute('data-cp'); pintarCartilla(); }; });
   var p = PERROS[CPERRO], c = cartDe(CPERRO), pr = proximos(c), ultPeso = c.peso.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; });
   var h = '';
-  // Próximo
-  h += '<div class="card"><h2>Próximo <span class="sub">' + (D.usr && D.usr.avisos && D.usr.avisos.cartilla === false ? 'avisos apagados' : 'te aviso 3 días antes y el mismo día') + '</span></h2>' +
+  // Próximo (v149: dentro del resumen de arriba; esta tarjeta ya no se pinta)
+  var hProx = '<div class="card"><h2>Próximo <span class="sub">' + (D.usr && D.usr.avisos && D.usr.avisos.cartilla === false ? 'avisos apagados' : 'te aviso 3 días antes y el mismo día') + '</span></h2>' +
     (pr.length ? pr.map(function (x) { var f = faltan(x.fecha); return '<div class="cpx ' + f.c + '"><span>' + x.icono + '</span><div><b>' + esc(x.que) + '</b><em>' + fechaLarga(x.fecha) + '</em></div><i>' + f.t + '</i></div>'; }).join('')
       : '<div class="dim">Aún no hay nada apuntado. Añade abajo sus vacunas y desparasitaciones y la app te avisará cuando toque.</div>') + '</div>';
   // Datos y peso
@@ -12454,7 +12456,7 @@ function pintarCartilla() {
   }
   var ult = ultPeso[ultPeso.length - 1];
   var perfil = fotosDe('perfil|' + CPERRO), fp = perfil[perfil.length - 1];
-  h += '<div class="card"><h2>' + esc(nomC(p)) + ' <span class="sub">' + esc(edad(c.nac)) + '</span></h2>' +
+  h += '<div class="card" id="cartFicha"><h2>Ficha de ' + esc(nomC(p)) + ' <span class="sub">' + esc(edad(c.nac)) + (ult ? ' · ' + fmt(ult.kg, 1) + ' kg' : '') + '</span></h2>' +
     '<div class="cPerfil">' + (fp ? '<img src="' + fp.th + '" data-ver="' + fp.id + '" data-clave="perfil|' + CPERRO + '">' : '<div class="cSinFoto">🐕</div>') +
     '<div><button class="cBtn2" id="cFoto">📷 ' + (fp ? 'Cambiar foto' : 'Poner foto') + '</button><div class="dim" style="margin-top:4px">Sale en el cartel si se pierde</div></div></div>' +
     '<div class="cAdd"><input id="cDesc" placeholder="Raza, color y señas (ej. podenca canela, mancha blanca en el pecho)" value="' + esc(c.desc || '') + '"></div>' +
@@ -12463,20 +12465,20 @@ function pintarCartilla() {
     '<div class="cAdd"><input type="date" id="pD" value="' + hoyIso() + '"><input type="number" inputmode="decimal" step="0.1" id="pK" placeholder="kg"><button id="pAdd">+ Peso</button></div>' + creci +
     (ultPeso.length ? '<div class="cList">' + ultPeso.slice().reverse().slice(0, 12).map(function (w) { return '<div><span>' + fechaLarga(w.d) + '</span><b>' + fmt(w.kg, 1) + ' kg</b><button data-del="peso" data-k="' + w.d + '|' + w.kg + '">✕</button></div>'; }).join('') + '</div>' : '') + '</div>';
   // Vacunas
-  h += '<div class="card"><h2>Vacunas</h2>' +
+  h += '<div class="card" id="cartVac"><h2>Vacunas <span class="sub">' + (c.vac.length ? c.vac.length + ' apuntadas' : 'ninguna apuntada') + '</span></h2>' +
     '<div class="cChips" id="vChips">' + ['Rabia', 'Polivalente', 'Leishmania', 'Tos de las perreras', 'Leptospirosis'].map(function (n) { return '<button data-vn="' + n + '">' + n + '</button>'; }).join('') + '</div>' +
     '<div class="cAdd"><input id="vN" placeholder="Vacuna"><input type="date" id="vF" value="' + hoyIso() + '"></div>' +
     '<div class="cAdd"><label class="cLbl">Próxima</label><input type="date" id="vP" value="' + masDias(hoyIso(), 365) + '"><button id="vAdd">+ Vacuna</button></div>' +
     (c.vac.length ? '<div class="cList">' + c.vac.slice().sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; }).map(function (v) { return '<div><span><b>' + esc(v.nombre) + '</b> · ' + fechaLarga(v.fecha) + (v.prox ? '<em>próxima ' + fechaLarga(v.prox) + '</em>' : '') + '</span><button data-del="vac" data-k="' + esc(v.nombre) + '|' + v.fecha + '">✕</button></div>'; }).join('') + '</div>' : '') + '</div>';
   // Desparasitaciones
-  h += '<div class="card"><h2>Desparasitaciones</h2>' +
+  h += '<div class="card" id="cartDesp"><h2>Desparasitaciones <span class="sub">' + (c.trat.length ? c.trat.length + ' apuntadas' : 'ninguna apuntada') + '</span></h2>' +
     '<div class="cChips" id="tChips">' + [['Interna', 90], ['Externa', 30], ['Collar antiparasitario', 240], ['Otro', 30]].map(function (t) { return '<button data-tt="' + t[0] + '" data-tc="' + t[1] + '">' + t[0] + '</button>'; }).join('') + '</div>' +
     '<div class="cAdd"><input id="tT" placeholder="Tipo (interna, externa…)"><input id="tP" placeholder="Producto (opcional)"></div>' +
     '<div class="cAdd"><input type="date" id="tF" value="' + hoyIso() + '"><label class="cLbl">cada</label><input type="number" inputmode="numeric" id="tC" value="90" style="max-width:70px"><label class="cLbl">días</label><button id="tAdd">+ Dada</button></div>' +
     (c.trat.length ? '<div class="cList">' + c.trat.slice().sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; }).map(function (t) { return '<div><span><b>' + esc(t.tipo) + '</b>' + (t.producto ? ' · ' + esc(t.producto) : '') + ' · ' + fechaLarga(t.fecha) + '<em>cada ' + t.cada + ' días</em></span><button data-del="trat" data-k="' + esc(t.tipo) + '|' + t.fecha + '">✕</button></div>'; }).join('') + '</div>' : '') + '</div>';
   // Comida
   var co = c.comida || {}, quedan = co.gramos > 0 && co.saco > 0 && co.abierto ? Math.round((parse(finPienso(co)) - HOY) / 86400000) : null;
-  h += '<div class="card"><h2>Comida <span class="sub">' + (quedan != null ? (quedan > 0 ? 'quedan unos ' + quedan + ' días de pienso' : 'el saco ya se habrá acabado') : '') + '</span></h2>' +
+  h += '<div class="card" id="cartComida"><h2>Comida <span class="sub">' + (quedan != null ? (quedan > 0 ? 'quedan unos ' + quedan + ' días de pienso' : 'el saco ya se habrá acabado') : '') + '</span></h2>' +
     '<div class="cAdd"><input id="coN" placeholder="Pienso (marca)" value="' + esc(co.nombre || '') + '"></div>' +
     '<div class="cAdd"><input id="coG" type="number" inputmode="numeric" placeholder="gramos al día" value="' + (co.gramos || '') + '"><input id="coS" type="number" inputmode="decimal" placeholder="saco (kg)" value="' + (co.saco || '') + '"></div>' +
     '<div class="cAdd"><label class="cLbl">Saco abierto el</label><input id="coA" type="date" value="' + (co.abierto || hoyIso()) + '"><button id="coOk">Guardar</button></div>' +
@@ -12486,7 +12488,7 @@ function pintarCartilla() {
   var totM = g.filter(function (x) { return x.f.slice(0, 7) === esteMes; }).reduce(function (a, x) { return a + x.e; }, 0), totA = g.filter(function (x) { return x.f.slice(0, 4) === esteAnio; }).reduce(function (a, x) { return a + x.e; }, 0);
   var porCat = {}; g.filter(function (x) { return x.f.slice(0, 4) === esteAnio; }).forEach(function (x) { porCat[x.cat] = (porCat[x.cat] || 0) + x.e; });
   var eur = function (n) { return n.toFixed(2).replace('.', ',') + ' €'; };
-  h += '<div class="card"><h2>Gastos <span class="sub">este mes ' + eur(totM) + '</span></h2>' +
+  h += '<div class="card" id="cartGastos"><h2>Gastos <span class="sub">este mes ' + eur(totM) + '</span></h2>' +
     '<div class="cf2"><label>Este mes<b>' + eur(totM) + '</b></label><label>Este año<b>' + eur(totA) + '</b></label></div>' +
     (Object.keys(porCat).length ? '<div class="dtot" style="margin:4px 0 8px">' + Object.keys(porCat).sort(function (a, b) { return porCat[b] - porCat[a]; }).map(function (k) { return '<span>' + esc(k) + ' <b>' + eur(porCat[k]) + '</b></span>'; }).join('') + '</div>' : '') +
     '<div class="cChips" id="gChips">' + ['Pienso', 'Veterinario', 'Medicinas', 'Seguro', 'Peluquería', 'Accesorios', 'Otros'].map(function (n) { return '<button data-gc="' + n + '">' + n + '</button>'; }).join('') + '</div>' +
@@ -12496,14 +12498,24 @@ function pintarCartilla() {
   // Informe para el veterinario
   h += '<button class="ajGuardar" id="cVetPdf" style="margin:0 0 12px">📄 Informe para el veterinario (PDF)</button>';
   // Veterinario
-  h += '<div class="card"><h2>Veterinario</h2>' +
+  h += '<div class="card" id="cartVet"><h2>Veterinario</h2>' +
     '<div class="cAdd"><input id="vtN" placeholder="Clínica o veterinario" value="' + esc(c.vet.nombre || '') + '"></div>' +
     '<div class="cAdd"><input id="vtT" type="tel" placeholder="Teléfono" value="' + esc(c.vet.tel || '') + '">' + (c.vet.tel ? '<a class="cTel" data-tel="' + esc(c.vet.tel.replace(/[^\d+]/g, '')) + '">📞 Llamar</a>' : '') + '</div>' +
     '<textarea id="vtX" rows="3" class="cNotas" placeholder="Notas: alergias, chip, seguro, medicación…">' + esc(c.vet.notas || '') + '</textarea></div>';
-  h += '<div class="card"><h2>Línea de vida <span class="sub">sus momentos</span></h2>' + htmlLineaVida(CPERRO) + '</div>';
-  h += '<div class="card"><h2>Peso y actividad <span class="sub">últimos 12 meses</span></h2><div class="pesoAct"><canvas id="pesoActC"></canvas></div><div class="hpie" style="margin:6px 0 0">Barras: km de cada mes · línea: su peso. Así se ve si coge peso cuando anda menos.</div></div>';
+  h += '<div class="card" id="cartVida"><h2>Línea de vida <span class="sub">sus momentos</span></h2>' + htmlLineaVida(CPERRO) + '</div>';
+  h += '<div class="card" id="cartPesoAct"><h2>Peso y actividad <span class="sub">últimos 12 meses</span></h2><div class="pesoAct"><canvas id="pesoActC"></canvas></div><div class="hpie" style="margin:6px 0 0">Barras: km de cada mes · línea: su peso. Así se ve si coge peso cuando anda menos.</div></div>';
+  // v149: resumen arriba (lo que toca, peso, pienso y gastos) y el resto plegado: se abre tocando el título
+  var filasR = pr.slice(0, 3).map(function (x) { var fz = faltan(x.fecha); return '<div class="cpx ' + fz.c + '"><span>' + x.icono + '</span><div><b>' + esc(x.que) + '</b><em>' + fechaLarga(x.fecha) + '</em></div><i>' + fz.t + '</i></div>'; });
+  if (!pr.length) filasR.push('<div class="cpx"><span>🩺</span><div><b>Nada pendiente</b><em>Apunta vacunas y desparasitaciones en sus tarjetas y te aviso cuando toque</em></div><i></i></div>');
+  var pAnt = ultPeso.length > 1 ? ultPeso[ultPeso.length - 2] : null;
+  filasR.push('<div class="cpx"><span>⚖️</span><div><b>' + (ult ? fmt(ult.kg, 1) + ' kg' + (pAnt ? ' (' + (ult.kg >= pAnt.kg ? '+' : '−') + fmt(Math.abs(ult.kg - pAnt.kg), 1) + ' kg)' : '') : 'Sin pesar') + '</b><em>' + (ult ? 'pesado el ' + fechaLarga(ult.d) : 'Apunta su peso en la ficha') + '</em></div><i>' + esc(edad(c.nac)) + '</i></div>');
+  if (quedan != null) filasR.push('<div class="cpx' + (quedan <= 5 ? ' pronto' : '') + '"><span>🍖</span><div><b>' + (quedan > 0 ? 'Quedan unos ' + quedan + ' días de pienso' : 'El saco ya se habrá acabado') + '</b><em>' + esc(co.nombre || 'pienso') + '</em></div><i></i></div>');
+  if (totM > 0) filasR.push('<div class="cpx"><span>💶</span><div><b>' + eur(totM) + ' este mes</b><em>' + eur(totA) + ' en lo que va de año</em></div><i></i></div>');
+  h = '<div class="card" id="cartRes"><h2>' + esc(nomC(p)) + ' de un vistazo <span class="sub">' + (D.usr && D.usr.avisos && D.usr.avisos.cartilla === false ? 'avisos apagados' : 'te aviso 3 días antes') + '</span></h2>' + filasR.join('') + '</div>' + h;
   $('cart').innerHTML = h;
-  setTimeout(function () { try { graficaPesoAct(CPERRO); } catch (e) {} }, 0);
+  aplicarPleg();
+  if (PLEG.cartPesoAct) PEND.cartPesoAct = function () { try { graficaPesoAct(CPERRO); } catch (e) {} };
+  else setTimeout(function () { try { graficaPesoAct(CPERRO); } catch (e) {} }, 0);
   // Eventos
   $('cNac').onchange = function () { c.nac = this.value; guardarCartilla(); pintarCartilla(); };
   $('cFoto').onclick = function () { pedirFoto('perfil|' + CPERRO); };
@@ -12627,22 +12639,25 @@ function pintarDescanso() {
     var dormido = v && (v.noche != null || v.dia != null) ? (v.noche || 0) + (v.dia || 0) : null;
     var pct = v && v.activo != null && v.objetivo ? Math.round(v.activo / v.objetivo * 100) : null;
     h += '<div class="card dc" style="--c:' + p.color + '"><div class="dcTop"><div class="n"><span class="dot" style="background:' + p.color + '"></span>' + p.nombre + '</div>' +
-      (v ? '' : '<span class="dim">Sin datos de Tractive ese día</span>') + '</div>' +
-      '<div class="dcBig"><div><span>' + ico('moon') + 'Dormido</span><b>' + (dormido != null ? fmtMin(dormido) : '–') + '</b>' +
+      (v ? '' : '<span class="dim">' + (ok.length ? fmt(sumaKm(ok)) + ' km · ' : '') + 'sin sueño ni actividad de Tractive</span>') + '</div>' +
+      (!v ? '' : '<div class="dcBig"><div><span>' + ico('moon') + 'Dormido</span><b>' + (dormido != null ? fmtMin(dormido) : '–') + '</b>' +
       '<em>' + (v && v.noche != null ? 'noche ' + fmtMin(v.noche) + (v.dia != null ? ' · siestas ' + fmtMin(v.dia) : '') : '&nbsp;') + '</em></div>' +
       '<div><span>' + ico('run') + 'Activo</span><b>' + (v && v.activo != null ? fmtMin(v.activo) : '–') + '</b>' +
       '<em>' + (pct != null ? pct + ' % del objetivo (' + fmtMin(v.objetivo) + ')' : '&nbsp;') + '</em>' +
-      (pct != null ? '<div class="prog"><i style="width:' + Math.min(100, pct) + '%;background:' + SCOL.activo + '"></i></div>' : '') + '</div></div>' +
+      (pct != null ? '<div class="prog"><i style="width:' + Math.min(100, pct) + '%;background:' + SCOL.activo + '"></i></div>' : '') + '</div></div>') +
       (v ? barraSueno(v) : '') +
       '<div class="dcSub"><span>Movimiento por horas (GPS)</span><span>' + (ok.length ? fmt(sumaKm(ok)) + ' km de paseo' : 'sin paseos') + '</span></div>' +
       '<div class="horas">' + horas.map(function (m) { return '<i class="' + (m < 0.5 ? 'cero' : '') + '" style="height:' + Math.max(4, m / mx * 100) + '%"></i>'; }).join('') + '</div>' +
       '<div class="horasL"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div></div>';
   });
   $('desc2').innerHTML = h;
+  try { pintarSaludRes(dia); } catch (e) {}
   // Últimos 7 días hasta el día elegido
   var h7 = '';
   D.perros.forEach(function (p) {
     h7 += '<div class="d7h"><span class="dot" style="background:' + p.color + '"></span>' + p.nombre + '</div>';
+    var hay7 = false; for (var j = 0; j < 7; j++) if (saludDia(p.id, iso(sumarDias(f, -j)))) hay7 = true;
+    if (!hay7) { h7 += '<div class="dim" style="margin:2px 0 8px">Tractive no ha mandado sueño ni actividad estos 7 días.</div>'; return; }
     for (var i = 0; i < 7; i++) {
       var d = iso(sumarDias(f, -i)), v = saludDia(p.id, d), barra = '';
       if (v) ['noche', 'dia', 'calma', 'activo'].forEach(function (k) { if (v[k]) barra += '<div style="width:' + Math.min(100, v[k] / 1440 * 100) + '%;background:' + SCOL[k] + '"></div>'; });
@@ -12655,6 +12670,40 @@ function pintarDescanso() {
   }).join('') + '</div>';
   $('desc7').innerHTML = h7;
   pintarHistorico();
+}
+// ---------- v149: «Cómo están»: lo importante de cada perro en una frase, comparado con sus 14 días anteriores ----------
+function resumenSaludPerro(pid, dia) {
+  var esHoy = dia === iso(HOY), f = parse(dia), v = saludDia(pid, dia), it = [];
+  var ant = []; for (var i = 1; i <= 14; i++) ant.push(iso(sumarDias(f, -i)));
+  var med = function (l) { l = l.slice().sort(function (a, b) { return a - b; }); return l.length ? l[Math.floor(l.length / 2)] : null; };
+  var km = kmDia(pid, dia), kmAnt = ant.map(function (d) { return kmDia(pid, d); }), kmM = kmAnt.reduce(function (a, b) { return a + b; }, 0) / 14;
+  if (kmM >= 0.3) {
+    if (esHoy) it.push({ i: '🐾', t: 'Lleva ' + fmt(km) + ' km; suele hacer ' + fmt(kmM) + ' al día', o: true });
+    else if (km < kmM * 0.5) it.push({ i: '🐾', t: 'Anduvo poco: ' + fmt(km) + ' km (suele ' + fmt(kmM) + ')', o: false });
+    else if (km > kmM * 1.6) it.push({ i: '🐾', t: 'Día fuerte: ' + fmt(km) + ' km (suele ' + fmt(kmM) + ')', o: true });
+    else it.push({ i: '🐾', t: fmt(km) + ' km, lo normal (suele ' + fmt(kmM) + ')', o: true });
+  } else if (km > 0) it.push({ i: '🐾', t: fmt(km) + ' km', o: true });
+  var dor = v && (v.noche != null || v.dia != null) ? (v.noche || 0) + (v.dia || 0) : null;
+  var dorM = med(ant.map(function (d) { var w = saludDia(pid, d); return w && (w.noche != null || w.dia != null) ? (w.noche || 0) + (w.dia || 0) : null; }).filter(function (x) { return x != null; }));
+  if (dor != null) {
+    var nD = ant.filter(function (d) { var w = saludDia(pid, d); return w && (w.noche != null || w.dia != null); }).length;
+    if (nD >= 5 && dorM && dor < dorM * 0.8 && !esHoy) it.push({ i: '😴', t: 'Durmió menos de lo normal: ' + fmtMin(dor) + ' (suele ' + fmtMin(dorM) + ')', o: false });
+    else it.push({ i: '😴', t: 'Duerme ' + fmtMin(dor) + (nD >= 5 && dorM ? ' (suele ' + fmtMin(dorM) + ')' : ''), o: true });
+  }
+  if (v && v.activo != null && v.objetivo) { var pc = Math.round(v.activo / v.objetivo * 100); it.push({ i: '⚡', t: 'Activo ' + fmtMin(v.activo) + ' · ' + pc + ' % de su objetivo', o: esHoy || pc >= 60 }); }
+  if (esHoy) (D.tendencias || []).filter(function (t) { return t.perro === pid; }).forEach(function (t) { it.push({ i: '⚠️', t: capN(t.texto), o: t.nivel !== 'mal' && t.nivel !== 'alto' && t.nivel !== 'aviso' }); });
+  try { var pr = proximos(cartDe(pid)).filter(function (x) { return (parse(x.fecha) - HOY) / 86400000 <= 7; })[0]; if (pr) it.push({ i: '🩺', t: pr.que + ' ' + faltan(pr.fecha).t, o: false }); } catch (e) {}
+  var malos = it.filter(function (x) { return !x.o; });
+  return { it: it, ok: !malos.length, frase: !it.length ? 'Sin datos ese día' : malos.length ? 'Atento: ' + malos.map(function (x) { return x.t.charAt(0).toLowerCase() + x.t.slice(1); }).join('; ') : (esHoy ? 'Todo en orden hoy' : 'Todo normal ese día') };
+}
+function pintarSaludRes(dia) {
+  var c = $('saludResC'); if (!c) return;
+  $('saludResSub').textContent = dia === iso(HOY) ? 'hoy' : fechaCorta(dia);
+  c.innerHTML = D.perros.map(function (p) {
+    var R = resumenSaludPerro(p.id, dia);
+    return '<div class="srP"><div class="srN"><span class="dot" style="background:' + p.color + '"></span><b>' + esc(nomC(p)) + '</b><span class="srV ' + (R.ok ? 'ok' : 'ojo') + '">' + (R.ok ? '🟢' : '🟡') + ' ' + esc(R.frase) + '</span></div>' +
+      (R.it.length ? '<div class="srL">' + R.it.map(function (x) { return '<span class="' + (x.o ? '' : 'ojo') + '">' + x.i + ' ' + esc(x.t) + '</span>'; }).join('') + '</div>' : '') + '</div>';
+  }).join('') + '<div class="hpie" style="margin:6px 0 0">Comparado con sus 14 días anteriores. El detalle de cada uno, debajo.</div>';
 }
 // ---------- Histórico de salud y actividad ----------
 // Paseo y tiempo en marcha salen del GPS (histórico completo). Sueño, descanso y medidas de salud: lo que la app ha ido guardando cada día.
@@ -13154,10 +13203,10 @@ ${cabeceraLibs(libs)}
 <div class="pie soloPaseos" id="reglas"></div>
 <div id="tabLuz"></div>
 <div class="seg" id="saludSeg"><button data-sub="descanso">😴 Descanso</button><button data-sub="cartilla">🩺 Cartilla</button></div>
-<div id="tabDescanso"><div id="desc2"></div>
-<div class="card"><h2>Últimos 7 días <span class="sub">sueño y actividad</span></h2><div id="desc7"></div></div>
-<div class="card"><h2>Histórico <span class="sub" id="histSub"></span></h2><div class="chips infChips" id="histRap" style="margin-bottom:12px"></div><div id="hist"></div></div>
-<div class="pie">Tractive solo da el resumen del día en curso: se guarda cada vez que se abre la app o se actualiza el widget. Con el widget en la pantalla de inicio, el historial se completa solo.<br>El movimiento por horas sale del GPS del collar (en casa, con la zona de ahorro, apenas manda posiciones).</div></div>
+<div id="tabDescanso"><div class="card" id="saludRes"><h2>Cómo están <span class="sub" id="saludResSub"></span></h2><div id="saludResC"></div></div><div id="desc2"></div>
+<div class="card" id="desc7Card"><h2>Últimos 7 días <span class="sub">sueño y actividad</span></h2><div id="desc7"></div></div>
+<div class="card" id="histCard"><h2>Histórico <span class="sub" id="histSub"></span></h2><div class="chips infChips" id="histRap" style="margin-bottom:12px"></div><div id="hist"></div></div>
+<div class="pie">Sueño y actividad vienen de Tractive (se guardan cada vez que abres la app o se actualiza el widget); los km y el movimiento por horas, del GPS del collar.</div></div>
 <div id="tabCartilla"><div class="chips" id="cartPerros" style="margin-top:0"></div><div id="cart"></div></div>
 <div id="tabCollares"><div class="verTop" id="verTop"></div><div class="copiaLin" id="copiaLin"></div><div class="card" id="chatCard"><style>#chatCard .chatLista{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}#chatCard .chatM{padding:8px 11px;border-radius:14px;font-size:14px;line-height:1.4;max-width:86%;white-space:pre-wrap;word-wrap:break-word}#chatCard .yo{align-self:flex-end;background:rgba(var(--accRGB),.25)}#chatCard .claude{align-self:flex-start;background:var(--card2)}#chatCard .auto{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .hecho{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .chatFila{display:flex;gap:6px;align-items:flex-end}#chatCard textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:12px;padding:8px 10px;font:inherit;font-size:15px}#chatCard .chatSug{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}#chatCard .chatSug button{flex:0 0 auto;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:16px;padding:6px 11px;font-size:13px}#chatCard .error{align-self:flex-start;font-size:13px;color:#FF8A80;background:rgba(255,80,80,.10)}#chatCard .chatT{display:block;font-size:10px;opacity:.5;margin-top:2px}#chatCard .chatDes{margin-left:6px;border:1px solid var(--line2);background:var(--bg);color:var(--sub);border-radius:8px;padding:2px 8px;font-size:11px;font-weight:700}#chatCard .chatBots button{flex:1 1 40%}#chatCard #chatEnv{border:0;border-radius:12px;padding:10px 14px;font-weight:800;background:var(--acc);color:var(--accTxt)}</style><h2 style="margin-bottom:2px">💬 Claude <span class="sub">revisa y corrige los km</span></h2><div id="chatEstado" style="font-size:12px;font-weight:700;margin-bottom:2px">…</div><div class="dim" style="font-size:12px">Pregúntale lo que quieras de la app, cuéntale qué está mal («hoy a Choco le ha contado 300 m») o pídele cambios: lee el código, lo programa y publica la versión nueva. Si ve km raros al actualizar, los revisa solo.</div><div class="chatLista" id="chatLista"></div><div class="chatSug" id="chatSug"><button data-t="Hoy a Choco le ha contado muy poco, revísalo">Choco cuenta poco</button><button data-t="Hoy a Moa le ha contado muy poco, revísalo">Moa cuenta poco</button><button data-t="¿Cuántos km llevan hoy y cuadran entre los dos?">¿Cuadran hoy?</button><button data-t="Revisa los km de ayer de los dos">Revisar ayer</button><button data-t="Propón 3 mejoras para la app">Ideas de mejora</button><button data-t="¿Cómo decide la app si un trayecto fue en coche o un paseo?">¿Cómo decide coche/paseo?</button></div><div class="chatFila"><textarea id="chatTxt" rows="2" placeholder="Escribe a Claude…"></textarea><button id="chatEnv">Enviar</button></div><div class="ajHoras chatBots" style="margin-top:8px;flex-wrap:wrap"><button id="chatProg">📨 Al programador</button><button id="chatRev">🔎 Revisar hoy</button><button id="chatClave">🔑 Clave</button><button id="chatBorrar">Borrar</button></div><div class="dim" id="chatEst" style="font-size:12px;margin-top:2px"></div></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🤖 Arreglos automáticos</h2><div><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div><button class="emMapa" id="repYa" style="margin-top:10px;width:100%">🔧 Reparar ahora</button><div class="dim" style="font-size:12px;margin-top:4px">Manda los errores y abre Claude con la orden ya escrita: solo tienes que pulsar enviar.</div><div style="margin-top:12px"><b style="font-size:14px">✅ Arreglados</b><div id="arrLista" class="dim" style="font-size:13px;margin-top:4px">Cargando…</div></div></div><div style="margin-top:14px"><b style="font-size:14px">🧾 Registro de errores</b><div class="dim" style="font-size:12px">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
 <div class="emBtns"><button id="emPerdido" class="emRojo">🆘 Perro perdido</button><button id="emVet">🏥 Veterinarios cerca</button><button id="emSitios">💧 Fuentes y parques</button></div>
@@ -13166,7 +13215,7 @@ ${cabeceraLibs(libs)}
 <div class="card ahora"><h2>Collares <span class="sub" id="ahoraSub2"></span></h2><div id="ahora2"><div class="dim">Preguntando a los collares…</div></div><div class="hint">Toca uno para verlo en el mapa</div></div>
 <div class="card"><h2>Comprobación de datos <span class="sub">últimos 30 días</span></h2><div id="diag"></div><button class="emMapa" id="revBtn2" style="margin-top:10px">🔍 Revisar a fondo cada collar</button><div class="expDia"><input type="date" id="expFecha"><button class="emMapa" id="expBtn">📤 Datos de ese día para revisar</button></div><div class="dim" style="font-size:12px;margin-top:4px">Guarda en un archivo todas las posiciones de los collares de ese día y cómo las ha contado la app. Mándamelo y veo por qué un km sale mal.</div><div id="revRes"></div><div id="acierto"></div>
 </div>
-<div class="card"><h2>Salud <span class="sub">según los collares</span></h2><div class="dim" style="margin:-4px 0 12px;line-height:1.45">Lo que miden los collares además de los paseos. Si una medida sale «sin datos», es que el collar todavía no la ha enviado hoy o tu modelo de collar no la mide.</div><div id="crudo"></div>
+<div class="card" id="crudoCard"><h2>Salud <span class="sub">según los collares</span></h2><div class="dim" style="margin:-4px 0 12px;line-height:1.45">Lo que miden los collares además de los paseos. Si una medida sale «sin datos», es que el collar todavía no la ha enviado hoy o tu modelo de collar no la mide.</div><div id="crudo"></div>
 <details class="tecnico"><summary>Datos técnicos <span class="sub">›</span></summary><div class="dim" style="margin:6px 0 8px">Lo que manda Tractive tal cual. Solo hace falta para revisar fallos.</div><div id="crudoTec"></div></details></div></div>
 <nav class="tabbar">
 <button data-tab="hoy" class="on"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Hoy</button>
