@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-21",
+"v": "141",
+"que": "El Claude del chat ya distingue: si le pides mejorar la app, no se pone a revisar recorridos; te propone mejoras concretas o pasa tu petición para que se haga. Arriba del chat sale la versión que tienes"
+},
+{
+"fecha": "2026-12-21",
 "v": "140",
 "que": "Al Claude del chat ya puedes pedirle cualquier mejora de la app, no solo de los km: la apunta y se hace en la siguiente revisión (o ya, con «Reparar ahora»)"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-18",
 "v": "105",
 "que": "Pantalla más cuidada: la tarjeta de km de hoy ya no se corta, los títulos se leen enteros, los textos nombran bien la pestaña «Más» y el Duelo sale también en Actividad"
-},
-{
-"fecha": "2026-12-18",
-"v": "104",
-"que": "La voz del directo dice en cada kilómetro los km, la media y el ritmo de los dos juntos, quién va delante y cuándo uno adelanta al otro"
 }
 ]

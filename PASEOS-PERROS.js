@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "140"
+const VERSION_APP = "141"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -11965,7 +11965,7 @@ window.chatPintar = function (r) {
     }).join('');
     l.scrollTop = l.scrollHeight;
     Array.prototype.forEach.call(l.querySelectorAll('.chatDes'), function (b) { b.onclick = function () { b.disabled = true; b.textContent = '…'; COLA.push({ tipo: 'chatDeshacer', id: b.getAttribute('data-id') }); }; });
-    $('chatEstado').innerHTML = r.clave ? '🟢 Conectado' + (r.auto ? ' · última revisión automática ' + chatHora(r.auto) : '') : '🔴 Sin conectar · toca 🔑 Clave';
+    $('chatEstado').innerHTML = r.clave ? '🟢 Conectado · v' + esc(String(D.app || '')) + (r.auto ? ' · última revisión automática ' + chatHora(r.auto) : '') : '🔴 Sin conectar · toca 🔑 Clave';
     $('chatEst').textContent = r.est || '';
     $('chatEnv').disabled = false; $('chatEnv').textContent = 'Enviar';
     if (r.est) toast(r.est);
@@ -13152,13 +13152,19 @@ function anomaliasHoy() {
   return r
 }
 function sistemaChat() {
-  return "Eres Claude dentro de la app de iPhone PASEOS PERROS de David, que cuenta los km que andan sus perros Choco (bodeguero andaluz, macho) y Moa (podenca, hembra) con los collares GPS Tractive. Respondes en español, corto y claro (se lee en el móvil), sin tecnicismos.\n\n" +
-    "Hechos que nunca debes contradecir: casi siempre pasean juntos, así que sus km del día deberían parecerse. Andan a 4-10 km/h y corren a 20-30 km/h unos minutos (La Roda en Tapia de Casariego, pistas de monte, también corriendo detrás de la furgoneta: eso es paseo). Nunca pasean por autovías ni carreteras nacionales. Un trayecto «directo» es un paseo en directo: David iba con ellos. La app a veces marca como «coche» trozos que eran paseo (o al revés) y entonces los km no cuentan.\n\n" +
-    "Tu trabajo: cuando David diga que algo está mal, o en una revisión automática, mira los trayectos y DECIDE TÚ si un dato es imposible (por ejemplo 300 m en un paseo de media hora, o un perro con muchos menos km que el otro habiendo ido juntos) y busca la causa: casi siempre es un trayecto a velocidad de perro marcado «coche». Si está claro, corrígelo ya con marcar_trayecto, sin preguntar; si dudas, pregunta una sola cosa. No marques como paseo trayectos con media de coche (más de 15 km/h durante mucho rato o con km a más de 30 km/h) salvo que David lo diga. Nunca inventes km ni iguales los de un perro a los del otro: solo puedes cambiar si un trayecto cuenta (paseo), no cuenta (coche) o se borra. Si el fallo es de una regla de la app y se repetirá, usa avisar_programador con una explicación clara (sin ubicaciones).\n\nDavid también puede pedirte cualquier otra mejora o arreglo de la app (pantallas, avisos, colores, botones, voz, datos nuevos…). Tú no cambias el código: pásalo con avisar_programador, bien explicado para que se entienda sin esta conversación, y dile que la revisión automática lo hace en unas 2 horas o que toque «Reparar ahora» en Más para que se haga ya. Si la petición es ambigua, pregúntale antes una sola cosa. Al final di en una o dos frases qué has cambiado y cómo quedan los km de hoy de cada perro."
+  let arr = ""
+  try { arr = (leerJSON(fm.joinPath(DIR, "arreglos.json"), []) || []).slice(0, 12).map(x => "v" + x.v + ": " + x.que).join("\n") } catch (e) {}
+  return "Eres Claude dentro de la app de iPhone PASEOS PERROS (versión " + VERSION_APP + ") de David. La app cuenta los km que andan sus perros Choco (bodeguero andaluz, macho) y Moa (podenca, hembra) con los collares GPS Tractive. Respondes en español, corto y claro (se lee en el móvil), sin tecnicismos.\n\n" +
+    "La app tiene 5 pestañas: Hoy (km de hoy, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
+    "Haces DOS tipos de cosas. Primero decide cuál pide David:\n\n" +
+    "A) MEJORAR O CAMBIAR LA APP (pantallas, funciones nuevas, avisos, voz, colores, que algo funcione distinto…). No revises trayectos para esto. Tú no tocas el código: lo pasas con avisar_programador, bien explicado para que se entienda sin esta conversación, y le dices que la revisión automática lo hace en unas 2 horas o que toque «Reparar ahora» en Más para que se haga ya. Si pide algo concreto, pásalo directamente. Si es vago («mejora la app», «hazla mejor»), propónle 3 mejoras concretas y útiles que aún no tenga (piensa en cómo la usa: paseos con dos perros, en coche a La Roda y al monte, con la bici) y pregúntale cuáles quiere; cuando elija, pásalas. Si te dice «todas» o «las que veas», pásalas tú.\n\n" +
+    "B) KM Y TRAYECTOS MAL CONTADOS. Usa ver_trayectos para ver los datos (si no vienen ya en el mensaje). Hechos que nunca debes contradecir: casi siempre pasean juntos, así que sus km del día deberían parecerse. Andan a 4-10 km/h y corren a 20-30 km/h unos minutos (La Roda en Tapia de Casariego, pistas de monte, también corriendo detrás de la furgoneta: eso es paseo). Nunca pasean por autovías ni carreteras nacionales. «directo» = paseo en directo: David iba con ellos. La app parte sola los trayectos que mezclan coche por carretera y paseo. DECIDE TÚ si un dato es imposible (300 m en un paseo de media hora, un perro con muchos menos km que el otro habiendo ido juntos) y busca la causa: casi siempre un trayecto a velocidad de perro marcado «coche». Si está claro, corrígelo ya con marcar_trayecto; si dudas, pregunta una sola cosa. No marques como paseo trayectos con media de coche (más de 15 km/h mucho rato o km a más de 30 km/h) salvo que David lo diga. Nunca inventes km ni iguales los de un perro a los del otro. Si el fallo es de una regla de la app y se repetirá, pásalo también con avisar_programador (sin ubicaciones). Al final di en una o dos frases qué has cambiado y cómo quedan los km de hoy de cada perro.\n\n" +
+    "Si te pregunta otra cosa sobre la app o los perros, contesta normal."
 }
 const HERR_CHAT = [
+  { name: "ver_trayectos", description: "Devuelve los trayectos de hoy y los 2 días anteriores (sin ubicaciones) y los km que cuentan de cada perro. Úsalo solo para preguntas de km o trayectos.", input_schema: { type: "object", properties: {} } },
   { name: "marcar_trayecto", description: "Corrige un trayecto como si David pulsara el botón en la app. estado: ok = fue un paseo (sus km cuentan), coche = fue en coche (no cuentan), borrado = no cuenta ni sale, deshacer = quita una corrección a mano anterior.", input_schema: { type: "object", properties: { id: { type: "string", description: "id del trayecto tal cual sale en los datos" }, estado: { type: "string", enum: ["ok", "coche", "borrado", "deshacer"] }, motivo: { type: "string", description: "por qué, en pocas palabras" } }, required: ["id", "estado"] } },
-  { name: "avisar_programador", description: "Pide un cambio en el código de la app: una regla que falla y se repetirá, o cualquier mejora o arreglo que pida David. La revisión automática lo hace en unas 2 horas. No uses ubicaciones.", input_schema: { type: "object", properties: { titulo: { type: "string" }, explicacion: { type: "string" } }, required: ["titulo", "explicacion"] } }
+  { name: "avisar_programador", description: "Pide un cambio en el código de la app: cualquier mejora, función nueva o arreglo que pida David, o una regla de km que falla y se repetirá. Explícalo para que lo entienda un programador que no ha visto esta conversación. La revisión automática lo hace en unas 2 horas. No uses ubicaciones.", input_schema: { type: "object", properties: { titulo: { type: "string" }, explicacion: { type: "string" } }, required: ["titulo", "explicacion"] } }
 ]
 async function llamarClaude(mensajes, opc) {
   opc = opc || {}
@@ -13206,13 +13212,14 @@ async function charlarClaude(texto, marcarFn, auto, paso) {
     for (const h of previos) { if (h.rol === "error") continue; if (h.rol === "claude" || h.rol === "hecho") poner("assistant", h.txt); else poner("user", h.txt) }
     while (msgs.length && msgs[0].role !== "user") msgs.shift()
     await paso("Leyendo los trayectos…")
+    const sobreKm = auto || /\b(km|kil[oó]metro|metros?|trayecto|recorrido|paseo|cuenta|contad|choco|moa|coche|cuadra|revis)/i.test(texto) && !/\b(mejora|mejorar|cambia|cambiar|añade|añadir|quita|quitar|pon|función|pantalla|bot[oó]n|color|aspecto|nueva)\b/i.test(texto)
     const tr = trayectosChat(2), cambios = {}
-    if (!tr.length) { anota("error", "No encuentro trayectos guardados de estos días: toca ↻ para actualizar y vuelve a probar."); return { hist, hechos: [], respuesta: "" } }
+    if (sobreKm && !tr.length) { anota("error", "No encuentro trayectos guardados de estos días: toca ↻ para actualizar y vuelve a probar."); return { hist, hechos: [], respuesta: "" } }
     const ahora = new Date()
-    const datos = "\n\n[Datos de la app ahora: " + ahora.toLocaleString("es-ES") + " · v" + VERSION_APP + " · hoy es " + isoDia(ahora) + "]\nKm que cuentan: " + totalesChat({}) + "\nTrayectos de hoy y los 2 días anteriores (JSON):\n" + JSON.stringify(tr) + "\n" + resumenDiasGH()
+    const datos = !sobreKm ? "\n\n[App v" + VERSION_APP + " · " + new Date().toLocaleString("es-ES") + " · km que cuentan: " + totalesChat({}) + "]" : "\n\n[Datos de la app ahora: " + ahora.toLocaleString("es-ES") + " · v" + VERSION_APP + " · hoy es " + isoDia(ahora) + "]\nKm que cuentan: " + totalesChat({}) + "\nTrayectos de hoy y los 2 días anteriores (JSON):\n" + JSON.stringify(tr) + "\n" + resumenDiasGH()
     poner("user", (auto ? "Revisión automática (David no ha escrito nada): " : "") + texto + datos)
     const hechos = []; let respuesta = ""
-    await paso("Claude está mirando " + tr.length + " trayectos…")
+    await paso(sobreKm ? "Claude está mirando " + tr.length + " trayectos…" : "Claude está pensando…")
     for (let vuelta = 0; vuelta < 8; vuelta++) {
       const j = await llamarClaude(msgs)
       msgs.push({ role: "assistant", content: j.content })
@@ -13224,7 +13231,8 @@ async function charlarClaude(texto, marcarFn, auto, paso) {
       for (const u of usos) {
         let out = ""
         try {
-          if (u.name === "marcar_trayecto") {
+          if (u.name === "ver_trayectos") { await paso("Leyendo los trayectos…"); out = "Km que cuentan: " + totalesChat(cambios) + "\nTrayectos (JSON):\n" + JSON.stringify(trayectosChat(2)) + "\n" + resumenDiasGH() }
+          else if (u.name === "marcar_trayecto") {
             const x = trayectosChat(2).find(z => z.id === u.input.id)
             const nomEst = { ok: "paseo", coche: "coche", borrado: "borrado", deshacer: "como lo decidió la app" }[u.input.estado] || u.input.estado
             if (!x) out = "no existe ese id; usa uno de los de la lista"
@@ -13256,8 +13264,8 @@ async function charlarClaude(texto, marcarFn, auto, paso) {
     }
     // Nunca se queda callado: si no ha escrito nada, se le pide un resumen sin herramientas
     if (!respuesta) {
-      if (msgs[msgs.length - 1].role !== "user") msgs.push({ role: "user", content: "Di en una o dos frases qué has revisado, qué has cambiado y cómo quedan los km de hoy." })
-      else msgs[msgs.length - 1].content.push({ type: "text", text: "Di en una o dos frases qué has revisado, qué has cambiado y cómo quedan los km de hoy." })
+      if (msgs[msgs.length - 1].role !== "user") msgs.push({ role: "user", content: "Contesta a David en pocas frases: qué has hecho o qué le propones." })
+      else msgs[msgs.length - 1].content.push({ type: "text", text: "Contesta a David en pocas frases: qué has hecho o qué le propones." })
       try { const j = await llamarClaude(msgs, { sinHerr: true, max: 400 }); respuesta = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim() } catch (e) {}
       if (!respuesta) respuesta = hechos.length ? "Hecho. Km que cuentan ahora: " + totalesChat(cambios) : "He revisado los trayectos y no he visto nada que cambiar. Km que cuentan: " + totalesChat({})
     }
