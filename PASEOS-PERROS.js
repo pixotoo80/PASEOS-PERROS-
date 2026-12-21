@@ -13149,7 +13149,7 @@ async function charlarClaude(texto, marcarFn, auto) {
 }
 async function pedirClaveClaude() {
   const a = new Alert(); a.title = "Clave de Claude"
-  a.message = "Para hablar con Claude dentro de la app hace falta una clave de API de Anthropic (se paga aparte del plan de Claude; cada conversación cuesta céntimos).\n\nCréala en console.anthropic.com › API Keys, cópiala y pégala aquí. Se guarda solo en este iPhone (Llavero)."
+  a.message = "Para hablar con Claude dentro de la app hace falta una clave de API de Anthropic (se paga aparte del plan de Claude; cada conversación cuesta céntimos).\n\nCréala en platform.claude.com/settings/keys (botón «Create key»), cópiala y pégala aquí. Antes hay que poner algo de saldo en Billing. Se guarda solo en este iPhone (Llavero)."
   a.addSecureTextField("sk-ant-…", ""); a.addAction("Guardar"); if (Keychain.contains(KC_CLAUDE)) a.addDestructiveAction("Quitar la clave"); a.addCancelAction("Cancelar")
   const i = await a.presentAlert()
   if (i === 0) { const k = a.textFieldValue(0).trim(); if (k) { Keychain.set(KC_CLAUDE, k); return "🔑 Clave guardada" } }
