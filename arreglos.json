@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-21",
+"v": "142",
+"que": "El Claude del chat ya lo hace todo: contesta cualquier pregunta sobre la app leyendo su código y la programa él mismo (prepara el cambio, comprueba que no rompe nada y publica la versión nueva)"
+},
+{
+"fecha": "2026-12-21",
 "v": "141",
 "que": "El Claude del chat ya distingue: si le pides mejorar la app, no se pone a revisar recorridos; te propone mejoras concretas o pasa tu petición para que se haga. Arriba del chat sale la versión que tienes"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-18",
 "v": "106",
 "que": "El Duelo sale más arriba: en Hoy, justo debajo de los km de cada uno, y en Actividad, debajo del resumen"
-},
-{
-"fecha": "2026-12-18",
-"v": "105",
-"que": "Pantalla más cuidada: la tarjeta de km de hoy ya no se corta, los títulos se leen enteros, los textos nombran bien la pestaña «Más» y el Duelo sale también en Actividad"
 }
 ]

@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "141"
+const VERSION_APP = "142"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -11972,7 +11972,7 @@ window.chatPintar = function (r) {
   } catch (e) {}
   return 'ok';
 };
-window.chatPaso = function (t) { try { var p = $('chatPiensa'); if (p) p.textContent = '⏳ ' + t; else $('chatEst').textContent = t; } catch (e) {} return 'ok'; };
+window.chatPaso = function (t) { try { if (CHAT_VIGIA) { clearTimeout(CHAT_VIGIA); CHAT_VIGIA = setTimeout(chatVigia, 300000); } var p = $('chatPiensa'); if (p) p.textContent = '⏳ ' + t; else $('chatEst').textContent = t; } catch (e) {} return 'ok'; };
 window.chatMarcar = function (id, estado) {
   try {
     var x = (D.paseos || []).filter(function (p) { return p.perro + '|' + p.inicio === id; })[0];
@@ -11981,13 +11981,14 @@ window.chatMarcar = function (id, estado) {
     return 'hecho';
   } catch (e) { return 'sin pantalla'; }
 };
+function chatVigia() { CHAT_OCUPADO = false; CHAT_VIGIA = null; $('chatEnv').disabled = false; $('chatEnv').textContent = 'Enviar'; var p = $('chatPiensa'); if (p) p.textContent = '⚠️ Claude tarda demasiado. Si no contesta, vuelve a enviarlo.'; }
 function chatMandar(txt) {
   if (CHAT_OCUPADO || !txt) return;
   CHAT_OCUPADO = true;
   var l = $('chatLista'); l.insertAdjacentHTML('beforeend', '<div class="chatM yo">' + esc(txt) + '</div><div class="chatM auto" id="chatPiensa">⏳ Mandando a Claude…</div>'); l.scrollTop = l.scrollHeight;
   $('chatEnv').disabled = true; $('chatEnv').textContent = '…'; $('chatEst').textContent = '';
   COLA.push({ tipo: 'chat', txt: txt });
-  CHAT_VIGIA = setTimeout(function () { CHAT_OCUPADO = false; $('chatEnv').disabled = false; $('chatEnv').textContent = 'Enviar'; var p = $('chatPiensa'); if (p) p.textContent = '⚠️ Claude tarda demasiado. Si no contesta, vuelve a enviarlo.'; }, 180000);
+  CHAT_VIGIA = setTimeout(chatVigia, 300000);
 }
 $('chatEnv').onclick = function () { var t = $('chatTxt').value.trim(); if (!t) { $('chatTxt').focus(); return; } $('chatTxt').value = ''; $('chatTxt').blur(); chatMandar(t); };
 Array.prototype.forEach.call(document.querySelectorAll('#chatSug button'), function (b) { b.onclick = function () { chatMandar(b.getAttribute('data-t')); }; });
@@ -13009,7 +13010,7 @@ ${cabeceraLibs(libs)}
 <div class="card"><h2>Histórico <span class="sub" id="histSub"></span></h2><div class="chips infChips" id="histRap" style="margin-bottom:12px"></div><div id="hist"></div></div>
 <div class="pie">Tractive solo da el resumen del día en curso: se guarda cada vez que se abre la app o se actualiza el widget. Con el widget en la pantalla de inicio, el historial se completa solo.<br>El movimiento por horas sale del GPS del collar (en casa, con la zona de ahorro, apenas manda posiciones).</div></div>
 <div id="tabCartilla"><div class="chips" id="cartPerros" style="margin-top:0"></div><div id="cart"></div></div>
-<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="copiaLin" id="copiaLin"></div><div class="card" id="chatCard"><style>#chatCard .chatLista{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}#chatCard .chatM{padding:8px 11px;border-radius:14px;font-size:14px;line-height:1.4;max-width:86%;white-space:pre-wrap;word-wrap:break-word}#chatCard .yo{align-self:flex-end;background:rgba(var(--accRGB),.25)}#chatCard .claude{align-self:flex-start;background:var(--card2)}#chatCard .auto{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .hecho{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .chatFila{display:flex;gap:6px;align-items:flex-end}#chatCard textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:12px;padding:8px 10px;font:inherit;font-size:15px}#chatCard .chatSug{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}#chatCard .chatSug button{flex:0 0 auto;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:16px;padding:6px 11px;font-size:13px}#chatCard .error{align-self:flex-start;font-size:13px;color:#FF8A80;background:rgba(255,80,80,.10)}#chatCard .chatT{display:block;font-size:10px;opacity:.5;margin-top:2px}#chatCard .chatDes{margin-left:6px;border:1px solid var(--line2);background:var(--bg);color:var(--sub);border-radius:8px;padding:2px 8px;font-size:11px;font-weight:700}#chatCard #chatEnv{border:0;border-radius:12px;padding:10px 14px;font-weight:800;background:var(--acc);color:var(--accTxt)}</style><h2 style="margin-bottom:2px">💬 Claude <span class="sub">revisa y corrige los km</span></h2><div id="chatEstado" style="font-size:12px;font-weight:700;margin-bottom:2px">…</div><div class="dim" style="font-size:12px">Cuéntale qué está mal («hoy a Choco le ha contado 300 m») y lo corrige él, o pídele cualquier mejora de la app. Si ve km raros al actualizar, los revisa solo.</div><div class="chatLista" id="chatLista"></div><div class="chatSug" id="chatSug"><button data-t="Hoy a Choco le ha contado muy poco, revísalo">Choco cuenta poco</button><button data-t="Hoy a Moa le ha contado muy poco, revísalo">Moa cuenta poco</button><button data-t="¿Cuántos km llevan hoy y cuadran entre los dos?">¿Cuadran hoy?</button><button data-t="Revisa los km de ayer de los dos">Revisar ayer</button></div><div class="chatFila"><textarea id="chatTxt" rows="2" placeholder="Escribe a Claude…"></textarea><button id="chatEnv">Enviar</button></div><div class="ajHoras" style="margin-top:8px"><button id="chatRev">🔎 Revisar hoy</button><button id="chatClave">🔑 Clave</button><button id="chatBorrar">Borrar</button></div><div class="dim" id="chatEst" style="font-size:12px;margin-top:2px"></div></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🤖 Arreglos automáticos</h2><div><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div><button class="emMapa" id="repYa" style="margin-top:10px;width:100%">🔧 Reparar ahora</button><div class="dim" style="font-size:12px;margin-top:4px">Manda los errores y abre Claude con la orden ya escrita: solo tienes que pulsar enviar.</div><div style="margin-top:12px"><b style="font-size:14px">✅ Arreglados</b><div id="arrLista" class="dim" style="font-size:13px;margin-top:4px">Cargando…</div></div></div><div style="margin-top:14px"><b style="font-size:14px">🧾 Registro de errores</b><div class="dim" style="font-size:12px">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
+<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="copiaLin" id="copiaLin"></div><div class="card" id="chatCard"><style>#chatCard .chatLista{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}#chatCard .chatM{padding:8px 11px;border-radius:14px;font-size:14px;line-height:1.4;max-width:86%;white-space:pre-wrap;word-wrap:break-word}#chatCard .yo{align-self:flex-end;background:rgba(var(--accRGB),.25)}#chatCard .claude{align-self:flex-start;background:var(--card2)}#chatCard .auto{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .hecho{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .chatFila{display:flex;gap:6px;align-items:flex-end}#chatCard textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:12px;padding:8px 10px;font:inherit;font-size:15px}#chatCard .chatSug{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}#chatCard .chatSug button{flex:0 0 auto;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:16px;padding:6px 11px;font-size:13px}#chatCard .error{align-self:flex-start;font-size:13px;color:#FF8A80;background:rgba(255,80,80,.10)}#chatCard .chatT{display:block;font-size:10px;opacity:.5;margin-top:2px}#chatCard .chatDes{margin-left:6px;border:1px solid var(--line2);background:var(--bg);color:var(--sub);border-radius:8px;padding:2px 8px;font-size:11px;font-weight:700}#chatCard #chatEnv{border:0;border-radius:12px;padding:10px 14px;font-weight:800;background:var(--acc);color:var(--accTxt)}</style><h2 style="margin-bottom:2px">💬 Claude <span class="sub">revisa y corrige los km</span></h2><div id="chatEstado" style="font-size:12px;font-weight:700;margin-bottom:2px">…</div><div class="dim" style="font-size:12px">Pregúntale lo que quieras de la app, cuéntale qué está mal («hoy a Choco le ha contado 300 m») o pídele cambios: lee el código, lo programa y publica la versión nueva. Si ve km raros al actualizar, los revisa solo.</div><div class="chatLista" id="chatLista"></div><div class="chatSug" id="chatSug"><button data-t="Hoy a Choco le ha contado muy poco, revísalo">Choco cuenta poco</button><button data-t="Hoy a Moa le ha contado muy poco, revísalo">Moa cuenta poco</button><button data-t="¿Cuántos km llevan hoy y cuadran entre los dos?">¿Cuadran hoy?</button><button data-t="Revisa los km de ayer de los dos">Revisar ayer</button><button data-t="Propón 3 mejoras para la app">Ideas de mejora</button><button data-t="¿Cómo decide la app si un trayecto fue en coche o un paseo?">¿Cómo decide coche/paseo?</button></div><div class="chatFila"><textarea id="chatTxt" rows="2" placeholder="Escribe a Claude…"></textarea><button id="chatEnv">Enviar</button></div><div class="ajHoras" style="margin-top:8px"><button id="chatRev">🔎 Revisar hoy</button><button id="chatClave">🔑 Clave</button><button id="chatBorrar">Borrar</button></div><div class="dim" id="chatEst" style="font-size:12px;margin-top:2px"></div></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🤖 Arreglos automáticos</h2><div><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div><button class="emMapa" id="repYa" style="margin-top:10px;width:100%">🔧 Reparar ahora</button><div class="dim" style="font-size:12px;margin-top:4px">Manda los errores y abre Claude con la orden ya escrita: solo tienes que pulsar enviar.</div><div style="margin-top:12px"><b style="font-size:14px">✅ Arreglados</b><div id="arrLista" class="dim" style="font-size:13px;margin-top:4px">Cargando…</div></div></div><div style="margin-top:14px"><b style="font-size:14px">🧾 Registro de errores</b><div class="dim" style="font-size:12px">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
 <div class="emBtns"><button id="emPerdido" class="emRojo">🆘 Perro perdido</button><button id="emVet">🏥 Veterinarios cerca</button><button id="emSitios">💧 Fuentes y parques</button></div>
 <div id="emPerros"></div><div id="cercaLista"></div></div>
 <div class="card" id="ajCard"><h2>Objetivos y avisos <span class="sub">en este móvil</span></h2><div id="aj"></div></div>
@@ -13156,21 +13157,118 @@ function sistemaChat() {
   try { arr = (leerJSON(fm.joinPath(DIR, "arreglos.json"), []) || []).slice(0, 12).map(x => "v" + x.v + ": " + x.que).join("\n") } catch (e) {}
   return "Eres Claude dentro de la app de iPhone PASEOS PERROS (versión " + VERSION_APP + ") de David. La app cuenta los km que andan sus perros Choco (bodeguero andaluz, macho) y Moa (podenca, hembra) con los collares GPS Tractive. Respondes en español, corto y claro (se lee en el móvil), sin tecnicismos.\n\n" +
     "La app tiene 5 pestañas: Hoy (km de hoy, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
-    "Haces DOS tipos de cosas. Primero decide cuál pide David:\n\n" +
-    "A) MEJORAR O CAMBIAR LA APP (pantallas, funciones nuevas, avisos, voz, colores, que algo funcione distinto…). No revises trayectos para esto. Tú no tocas el código: lo pasas con avisar_programador, bien explicado para que se entienda sin esta conversación, y le dices que la revisión automática lo hace en unas 2 horas o que toque «Reparar ahora» en Más para que se haga ya. Si pide algo concreto, pásalo directamente. Si es vago («mejora la app», «hazla mejor»), propónle 3 mejoras concretas y útiles que aún no tenga (piensa en cómo la usa: paseos con dos perros, en coche a La Roda y al monte, con la bici) y pregúntale cuáles quiere; cuando elija, pásalas. Si te dice «todas» o «las que veas», pásalas tú.\n\n" +
+    "Puedes hacer de todo con la app. Primero decide qué pide David:\n\n" +
+    "A) PREGUNTAS SOBRE LA APP (cómo funciona algo, por qué hace algo, qué hace un botón): mira el código con leer_codigo (busca por palabras de la pantalla o nombres de funciones) y contesta claro, sin tecnicismos ni trozos de código salvo que los pida.\n\n" +
+    "A2) MEJORAR O CAMBIAR LA APP: lo programas tú. Lee antes el código implicado con leer_codigo y, si toca cómo se cuentan los km o qué es coche/paseo, busca el tema en APRENDIZAJES.md. Haz cambios pequeños y exactos con cambiar_codigo, sigue el estilo del código (la pantalla, JS_PANEL, es JavaScript antiguo: var y function, sin «=>» ni comillas invertidas ni «${»). Si David pidió ese cambio concreto, publícalo con publicar_version; si es idea tuya, dile en una o dos frases qué cambiarías y pregunta antes. Si es vago («mejora la app»), propón 3 mejoras concretas que aún no tenga y pregunta cuáles. Reglas fijas: el repositorio es público, nunca escribas coordenadas, direcciones ni datos personales; no toques el inicio de sesión de Tractive, las claves ni autoActualizar; nunca cambies VERSION_ANALISIS (recalcula todo el historial y deja la pantalla en negro); si cambias cómo se decide paseo/coche/km, sube también REGLAS_RECIENTES. Si el cambio es muy grande (más de unos 10 cambios) o toca el directo o la recogida de datos de Tractive, mejor pásalo con avisar_programador para la revisión automática (cada 2 horas, con pruebas en un iPhone simulado). Al terminar dile qué ha cambiado y que cierre y abra la app.\n\n" +
     "B) KM Y TRAYECTOS MAL CONTADOS. Usa ver_trayectos para ver los datos (si no vienen ya en el mensaje). Hechos que nunca debes contradecir: casi siempre pasean juntos, así que sus km del día deberían parecerse. Andan a 4-10 km/h y corren a 20-30 km/h unos minutos (La Roda en Tapia de Casariego, pistas de monte, también corriendo detrás de la furgoneta: eso es paseo). Nunca pasean por autovías ni carreteras nacionales. «directo» = paseo en directo: David iba con ellos. La app parte sola los trayectos que mezclan coche por carretera y paseo. DECIDE TÚ si un dato es imposible (300 m en un paseo de media hora, un perro con muchos menos km que el otro habiendo ido juntos) y busca la causa: casi siempre un trayecto a velocidad de perro marcado «coche». Si está claro, corrígelo ya con marcar_trayecto; si dudas, pregunta una sola cosa. No marques como paseo trayectos con media de coche (más de 15 km/h mucho rato o km a más de 30 km/h) salvo que David lo diga. Nunca inventes km ni iguales los de un perro a los del otro. Si el fallo es de una regla de la app y se repetirá, pásalo también con avisar_programador (sin ubicaciones). Al final di en una o dos frases qué has cambiado y cómo quedan los km de hoy de cada perro.\n\n" +
-    "Si te pregunta otra cosa sobre la app o los perros, contesta normal."
+    "Si te pregunta otra cosa sobre los perros, contesta normal."
 }
 const HERR_CHAT = [
+  { name: "leer_codigo", description: "Lee el código de la app desde GitHub (la versión publicada más tus cambios sin publicar). Con «buscar» devuelve las líneas que contienen ese texto (con su número); con «desde»/«hasta», esas líneas enteras (máx. 300). Archivos: PASEOS-PERROS.js (todo: script y pantalla), APRENDIZAJES.md (lecciones de cambios anteriores: léelas antes de tocar reglas de km), REPARAR.md, arreglos.json, version.txt.", input_schema: { type: "object", properties: { archivo: { type: "string" }, buscar: { type: "string" }, desde: { type: "integer" }, hasta: { type: "integer" } } } },
+  { name: "cambiar_codigo", description: "Cambia un trozo exacto de un archivo en la copia de trabajo (no publica). «viejo» debe salir una sola vez y ser idéntico al código actual (cópialo de leer_codigo). Comprueba la sintaxis del script y de la pantalla: si algo se rompe, no se aplica.", input_schema: { type: "object", properties: { archivo: { type: "string" }, viejo: { type: "string" }, nuevo: { type: "string" } }, required: ["viejo", "nuevo"] } },
+  { name: "publicar_version", description: "Publica los cambios de la copia como versión nueva: sube el número de versión, apunta el arreglo en arreglos.json y la lección en APRENDIZAJES.md y lo sube a GitHub. La app se actualiza sola al abrirla.", input_schema: { type: "object", properties: { que: { type: "string", description: "frase corta y sencilla para David, sin tecnicismos (sale en «Arreglados»)" }, aprendizaje: { type: "string", description: "para APRENDIZAJES.md: qué se cambió, dónde y por qué" } }, required: ["que"] } },
+  { name: "descartar_cambios", description: "Tira los cambios sin publicar de la copia de trabajo.", input_schema: { type: "object", properties: {} } },
   { name: "ver_trayectos", description: "Devuelve los trayectos de hoy y los 2 días anteriores (sin ubicaciones) y los km que cuentan de cada perro. Úsalo solo para preguntas de km o trayectos.", input_schema: { type: "object", properties: {} } },
   { name: "marcar_trayecto", description: "Corrige un trayecto como si David pulsara el botón en la app. estado: ok = fue un paseo (sus km cuentan), coche = fue en coche (no cuentan), borrado = no cuenta ni sale, deshacer = quita una corrección a mano anterior.", input_schema: { type: "object", properties: { id: { type: "string", description: "id del trayecto tal cual sale en los datos" }, estado: { type: "string", enum: ["ok", "coche", "borrado", "deshacer"] }, motivo: { type: "string", description: "por qué, en pocas palabras" } }, required: ["id", "estado"] } },
   { name: "avisar_programador", description: "Pide un cambio en el código de la app: cualquier mejora, función nueva o arreglo que pida David, o una regla de km que falla y se repetirá. Explícalo para que lo entienda un programador que no ha visto esta conversación. La revisión automática lo hace en unas 2 horas. No uses ubicaciones.", input_schema: { type: "object", properties: { titulo: { type: "string" }, explicacion: { type: "string" } }, required: ["titulo", "explicacion"] } }
 ]
+// v142: el Claude del chat puede leer el código de la app (para contestar cualquier pregunta) y cambiarlo él mismo:
+// cambia una copia, comprueba la sintaxis del script y del panel, y al publicar sube el script, arreglos.json,
+// APRENDIZAJES.md y por último version.txt (así la app solo se actualiza cuando todo está arriba). Si la versión nueva
+// no abre, la app vuelve sola a la anterior (autoActualizar / F_PREV).
+const ARCH_CODIGO = ["PASEOS-PERROS.js", "APRENDIZAJES.md", "REPARAR.md", "arreglos.json", "version.txt"]
+let CODIGO = {} // ruta → { txt, sha, orig }
+async function ghLeerArchivo(ruta) {
+  const tok = Keychain.contains(KC_GH) ? Keychain.get(KC_GH) : null
+  let sha = null, txt = null
+  if (tok) {
+    try { const m = await ghPeticion("GET", "/repos/" + GH_REPO + "/contents/" + ruta + "?ref=main", null, tok); if (m.st === 200 && m.j) sha = m.j.sha } catch (e) {}
+    try {
+      const r = new Request("https://api.github.com/repos/" + GH_REPO + "/contents/" + ruta + "?ref=main"); r.timeoutInterval = 60
+      r.headers = { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github.raw", "X-GitHub-Api-Version": "2022-11-28" }
+      const t = await r.loadString(); if (r.response && r.response.statusCode === 200) txt = t
+    } catch (e) {}
+  }
+  if (txt == null) { const r = new Request(GH_RAW + ruta + "?t=" + Date.now()); r.timeoutInterval = 60; txt = await r.loadString(); if (r.response && r.response.statusCode !== 200) throw new Error("no se pudo leer " + ruta) }
+  return { txt, sha }
+}
+async function copiaCodigo(ruta) {
+  if (ARCH_CODIGO.indexOf(ruta) < 0) throw new Error("solo se pueden leer: " + ARCH_CODIGO.join(", "))
+  if (!CODIGO[ruta]) { const a = await ghLeerArchivo(ruta); CODIGO[ruta] = { txt: a.txt, sha: a.sha, orig: a.txt } }
+  return CODIGO[ruta]
+}
+function cambiosPendientes() { return Object.keys(CODIGO).filter(k => CODIGO[k].txt !== CODIGO[k].orig) }
+function comprobarScript(txt) {
+  if (txt.length < 200000) return "el script ha quedado demasiado corto"
+  if (txt.indexOf("TRACTIVE KM") < 0) return "falta «TRACTIVE KM»"
+  if (!/Script\.complete\(\)\s*$/.test(txt.trim() + "\n")) return "el script ya no acaba en Script.complete()"
+  if (!/const VERSION_APP = "\d+"/.test(txt)) return "falta VERSION_APP"
+  try { const AF = Object.getPrototypeOf(async function () {}).constructor; new AF(txt) } catch (e) { return "error de sintaxis en el script: " + e.message }
+  const iP = txt.indexOf("JS_PANEL"), jP = txt.indexOf("String.raw`", iP) + 11, kP = txt.indexOf("`", jP)
+  if (iP < 0 || jP < 11 || kP < 0) return "no encuentro JS_PANEL"
+  try { new Function(txt.slice(jP, kP)) } catch (e) { return "error de sintaxis en la pantalla (JS_PANEL): " + e.message }
+  return ""
+}
+function lineasNum(txt, a, b) { const l = txt.split("\n"); a = Math.max(1, a | 0); b = Math.min(l.length, b | 0); let o = "", n = 0; for (let i = a; i <= b; i++) { const s = i + ": " + l[i - 1] + "\n"; if (n + s.length > 40000) { o += "… (cortado: pide menos líneas)\n"; break } o += s; n += s.length } return o }
+async function herrLeerCodigo(inp) {
+  const ruta = inp.archivo || "PASEOS-PERROS.js", c = await copiaCodigo(ruta), l = c.txt.split("\n")
+  if (inp.buscar) {
+    const q = String(inp.buscar).toLowerCase(), r = []
+    for (let i = 0; i < l.length && r.length < 40; i++) if (l[i].toLowerCase().indexOf(q) >= 0) r.push((i + 1) + ": " + (l[i].length > 300 ? l[i].slice(0, 300) + " …(línea larga: léela con desde/hasta)" : l[i]))
+    return ruta + " (" + l.length + " líneas) · «" + inp.buscar + "»: " + (r.length ? r.length + (r.length === 40 ? "+" : "") + " líneas\n" + r.join("\n") : "nada")
+  }
+  const a = inp.desde || 1, b = inp.hasta || Math.min(l.length, a + 120)
+  if (b - a > 300) return "pide como mucho 300 líneas de una vez"
+  return ruta + " (" + l.length + " líneas)\n" + lineasNum(c.txt, a, b)
+}
+async function herrCambiarCodigo(inp) {
+  const ruta = inp.archivo || "PASEOS-PERROS.js", c = await copiaCodigo(ruta)
+  const viejo = String(inp.viejo || ""), nuevo = String(inp.nuevo == null ? "" : inp.nuevo)
+  if (!viejo) return "falta «viejo» (el texto exacto que hay ahora)"
+  const n = c.txt.split(viejo).length - 1
+  if (n !== 1) return n ? "ese texto sale " + n + " veces: coge más texto alrededor para que sea único" : "no encuentro ese texto exacto (léelo antes con leer_codigo y cópialo igual, con espacios)"
+  if (/\b4[0-3]\.\d{4,}|-[3-8]\.\d{4,}/.test(nuevo) && !/\b4[0-3]\.\d{4,}|-[3-8]\.\d{4,}/.test(viejo)) return "parece que el cambio lleva coordenadas: el repositorio es público, no se pueden subir"
+  const t = c.txt.replace(viejo, () => nuevo)
+  if (ruta === "PASEOS-PERROS.js") { const e = comprobarScript(t); if (e) return "NO aplicado: " + e }
+  if (ruta === "arreglos.json") { try { JSON.parse(t) } catch (e) { return "NO aplicado: arreglos.json dejaría de ser JSON válido" } }
+  c.txt = t
+  return "aplicado en la copia (sin publicar). Archivos con cambios: " + cambiosPendientes().join(", ")
+}
+async function herrPublicar(inp) {
+  const pend = cambiosPendientes()
+  if (!pend.length) return "no hay cambios que publicar"
+  if (!Keychain.contains(KC_GH)) return "no hay clave de GitHub en la app (Más › Arreglos automáticos)"
+  const tok = Keychain.get(KC_GH)
+  const sc = await copiaCodigo("PASEOS-PERROS.js")
+  // ¿ha cambiado algo arriba desde que se leyó? (la revisión automática también sube versiones)
+  const m0 = await ghPeticion("GET", "/repos/" + GH_REPO + "/contents/PASEOS-PERROS.js?ref=main", null, tok)
+  if (m0.st === 200 && sc.sha && m0.j.sha !== sc.sha) { CODIGO = {}; return "mientras tanto se ha subido otra versión: he descartado la copia. Vuelve a leer el código y repite los cambios encima de la versión nueva" }
+  const vAct = +((sc.txt.match(/const VERSION_APP = "(\d+)"/) || [])[1] || VERSION_APP), vN = String(vAct + 1)
+  sc.txt = sc.txt.replace(/const VERSION_APP = "\d+"/, 'const VERSION_APP = "' + vN + '"')
+  const e = comprobarScript(sc.txt); if (e) return "NO publicado: " + e
+  const hoy = isoDia(new Date()), que = String(inp.que || "Cambio hecho desde el chat de la app").slice(0, 220)
+  const arr = await copiaCodigo("arreglos.json"); let l = []; try { l = JSON.parse(arr.txt) } catch (er) {}
+  l.unshift({ fecha: hoy, v: vN, que }); arr.txt = JSON.stringify(l.slice(0, 40), null, 0).replace(/\},\{/g, "},\n{")
+  const apr = await copiaCodigo("APRENDIZAJES.md")
+  apr.txt = apr.txt.replace(/\s*$/, "\n") + "- " + hoy.split("-").reverse().join("/") + " · v" + vN + " · Desde el chat de la app (Claude, a petición de David): " + String(inp.aprendizaje || que).replace(/\n/g, " ").slice(0, 600) + "\n"
+  const ver = await copiaCodigo("version.txt"); ver.txt = vN + "\n"
+  const orden = ["PASEOS-PERROS.js", "arreglos.json", "APRENDIZAJES.md", "version.txt"]
+  for (const ruta of orden) {
+    const c = CODIGO[ruta]; if (!c || c.txt === c.orig) continue
+    const body = { message: "v" + vN + ": " + que + " (desde el chat de la app)", content: Data.fromString(c.txt).toBase64String(), branch: "main" }
+    if (c.sha) body.sha = c.sha
+    const r = await ghPeticion("PUT", "/repos/" + GH_REPO + "/contents/" + ruta, body, tok)
+    if (r.st === 403 || r.st === 404) return "GitHub no deja escribir (" + r.st + "): la clave de GitHub necesita también el permiso «Contents: Read and write». Se cambia en github.com › Settings › Developer settings › Fine-grained tokens › la clave de PASEOS PERROS, y luego en Más › Arreglos automáticos › Cambiar clave." + (ruta !== orden[0] ? " OJO: parte ya se subió; avisa con avisar_programador." : "")
+    if (r.st !== 200 && r.st !== 201) return "GitHub respondió " + r.st + " al subir " + ruta + (ruta !== orden[0] ? ". Parte ya se subió: avisa con avisar_programador para que lo termine la revisión automática." : "")
+    c.sha = r.j && r.j.content ? r.j.content.sha : c.sha; c.orig = c.txt
+  }
+  return "publicada la v" + vN + ". La app se actualiza sola al cerrarla y abrirla (puede hacer falta abrirla dos veces). Si la versión nueva no abre, vuelve sola a la anterior."
+}
 async function llamarClaude(mensajes, opc) {
   opc = opc || {}
-  const r = new Request("https://api.anthropic.com/v1/messages"); r.method = "POST"; r.timeoutInterval = 120
+  const r = new Request("https://api.anthropic.com/v1/messages"); r.method = "POST"; r.timeoutInterval = 180
   r.headers = { "x-api-key": Keychain.get(KC_CLAUDE), "anthropic-version": "2023-06-01", "content-type": "application/json" }
-  const cuerpo = { model: MODELO_CHAT, max_tokens: opc.max || 2000, system: sistemaChat(), messages: mensajes }
+  const cuerpo = { model: MODELO_CHAT, max_tokens: opc.max || 8000, system: sistemaChat(), messages: mensajes }
   if (!opc.sinHerr) cuerpo.tools = HERR_CHAT
   r.body = JSON.stringify(cuerpo)
   let j = null, txt = ""
@@ -13211,16 +13309,16 @@ async function charlarClaude(texto, marcarFn, auto, paso) {
     const poner = (role, txt) => { if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += "\n" + txt; else msgs.push({ role, content: txt }) }
     for (const h of previos) { if (h.rol === "error") continue; if (h.rol === "claude" || h.rol === "hecho") poner("assistant", h.txt); else poner("user", h.txt) }
     while (msgs.length && msgs[0].role !== "user") msgs.shift()
-    await paso("Leyendo los trayectos…")
-    const sobreKm = auto || /\b(km|kil[oó]metro|metros?|trayecto|recorrido|paseo|cuenta|contad|choco|moa|coche|cuadra|revis)/i.test(texto) && !/\b(mejora|mejorar|cambia|cambiar|añade|añadir|quita|quitar|pon|función|pantalla|bot[oó]n|color|aspecto|nueva)\b/i.test(texto)
+    const sobreKm = auto || /\b(km|kil[oó]metro|metros?|trayecto|recorrido|paseo|cuenta|contad|choco|moa|coche|cuadra|revis)/i.test(texto) && !/\b(mejora|mejorar|cambia|cambiar|añade|añadir|quita|quitar|pon|función|pantalla|bot[oó]n|color|aspecto|nueva|c[oó]digo|programa|c[oó]mo funciona|por qu[eé])\b/i.test(texto)
     const tr = trayectosChat(2), cambios = {}
     if (sobreKm && !tr.length) { anota("error", "No encuentro trayectos guardados de estos días: toca ↻ para actualizar y vuelve a probar."); return { hist, hechos: [], respuesta: "" } }
     const ahora = new Date()
     const datos = !sobreKm ? "\n\n[App v" + VERSION_APP + " · " + new Date().toLocaleString("es-ES") + " · km que cuentan: " + totalesChat({}) + "]" : "\n\n[Datos de la app ahora: " + ahora.toLocaleString("es-ES") + " · v" + VERSION_APP + " · hoy es " + isoDia(ahora) + "]\nKm que cuentan: " + totalesChat({}) + "\nTrayectos de hoy y los 2 días anteriores (JSON):\n" + JSON.stringify(tr) + "\n" + resumenDiasGH()
-    poner("user", (auto ? "Revisión automática (David no ha escrito nada): " : "") + texto + datos)
+    const pend = cambiosPendientes()
+    poner("user", (auto ? "Revisión automática (David no ha escrito nada): " : "") + texto + datos + (pend.length ? "\n[Cambios de código sin publicar en: " + pend.join(", ") + "]" : ""))
     const hechos = []; let respuesta = ""
     await paso(sobreKm ? "Claude está mirando " + tr.length + " trayectos…" : "Claude está pensando…")
-    for (let vuelta = 0; vuelta < 8; vuelta++) {
+    for (let vuelta = 0; vuelta < 30; vuelta++) {
       const j = await llamarClaude(msgs)
       msgs.push({ role: "assistant", content: j.content })
       const txt = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim()
@@ -13231,7 +13329,14 @@ async function charlarClaude(texto, marcarFn, auto, paso) {
       for (const u of usos) {
         let out = ""
         try {
-          if (u.name === "ver_trayectos") { await paso("Leyendo los trayectos…"); out = "Km que cuentan: " + totalesChat(cambios) + "\nTrayectos (JSON):\n" + JSON.stringify(trayectosChat(2)) + "\n" + resumenDiasGH() }
+          if (u.name === "leer_codigo") { await paso("Leyendo el código" + (u.input.buscar ? " («" + String(u.input.buscar).slice(0, 30) + "»)" : "") + "…"); out = await herrLeerCodigo(u.input || {}) }
+          else if (u.name === "cambiar_codigo") { await paso("Cambiando el código…"); out = await herrCambiarCodigo(u.input || {}); if (/^aplicado/.test(out)) anota("hecho", "✏️ Cambio preparado en " + (u.input.archivo || "el script") + " (sin publicar)") }
+          else if (u.name === "descartar_cambios") { CODIGO = {}; out = "descartados"; anota("hecho", "🗑 Cambios sin publicar descartados") }
+          else if (u.name === "publicar_version") {
+            await paso("Comprobando y publicando la versión nueva…"); out = await herrPublicar(u.input || {})
+            if (/^publicada/.test(out)) { const h = "🚀 " + out.split(".")[0].replace("publicada", "Publicada") + ": " + String(u.input.que || ""); hechos.push(h); anota("hecho", h) } else anota("error", "No se ha publicado: " + out)
+          }
+          else if (u.name === "ver_trayectos") { await paso("Leyendo los trayectos…"); out = "Km que cuentan: " + totalesChat(cambios) + "\nTrayectos (JSON):\n" + JSON.stringify(trayectosChat(2)) + "\n" + resumenDiasGH() }
           else if (u.name === "marcar_trayecto") {
             const x = trayectosChat(2).find(z => z.id === u.input.id)
             const nomEst = { ok: "paseo", coche: "coche", borrado: "borrado", deshacer: "como lo decidió la app" }[u.input.estado] || u.input.estado
@@ -13400,7 +13505,7 @@ async function enviarErroresGH(forzar) {
 async function ghConfigurar() {
   const a = new Alert()
   a.title = "Arreglo automático de errores"
-  a.message = "Pega la clave de GitHub (fine-grained token) con permiso «Issues: lectura y escritura» solo en el repositorio PASEOS-PERROS-. Se guarda en el llavero del iPhone."
+  a.message = "Pega la clave de GitHub (fine-grained token) con permisos «Issues» y «Contents» de lectura y escritura, solo en el repositorio PASEOS-PERROS- (con Contents, el Claude del chat puede programar la app). Se guarda en el llavero del iPhone."
   a.addSecureTextField("github_pat_…", "")
   a.addAction("Guardar"); a.addCancelAction("Cancelar")
   if (await a.presentAlert() < 0) return { msg: "" }
