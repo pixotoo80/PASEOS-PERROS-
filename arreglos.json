@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-22",
+"v": "152",
+"que": "En la cartilla, el botón «+ Dada» de las desparasitaciones ya funciona siempre (antes podía no hacer nada si habías dejado a medias el cambio de tareas en Hoy)"
+},
+{
+"fecha": "2026-12-22",
 "v": "151",
 "que": "El Histórico de Salud y «Últimos avisos» de Más ya no se pliegan a la vez: cada uno se abre y se cierra por su cuenta"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "116",
 "que": "Tus km del Garmin: la app ya entiende km o solo pasos que llegan del Atajo, y explica paso a paso cómo pasarlos desde Garmin Connect y Salud"
-},
-{
-"fecha": "2026-12-19",
-"v": "115",
-"que": "Si cerrabas la app justo al terminar un paseo, al volver ya no te pregunta si quieres seguir un paseo que ya habías terminado, y los km de ese paseo no se ponen a cero"
 }
 ]

@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "151"
+const VERSION_APP = "152"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -12504,7 +12504,7 @@ function pintarCartilla() {
   h += '<div class="card" id="cartDesp"><h2>Desparasitaciones <span class="sub">' + (c.trat.length ? c.trat.length + ' apuntadas' : 'ninguna apuntada') + '</span></h2>' +
     '<div class="cChips" id="tChips">' + [['Interna', 90], ['Externa', 30], ['Collar antiparasitario', 240], ['Otro', 30]].map(function (t) { return '<button data-tt="' + t[0] + '" data-tc="' + t[1] + '">' + t[0] + '</button>'; }).join('') + '</div>' +
     '<div class="cAdd"><input id="tT" placeholder="Tipo (interna, externa…)"><input id="tP" placeholder="Producto (opcional)"></div>' +
-    '<div class="cAdd"><input type="date" id="tF" value="' + hoyIso() + '"><label class="cLbl">cada</label><input type="number" inputmode="numeric" id="tC" value="90" style="max-width:70px"><label class="cLbl">días</label><button id="tAdd">+ Dada</button></div>' +
+    '<div class="cAdd"><input type="date" id="tF" value="' + hoyIso() + '"><label class="cLbl">cada</label><input type="number" inputmode="numeric" id="tC" value="90" style="max-width:70px"><label class="cLbl">días</label><button id="tratAdd">+ Dada</button></div>' +
     (c.trat.length ? '<div class="cList">' + c.trat.slice().sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; }).map(function (t) { return '<div><span><b>' + esc(t.tipo) + '</b>' + (t.producto ? ' · ' + esc(t.producto) : '') + ' · ' + fechaLarga(t.fecha) + '<em>cada ' + t.cada + ' días</em></span><button data-del="trat" data-k="' + esc(t.tipo) + '|' + t.fecha + '">✕</button></div>'; }).join('') + '</div>' : '') + '</div>';
   // Comida
   var co = c.comida || {}, quedan = co.gramos > 0 && co.saco > 0 && co.abierto ? Math.round((parse(finPienso(co)) - HOY) / 86400000) : null;
@@ -12562,7 +12562,7 @@ function pintarCartilla() {
   $('vF').onchange = function () { if (this.value) $('vP').value = masDias(this.value, 365); };
   $('vAdd').onclick = function () { var n = $('vN').value.trim(), f = $('vF').value; if (!n || !f) { toast('Pon la vacuna y la fecha'); return; } c.vac.push({ nombre: n, fecha: f, prox: $('vP').value || '' }); guardarCartilla('Vacuna apuntada'); pintarCartilla(); };
   Array.prototype.forEach.call($('tChips').children, function (b) { b.onclick = function () { $('tT').value = b.getAttribute('data-tt'); $('tC').value = b.getAttribute('data-tc'); }; });
-  $('tAdd').onclick = function () { var t = $('tT').value.trim(), f = $('tF').value, n = parseInt($('tC').value, 10); if (!t || !f) { toast('Pon el tipo y la fecha'); return; } c.trat.push({ tipo: t.charAt(0).toUpperCase() + t.slice(1), producto: $('tP').value.trim(), fecha: f, cada: n > 0 ? n : 0 }); guardarCartilla('Desparasitación apuntada'); pintarCartilla(); };
+  $('tratAdd').onclick = function () { /* v152: id propio (antes tAdd, igual que «Añadir» de Tareas de hoy) */ var t = $('tT').value.trim(), f = $('tF').value, n = parseInt($('tC').value, 10); if (!t || !f) { toast('Pon el tipo y la fecha'); return; } c.trat.push({ tipo: t.charAt(0).toUpperCase() + t.slice(1), producto: $('tP').value.trim(), fecha: f, cada: n > 0 ? n : 0 }); guardarCartilla('Desparasitación apuntada'); pintarCartilla(); };
   Array.prototype.forEach.call($('cart').querySelectorAll('.cTel[data-tel]'), function (a) { a.onclick = function () { abrirUrl('tel:' + a.getAttribute('data-tel')); }; });
   ['vtN', 'vtT', 'vtX'].forEach(function (id) { $(id).onchange = function () { c.vet = { nombre: $('vtN').value.trim(), tel: $('vtT').value.trim(), notas: $('vtX').value }; guardarCartilla('Guardado'); }; });
   Array.prototype.forEach.call($('cart').querySelectorAll('[data-del]'), function (b) {
