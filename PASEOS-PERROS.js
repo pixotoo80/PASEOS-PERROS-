@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "152"
+const VERSION_APP = "153"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1713,7 +1713,7 @@ function versionValida(v, inicio, fin) { const suf = sufijoBici(inicio, fin); re
 // Ahora, cuando cambian las reglas (REGLAS_RECIENTES), las últimas SEMANAS_REGLAS semanas se recalculan una vez con los
 // puntos ya guardados en el iPhone (sin pedir nada a Tractive). El historial antiguo no se toca (pantalla en negro).
 // SUBE REGLAS_RECIENTES CADA VEZ QUE CAMBIE CÓMO SE DECIDE PASEO / COCHE / KM.
-const REGLAS_RECIENTES = "139"
+const REGLAS_RECIENTES = "153"
 const SEMANAS_REGLAS = 3
 function semanaReciente(inicio) { return inicio.getTime() >= lunes(new Date()).getTime() - 7 * 86400000 * (SEMANAS_REGLAS - 1) }
 async function semanaAnalizada(tok, perro, inicio) {
@@ -2654,7 +2654,13 @@ async function marcarCarreteras(paseos, maxNuevos, progreso) {
       // v89: por un camino pegado a una nacional se puede ir andando: un trozo de menos de 2 km solo es coche si iba deprisa (mediana ≥12 km/h)
       else if (L < 2 && x.vr && x.vr.length === r.length) {
         const vs = x.vr.slice(i, j + 1).slice().sort((a, b) => a - b), med = vs[Math.floor(vs.length / 2)] || 0
-        if (med < 12) for (let m = i; m < j; m++) seg[m].en = false
+        // v153: un tramo corto EN MEDIO de un paseo (≥0,3 km andados antes y después en el mismo trayecto) y a velocidad de perro
+        // (mediana <30 km/h) es una carrera por un camino junto a la carretera: nadie sube a los perros al coche, hace unos cientos
+        // de metros y vuelve a pasear sin parar (22/12 17:46: Moa, 0,25 km en 1 min entre dos trozos de un paseo en directo)
+        let kmA = 0, kmD = 0
+        for (let m = 0; m < i; m++) if (!seg[m].en) kmA += seg[m].d
+        for (let m = j; m < seg.length; m++) if (!seg[m].en) kmD += seg[m].d
+        if (med < 12 || (med < 30 && kmA >= 0.3 && kmD >= 0.3)) for (let m = i; m < j; m++) seg[m].en = false
       }
       i = j
     }

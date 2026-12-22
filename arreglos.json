@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-22",
+"v": "153",
+"que": "Si en mitad de un paseo los perros corren un rato por un camino junto a una carretera, esos metros ya cuentan como paseo y no como coche"
+},
+{
+"fecha": "2026-12-22",
 "v": "152",
 "que": "En la cartilla, el botón «+ Dada» de las desparasitaciones ya funciona siempre (antes podía no hacer nada si habías dejado a medias el cambio de tareas en Hoy)"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "117",
 "que": "Si en el directo el collar de un perro se queda clavado en un sitio mientras el otro avanza (por eso Choco no pasaba de 0,38 km), la app te avisa, le vuelve a pedir el GPS y te dice si es la zona de ahorro. Quitado lo del Garmin"
-},
-{
-"fecha": "2026-12-19",
-"v": "116",
-"que": "Tus km del Garmin: la app ya entiende km o solo pasos que llegan del Atajo, y explica paso a paso cómo pasarlos desde Garmin Connect y Salud"
 }
 ]
