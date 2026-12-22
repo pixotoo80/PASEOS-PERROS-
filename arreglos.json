@@ -1,5 +1,10 @@
 [
 {
+"fecha": "2026-12-22",
+"v": "151",
+"que": "El Histórico de Salud y «Últimos avisos» de Más ya no se pliegan a la vez: cada uno se abre y se cierra por su cuenta"
+},
+{
 "fecha": "2026-12-21",
 "v": "150",
 "que": "Menos avisos sueltos (lo que no corre prisa llega junto a las 20:00), la copia de iCloud se ve en verde en Hoy cuando está al día y Salud y Actividad abren más rápido"
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "115",
 "que": "Si cerrabas la app justo al terminar un paseo, al volver ya no te pregunta si quieres seguir un paseo que ya habías terminado, y los km de ese paseo no se ponen a cero"
-},
-{
-"fecha": "2026-12-19",
-"v": "114",
-"que": "Al volver a la app tras pasar a segundo plano, los km de hoy, el Duelo y el directo ya no se ponen a cero: salen al momento con lo último que se contó"
 }
 ]
