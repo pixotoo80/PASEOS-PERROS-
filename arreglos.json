@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-23",
+"v": "156",
+"que": "El directo ya no se queda parado cuando el móvil está bloqueado y la pantalla no contesta; si algo se atasca, se suelta solo y sigue"
+},
+{
+"fecha": "2026-12-23",
 "v": "155",
 "que": "Si un paseo en directo lleva 10 minutos y sigue a cero, la app manda sola el motivo para poder arreglarlo, sin que tengas que pasar capturas"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "120",
 "que": "Avisa si un collar cuenta menos que el otro yendo juntos, si tiene muchas posiciones sin GPS o está en una zona de ahorro fuera de casa; prueba con un recorrido medido; aviso si iOS corta el directo; ahorro de batería con los perros quietos; ranking de vuestros sitios"
-},
-{
-"fecha": "2026-12-19",
-"v": "119",
-"que": "Pausa en el directo; aviso en voz si un collar se cae; resumen al llegar a casa; batería y copia de iCloud a la vista; pasos cortos en línea cuentan; un mismo rato no cuenta dos veces; vuelve la estimación de km sin directo"
 }
 ]

@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "155"
+const VERSION_APP = "156"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -115,8 +115,10 @@ async function pedirToken(c) {
   req.timeoutInterval = 30
   await turno(true) // el carril rápido: si no, al empezar el directo el login esperaba detrás de la actualización
   let res = null
-  try { res = await req.loadJSON() } catch (e) { res = null }
-  const st = req.response ? req.response.statusCode : 0
+  let cortada = false
+  try { res = await Promise.race([req.loadJSON(), esperar(40000).then(() => { cortada = true; return null })]) } catch (e) { res = null }
+  const st = !cortada && req.response ? req.response.statusCode : 0
+  if (!st) SIN_RESP = Date.now()
   contarPeticion(st === 429)
   if (st === 429) throw errorLimite(req)
   if (st === 0 || st >= 500) throw new Error("Sin conexión con Tractive. Prueba en un momento.")
@@ -223,8 +225,9 @@ async function get(ruta, tok, prio) {
   req.headers = { "X-Tractive-Client": CLIENTE, "Authorization": "Bearer " + tok.access_token }
   req.timeoutInterval = 30 // si Tractive no contesta en 30 s, se corta en vez de quedarse colgado
   let data = null
-  try { data = await req.loadJSON() } catch (e) { data = null }
-  const st = req.response ? req.response.statusCode : 0
+  let cortada = false
+  try { data = await Promise.race([req.loadJSON(), esperar(40000).then(() => { cortada = true; return null })]) } catch (e) { data = null } // v156: si iOS congela la petición, no se espera para siempre
+  const st = !cortada && req.response ? req.response.statusCode : 0
   if (!st) SIN_RESP = Date.now() // v133: Tractive no contestó (sin red o se cortó); antes se callaba y el directo decía «esperando…» sin más
   contarPeticion(st === 429)
   if (st === 429) throw errorLimite(req)
@@ -2930,7 +2933,7 @@ async function vivoComando(tok, lista, on) {
   // Los dos collares a la vez: el modo en vivo se enciende antes
   await Promise.all(lista.map(async p => {
     const e = { live: false, ahorro: false }
-    try { await get("/tracker/" + p.id + "/command/live_tracking/" + (on ? "on" : "off"), tok, true); e.live = true } catch (er) { if (er.auth || er.limite) throw er; e.error = er.message }
+    try { const t0 = Date.now(), o = await get("/tracker/" + p.id + "/command/live_tracking/" + (on ? "on" : "off"), tok, true); if (o == null && SIN_RESP >= t0) throw new Error("Tractive no contesta"); e.live = true } /* v156: sin respuesta, el modo en vivo NO está puesto */ catch (er) { if (er.auth || er.limite) throw er; e.error = er.message }
     if (on) { try { const h = await get("/device_hw_report/" + p.id, tok, true); e.ahorro = !!(h && h.power_saving_zone_id); if (h) { e.bateria = h.battery_level } } catch (er) {} }
     est[p.id] = e
   }))
@@ -14002,7 +14005,8 @@ async function principal() {
   })
   // Si el panel se cierra mientras se le habla, el iPhone puede no contestar nunca y el script se quedaba vivo por detrás:
   // la siguiente vez que lo abrías, se atascaba. Ahora, cerrado el panel, se deja de esperar al momento.
-  const js = async c => { if (!abierto) return null; try { return await Promise.race([wv.evaluateJavaScript(c, false), cerrado.then(() => null)]) } catch (e) { return null } }
+  // v156: siempre con tope de tiempo: con el móvil bloqueado la pantalla puede no contestar nunca, y el directo se quedaba esperándola sin pedir posiciones
+  const js = async c => { if (!abierto) return null; try { return await Promise.race([wv.evaluateJavaScript(c, false), cerrado.then(() => null), esperar(VIVO_ON ? 5000 : 20000).then(() => null)]) } catch (e) { return null } }
   // v61: la búsqueda de versión nueva en GitHub empieza nada más abrir (antes a los pocos segundos, y si cerrabas rápido no llegaba a bajarse)
   ACT_P = esperar(1500).then(() => autoActualizar()).catch(() => null)
   esperar(20000).then(() => enviarErroresGH()).catch(() => {}) // v75: errores nuevos a GitHub para que Claude los arregle
@@ -14766,6 +14770,7 @@ async function principal() {
     } catch (e) { if (e.limite) { ultSeguir = Date.now() + 25000; if (abierto) await js("typeof seguirAviso==='function'&&seguirAviso('Tractive pide ir más despacio: espero unos segundos')") } if (e.auth) Keychain.remove(KC + "token") }
     finally { seguirEnCurso = false }
   }
+  let enCursoT = 0 // v156: desde cuándo hay una recogida a medias
   let vivo = null, ultVivo = 0, ultRapido = 0, vivoEnCurso = false, pausaVivo = 0, fallosVivo = 0, ubicEnCurso = false
   const puedeVivo = () => vivo && !vivo.terminando && !vivo.pausa && !vivoEnCurso && Date.now() >= pausaVivo && Date.now() >= PAUSA_CMD
   // Diagnóstico del directo: lo que va pasando, para verlo en el panel
@@ -14894,6 +14899,7 @@ async function principal() {
       }
     } catch (e) {
       diagV.err = e.limite ? "Tractive pide ir más despacio" : e.auth ? "Sesión caducada, vuelvo a entrar" : e.message
+      if (!e.limite && !e.auth && Date.now() - SIN_RESP < 60000) diagV.sinRed = diagV.sinRed || Date.now()
       anotarError(e.limite ? "Directo · posiciones (límite de Tractive)" : "Directo · posiciones", e)
       if (e.limite) await limiteVivo(e)
       if (e.auth) Keychain.remove(KC + "token")
@@ -14908,7 +14914,7 @@ async function principal() {
     if (!vivo.tras429 && Date.now() - (vivo.liveOn || 0) > 240000) {
       try {
         const tk = await login(); const ev = await vivoComando(tk, await perrosCache(tk), true); if (abierto) await js("vivoEstado(" + JSON.stringify(ev) + ")")
-        V.liveOn = Date.now()
+        V.liveOn = Date.now() - (Object.keys(ev).some(k => !ev[k].live) ? 210000 : 0) // v156: si algún collar no recibió la orden, otra vez a los 30 s (antes, 4 min)
       } catch (e) {
         if (e.limite) { await limiteVivo(e); vivoEnCurso = false; return }
         V.liveOn = Date.now()
@@ -15035,7 +15041,7 @@ async function principal() {
       if (on) {
         if (!inicio || Date.now() - inicio < 120000) { try { const u0 = leerUsr(); if (u0.yoNombre) sincCompartido([{ t: Date.now(), por: u0.yoNombre, txt: u0.yoNombre + " ha empezado un paseo con " + lista.map(p => p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase()).join(" y "), det: "Está en directo ahora mismo" }]).catch(() => {}) } catch (e) {} }
         if (!vivo) vivo = vivoNuevo(inicio)
-        VIVO_ON = true; { const a = leerJSON(F_VIVO, null); if (!(a && a.inicio === vivo.inicio && a.perros)) guardarJSON(F_VIVO, { inicio: vivo.inicio }) }; try { marcarDirecto(true, vivo.inicio) } catch (e) {} ultVivo = 0; ultRapido = 0; const ev = await vivoComando(tk, lista, true); await js("vivoEstado(" + JSON.stringify(ev) + ")")
+        VIVO_ON = true; { const a = leerJSON(F_VIVO, null); if (!(a && a.inicio === vivo.inicio && a.perros)) guardarJSON(F_VIVO, { inicio: vivo.inicio }) }; try { marcarDirecto(true, vivo.inicio) } catch (e) {} ultVivo = 0; ultRapido = 0; const ev = await vivoComando(tk, lista, true); if (vivo && Object.keys(ev).some(k => !ev[k].live)) vivo.liveOn = Date.now() - 210000; await js("vivoEstado(" + JSON.stringify(ev) + ")")
         traza("Directo encendido")
         luzAuto().catch(e => anotarError("Luces", e)) }
       else if (vivo) { vivo.terminando = true; while (vivoEnCurso) await esperar(200); await tickVivo(true); for (let i = 0; i < 2 && vivo && vivo.fallo; i++) { await esperar(5000); await tickVivo(true) } try { marcarDirecto(false) } catch (e) {}
@@ -15112,6 +15118,10 @@ async function principal() {
       guardarJSON(F_INST, { id: INSTANCIA, t: Date.now() })
     }
     if (!abierto || !hayPanel) continue
+    // v156: vigilante del directo: si una recogida lleva más de 2 min y medio sin terminar, se suelta y se empieza otra
+    if (!vivo || !vivoEnCurso) enCursoT = 0
+    else if (!enCursoT) enCursoT = Date.now()
+    else if (Date.now() - enCursoT > 150000) { enCursoT = 0; vivoEnCurso = false; anotarError("Directo · recogida atascada", new Error("más de 150 s sin terminar")); traza("Directo: recogida atascada, se empieza otra") }
     // v66: «Ir a por él» sigue preguntando aunque estés en Google Maps (mientras el iPhone deje a Scriptable funcionar por detrás)
     if (seguirP && !vivo && Date.now() - ultSeguir > (tOculta ? 10000 : 5000)) { ultSeguir = Date.now(); seguirTick() }
     if (vivo || VIVO_ON || seguirP) tOculta = 0
