@@ -13363,7 +13363,7 @@ const F_ERR_ENV = fm.joinPath(DIR, "errores_enviados.json")
 const GH_REPO = "pixotoo80/PASEOS-PERROS-"
 function errLimpio(t) {
   return String(t || "").replace(/-?\d{1,3}\.\d{4,}/g, "«coord»").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "«correo»")
-    .replace(/(bearer|token|clave|password|authorization)\s*[:=]?\s*\S+/gi, "$1 «oculto»").slice(0, 300)
+    .replace(/(bearer|token|clave|password|authorization)\s*[:=]?\s*\S+/gi, "$1 «oculto»").slice(0, 600)
 }
 // v138: chat con Claude dentro de la app (pestaña Más). Usa la API de Anthropic con la clave del usuario (Keychain).
 // Claude ve los trayectos de los últimos días (sin ubicaciones), decide qué está mal (p. ej. 300 m en un paseo de media
