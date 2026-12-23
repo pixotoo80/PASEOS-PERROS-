@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "153"
+const VERSION_APP = "154"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -254,7 +254,8 @@ async function perros(tok) {
 async function posiciones(tok, trackerId, desde, hasta, prio) {
   const ruta = "/tracker/" + trackerId + "/positions?time_from=" + Math.floor(desde / 1000) +
     "&time_to=" + Math.floor(hasta / 1000) + "&format=json_segments"
-  const segs = await get(ruta, tok, prio)
+  const t0 = Date.now(), segs = await get(ruta, tok, prio)
+  if (!Array.isArray(segs) && prio && SIN_RESP >= t0) throw new Error("Tractive no contesta") // v154: sin respuesta no es lo mismo que «no hay posiciones»
   if (!Array.isArray(segs)) return []
   const puntos = []
   for (const s of segs) { if (Array.isArray(s)) puntos.push(...s); else if (s) puntos.push(s) }
@@ -288,6 +289,7 @@ const F_PERROS = fm.joinPath(DIR, "perros.json")
 const F_LUGARES = fm.joinPath(DIR, "lugares.json")
 const F_SALUD = fm.joinPath(DIR, "salud.json")
 const F_VIVO = fm.joinPath(DIR, "vivo.json")
+const F_RASTRO = fm.joinPath(DIR, "vivo_rastro.json") // v154: posiciones recogidas en el directo (solo en el iPhone), para no perderlas si iOS cierra la app
 // v114: vivo.json guarda también los últimos km de cada perro del directo. Si la app se cierra en segundo plano, al volver
 // Hoy, el Duelo y el directo salen con esos números al momento (antes salían a cero hasta recoger todo otra vez).
 // Al terminar el paseo no se borra: se marca «fin» (así no se ofrece seguirlo) y se ignora en cuanto hay datos calculados después.
@@ -2951,9 +2953,10 @@ function congeladoVivo(rA, rB, ahoraS) {
 }
 async function vivoDatos(tok, lista, inicio, rastro, sinPedir, pausas) {
   const res = []
+  res.fallos = {} // v154: collares cuyo recorrido no se pudo bajar (antes el fallo se callaba y salía 0,00 km)
   // Se piden las posiciones de los dos collares a la vez
   // v54: con «sinPedir» no se pregunta a Tractive: se cuenta con lo ya recogido (así se puede recalcular cada pocos segundos sin gastar peticiones)
-  const todasPts = sinPedir ? lista.map(() => []) : await Promise.all(lista.map(p => posiciones(tok, p.id, inicio - 60000, Date.now(), true).then(l => l.filter(puntoValido)).catch(e => { if (e.auth || e.limite) throw e; return [] })))
+  const todasPts = sinPedir ? lista.map(() => []) : await Promise.all(lista.map(p => posiciones(tok, p.id, inicio - 60000, Date.now(), true).then(l => l.filter(puntoValido)).catch(e => { if (e.auth || e.limite) throw e; res.fallos[p.id] = e.message; return [] })))
   for (let ip = 0; ip < lista.length; ip++) {
     const p = lista[ip]
     let pts = todasPts[ip]
@@ -8558,7 +8561,8 @@ function motivoVivo(id, u, sinSenal) {
   var e = (VIVO.est || {})[id];
   if (e && e.ahorro && (!u || Date.now() / 1000 - u.t > 60)) return 'en casa (ahorro)';
   if (e && !e.live) return 'sin directo';
-  if (!u) return VIVO.inicio && Date.now() - VIVO.inicio > 120000 ? 'sin datos del collar' : 'esperando…';
+  if (VIVO.diag && VIVO.diag.sinRed) return 'tu móvil no llega a Tractive';
+  if (!u) return VIVO.inicio && Date.now() - (VIVO.abierto || VIVO.inicio) > 120000 ? 'sin datos del collar' : 'esperando…';
   if (u.t * 1000 < VIVO.inicio - 30000) { var mn = Math.round((Date.now() / 1000 - u.t) / 60); return 'esperando · última de hace ' + (mn < 60 ? mn + ' min' : Math.round(mn / 60) + ' h'); }
   if (sinSenal) return 'sin señal';
   return YO ? aTi(u.lat, u.lon).replace(/ al .*/, '') : '';
@@ -9775,7 +9779,7 @@ function abrirVivo(inicio) {
   if (capaPrev) capaPrev.clearLayers();
   pedirPantalla();
   KFV = {};
-  VIVO = { inicio: typeof inicio === "number" ? inicio : Date.now(), activo: true, datos: null, ultima: null, trazo: {}, ult: {}, vel: {}, rumbo: {}, yoTrazo: [], centrado: false };
+  VIVO = { inicio: typeof inicio === "number" ? inicio : Date.now(), abierto: Date.now(), activo: true, datos: null, ultima: null, trazo: {}, ult: {}, vel: {}, rumbo: {}, yoTrazo: [], centrado: false };
   COLA.push({ tipo: 'vivo', on: true, inicio: VIVO.inicio });
   ultimaConocida();
   $('vivo').classList.add('on');
@@ -9997,7 +10001,9 @@ window.vivoDiag = function (g) {
   $('vDiag').innerHTML = '<b>Estado de la conexión</b><br>' + lin.map(esc).join('<br>');
   // Si el collar no manda posiciones nuevas, se dice claro en la vista general
   var parados = D.perros.filter(function (p) { var tp = g.pos && g.pos[p.id]; return !tp || ahora / 1000 - tp > 120; });
-  if (VIVO.activo && parados.length && ahora - VIVO.inicio > 60000 && !(VIVO.est && D.perros.some(function (p) { return VIVO.est[p.id] && VIVO.est[p.id].ahorro; })))
+  // v154: si es el móvil el que no llega a Tractive, no se culpa al collar; y recién abierta la app aún no se sabe nada
+  if (VIVO.activo && g.sinRed) $('vSub').textContent = 'Tu iPhone no llega a Tractive (poca cobertura aquí). Los km que ya había no se pierden; lo sigo intentando.';
+  else if (VIVO.activo && g.tPos && parados.length && ahora - (VIVO.abierto || VIVO.inicio) > 60000 && !(VIVO.est && D.perros.some(function (p) { return VIVO.est[p.id] && VIVO.est[p.id].ahorro; })))
   {
     $('vSub').textContent = 'El collar de ' + nombresJuntos(parados.map(nomC)) + ' no está mandando posiciones nuevas. Toca «Actualizar ubicación» para despertarlo (yo también lo reintento solo). Puede ser falta de cobertura.';
     // v119: si se cae a mitad de paseo (no al arrancar), se dice también en voz, como mucho cada 5 min por perro
@@ -14869,6 +14875,8 @@ async function principal() {
       try { await vigilarArranque(tk, lista, out) } catch (e) {}
       if (vivo !== V) return
       diagV.tPos = Date.now(); fallosVivo = 0; vivo.tras429 = false
+      diagV.sinRed = qs.every(q => !q) && Date.now() - SIN_RESP < 60000 ? (diagV.sinRed || Date.now()) : 0 // v154: el que no llega es el móvil, no el collar
+      if (!qs.some(q => !q) && /^No llego a Tractive/.test(diagV.err)) diagV.err = ""
       if (!vivo.ritmoT) vivo.ritmoT = Date.now(); if (Date.now() - vivo.ritmoT > 1800000) { vivo.ritmoT = Date.now(); if (!tractiveTenso()) ritmoCambiar(0.9, "media hora sin cortes") }
       // Si los collares llevan 90 s sin mandar posiciones nuevas, se les vuelve a pedir el modo en vivo
       // (antes solo una vez al principio; si se les caía a mitad del paseo, ya no se recuperaba)
@@ -14910,11 +14918,20 @@ async function principal() {
     if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // en paralelo: antes cada recogida esperaba hasta 8 s al GPS del móvil
     try {
       const tk = await login(), lista = await perrosCache(tk)
-      const pedir = final || (!vivo.tras429 && Date.now() - (vivo.ultPedido || 0) > (tractiveTenso() ? 90000 : 50000) * ritmo() * (vivo.todosQuietos ? 2 : 1)) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
+      const pedir = final || (!vivo.tras429 && Date.now() - (vivo.ultPedido || 0) > (vivo.fallo ? 15000 * ritmo() : (tractiveTenso() ? 90000 : 50000) * ritmo() * (vivo.todosQuietos ? 2 : 1))) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
       if (final && vivo.pausa) { (vivo.pausas = vivo.pausas || []).push([vivo.pausa, Date.now()]); vivo.pausa = 0 }
       const d = await vivoDatos(tk, lista, vivo.inicio, vivo.rastro, !pedir, vivo.pausas)
       if (vivo !== V) return // el paseo ya se cerró (o es otro): estos datos ya no son de este directo
-      if (pedir) vivo.ultPedido = Date.now()
+      if (pedir) {
+        vivo.ultPedido = Date.now()
+        const mal = Object.keys(d.fallos)
+        for (const p of lista) if (!d.fallos[p.id]) vivo.histOk[p.id] = true
+        if (mal.length) { diagV.err = "No he podido bajar el recorrido: " + d.fallos[mal[0]] + ". Lo reintento enseguida."; if (!vivo.fallo) anotarError("Directo · recorrido sin bajar", new Error(d.fallos[mal[0]])) }
+        else if (vivo.fallo) diagV.err = ""
+        vivo.fallo = mal.length > 0
+      }
+      noBajar(vivo, d)
+      if (final || Date.now() - (vivo.rastroT || 0) > 15000) guardarRastro(vivo)
       vivo.ultD = d
       // v115: la última recogida al terminar (final) no puede quitar la marca «fin»: si no, al cerrar la app mientras apaga luces o avisa, se volvía a ofrecer «Seguir» un paseo ya terminado
       try { if (vivo && d && d.length) { const v0 = leerJSON(F_VIVO, null), fin = (v0 && v0.inicio === vivo.inicio && v0.fin) || (final ? Date.now() : 0), nv = { inicio: vivo.inicio, t: Date.now(), perros: d.map(x => ({ id: x.id, km: x.km, mov: x.mov, velMax: x.velMax, velMedia: x.velMedia, n: x.n, u: x.ultimo ? [x.ultimo.lat, x.ultimo.lon] : null })) }; if (fin) nv.fin = fin; guardarJSON(F_VIVO, nv) } } catch (e) {}
@@ -14971,6 +14988,21 @@ async function principal() {
     // v123: se apunta lo que contó el directo y lo que pasó, para compararlo luego con lo que queda guardado de ese paseo
     try { const L = leerJSON(F_DIRECTOS, []) || []; L.push({ ini: vivo.inicio, fin: Date.now(), p: l.map(o => ({ id: o.p.id, km: +(o.x.km || 0).toFixed(3) })), re: vivo.reintentos || 0, co: vivo.cortes || 0, cg: Object.keys(vivo.congeladoHist || {}), pa: Math.round(enPausa / 60000) }); guardarJSON(F_DIRECTOS, L.slice(-30)) } catch (e) {}
   }
+  // v154: al seguir un paseo tras cerrarse la app se recuperan las posiciones y los km que ya había (antes se empezaba de cero)
+  function vivoNuevo(inicio) {
+    const v = { inicio: inicio || Date.now(), rastro: {}, liveOn: Date.now(), piso: {}, histOk: {} }
+    if (inicio) {
+      const R = leerJSON(F_RASTRO, null), a = leerJSON(F_VIVO, null)
+      if (R && R.inicio === inicio && R.rastro) { v.rastro = R.rastro; if (R.pausas && R.pausas.length) v.pausas = R.pausas }
+      if (a && a.inicio === inicio) for (const x of a.perros || []) v.piso[x.id] = x
+    }
+    return v
+  }
+  function guardarRastro(V) { V.rastroT = Date.now(); guardarJSON(F_RASTRO, { inicio: V.inicio, rastro: V.rastro, pausas: V.pausas || [] }) }
+  // Mientras no se haya podido bajar el recorrido entero, los km no bajan de los que ya estaban guardados de este paseo
+  function noBajar(V, d) {
+    for (const x of d) { const a = (V.piso || {})[x.id]; if (a && !V.histOk[x.id] && (a.km || 0) > x.km) { x.km = a.km; x.mov = a.mov || x.mov; x.velMax = Math.max(a.velMax || 0, x.velMax || 0); x.velMedia = a.velMedia || x.velMedia } }
+  }
   let cadenaVivo = Promise.resolve()
   async function cambiarVivo(on, inicio) {
     if (!on) escribirDirecto({ fin: true, t: Date.now() })
@@ -14979,15 +15011,15 @@ async function principal() {
     if (!on) { if (vivo) vivo.terminando = true; cerrarMarcaVivo(); try { marcarDirecto(false) } catch (e) {} borrarCacheAbierta(); quitarAvisos(["guardiaVivo"]).catch(() => {}) } // v121: desde ya no empieza ninguna recogida nueva (las que van a medias se esperan)
     // v130: el rato del directo se cierra ya al tocar «terminar» (antes, solo tras la última recogida: si cerrabas la app justo después, quedaba abierto 6 h y los viajes de después se calculaban con las reglas del directo)
     try {
-      if (on && !vivo) { vivo = { inicio: inicio || Date.now(), rastro: {}, liveOn: Date.now() }; VIVO_ON = true; ultRapido = 0; ultVivo = Date.now() - 10000 }
+      if (on && !vivo) { vivo = vivoNuevo(inicio); diagV.pos = {}; diagV.n = {}; diagV.err = ""; diagV.tPos = 0; diagV.tDatos = 0; diagV.sinRed = 0; VIVO_ON = true; ultRapido = 0; ultVivo = Date.now() - 10000 }
       const tk = await login(), lista = await perrosCache(tk)
       if (on) {
         if (!inicio || Date.now() - inicio < 120000) { try { const u0 = leerUsr(); if (u0.yoNombre) sincCompartido([{ t: Date.now(), por: u0.yoNombre, txt: u0.yoNombre + " ha empezado un paseo con " + lista.map(p => p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase()).join(" y "), det: "Está en directo ahora mismo" }]).catch(() => {}) } catch (e) {} }
-        if (!vivo) vivo = { inicio: inicio || Date.now(), rastro: {}, liveOn: Date.now() }
-        VIVO_ON = true; guardarJSON(F_VIVO, { inicio: vivo.inicio }); try { marcarDirecto(true, vivo.inicio) } catch (e) {} ultVivo = 0; ultRapido = 0; const ev = await vivoComando(tk, lista, true); await js("vivoEstado(" + JSON.stringify(ev) + ")")
+        if (!vivo) vivo = vivoNuevo(inicio)
+        VIVO_ON = true; { const a = leerJSON(F_VIVO, null); if (!(a && a.inicio === vivo.inicio && a.perros)) guardarJSON(F_VIVO, { inicio: vivo.inicio }) }; try { marcarDirecto(true, vivo.inicio) } catch (e) {} ultVivo = 0; ultRapido = 0; const ev = await vivoComando(tk, lista, true); await js("vivoEstado(" + JSON.stringify(ev) + ")")
         traza("Directo encendido")
         luzAuto().catch(e => anotarError("Luces", e)) }
-      else if (vivo) { vivo.terminando = true; while (vivoEnCurso) await esperar(200); await tickVivo(true); try { marcarDirecto(false) } catch (e) {}
+      else if (vivo) { vivo.terminando = true; while (vivoEnCurso) await esperar(200); await tickVivo(true); for (let i = 0; i < 2 && vivo && vivo.fallo; i++) { await esperar(5000); await tickVivo(true) } try { marcarDirecto(false) } catch (e) {}
         try { await vozFinPaseo(lista) } catch (e) { anotarError("Directo · voz al terminar", e) }
         try {
           const u0 = leerUsr(), ini = vivo.inicio, res = (vivo.ultD || []).map(x => { const p = lista.find(q => q.id === x.id); return p ? p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase() + " " + x.km.toFixed(1).replace(".", ",") + " km" : null }).filter(Boolean)

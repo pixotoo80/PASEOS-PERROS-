@@ -1,5 +1,10 @@
 [
 {
+"fecha": "2026-12-23",
+"v": "154",
+"que": "Si el iPhone cierra la app a mitad de paseo, al volver ya no se pierden los km ni el recorrido, y si falla la conexión con Tractive lo dice y lo reintenta en vez de poner 0,00 km"
+},
+{
 "fecha": "2026-12-22",
 "v": "153",
 "que": "Si en mitad de un paseo los perros corren un rato por un camino junto a una carretera, esos metros ya cuentan como paseo y no como coche"
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "118",
 "que": "Al terminar el paseo en directo vuelve a hablar: dice los minutos, los km de cada uno y quién ha andado más, y te llega una notificación con los km"
-},
-{
-"fecha": "2026-12-19",
-"v": "117",
-"que": "Si en el directo el collar de un perro se queda clavado en un sitio mientras el otro avanza (por eso Choco no pasaba de 0,38 km), la app te avisa, le vuelve a pedir el GPS y te dice si es la zona de ahorro. Quitado lo del Garmin"
 }
 ]
