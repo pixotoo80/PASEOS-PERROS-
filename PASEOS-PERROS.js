@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "154"
+const VERSION_APP = "155"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -640,7 +640,7 @@ function anotarError(donde, e) {
     if (/cancelado/.test(msg)) return
     const l = leerJSON(F_ERRORES, []) || [], ult = l[l.length - 1]
     if (ult && ult.donde === donde && ult.msg === msg && Date.now() - ult.t < 600000) { ult.n = (ult.n || 1) + 1; ult.t = Date.now() }
-    else l.push({ t: Date.now(), donde, msg: msg.slice(0, 300), n: 1 })
+    else l.push({ t: Date.now(), donde, msg: msg.slice(0, 600), n: 1 })
     guardarJSON(F_ERRORES, l.slice(-80))
   } catch (er) {}
 }
@@ -13747,9 +13747,9 @@ async function enviarAprendeGH(forzar) {
   } catch (e) {}
   guardarJSON(F_ERR_ENV, env); return 0
 }
-async function enviarErroresGH(forzar) {
+async function enviarErroresGH(forzar, soloErrores) {
   if (!Keychain.contains(KC_GH)) return 0
-  try { await enviarAprendeGH(forzar) } catch (e) {}
+  if (!soloErrores) { try { await enviarAprendeGH(forzar) } catch (e) {} }
   const env = leerJSON(F_ERR_ENV, {}) || {}
   if (!forzar && env.t && Date.now() - env.t < 1800000) return 0 // v87: como mucho cada 30 min (antes cada hora)
   const desde = env.hasta || 0
@@ -14931,6 +14931,7 @@ async function principal() {
         vivo.fallo = mal.length > 0
       }
       noBajar(vivo, d)
+      if (pedir) diagnosticoCero(V, d, tk, lista, final).catch(() => {})
       if (final || Date.now() - (vivo.rastroT || 0) > 15000) guardarRastro(vivo)
       vivo.ultD = d
       // v115: la última recogida al terminar (final) no puede quitar la marca «fin»: si no, al cerrar la app mientras apaga luces o avisa, se volvía a ofrecer «Seguir» un paseo ya terminado
@@ -14990,7 +14991,7 @@ async function principal() {
   }
   // v154: al seguir un paseo tras cerrarse la app se recuperan las posiciones y los km que ya había (antes se empezaba de cero)
   function vivoNuevo(inicio) {
-    const v = { inicio: inicio || Date.now(), rastro: {}, liveOn: Date.now(), piso: {}, histOk: {} }
+    const v = { inicio: inicio || Date.now(), rastro: {}, liveOn: Date.now(), piso: {}, histOk: {}, reabierto: !!inicio && Date.now() - inicio > 60000 }
     if (inicio) {
       const R = leerJSON(F_RASTRO, null), a = leerJSON(F_VIVO, null)
       if (R && R.inicio === inicio && R.rastro) { v.rastro = R.rastro; if (R.pausas && R.pausas.length) v.pausas = R.pausas }
@@ -15002,6 +15003,24 @@ async function principal() {
   // Mientras no se haya podido bajar el recorrido entero, los km no bajan de los que ya estaban guardados de este paseo
   function noBajar(V, d) {
     for (const x of d) { const a = (V.piso || {})[x.id]; if (a && !V.histOk[x.id] && (a.km || 0) > x.km) { x.km = a.km; x.mov = a.mov || x.mov; x.velMax = Math.max(a.velMax || 0, x.velMax || 0); x.velMedia = a.velMedia || x.velMedia } }
+  }
+  // v155: un directo que sigue a cero manda solo el diagnóstico a GitHub (sin ubicaciones), sin que el usuario tenga que pasar capturas
+  async function diagnosticoCero(V, d, tk, lista, final) {
+    const min = Math.round((Date.now() - V.inicio) / 60000)
+    if (min < 10 || (!final && Date.now() - (V.diagT || 0) < 1200000)) return
+    const cero = d.filter(x => (x.km || 0) < 0.05); if (!cero.length) return
+    V.diagT = Date.now()
+    const partes = []
+    for (const x of cero) {
+      const p = lista.find(q => q.id === x.id); if (!p) continue
+      let h = null; try { h = await get("/device_hw_report/" + p.id, tk, true) } catch (e) {}
+      const r = V.rastro[p.id] || [], sen = {}; for (const q of r) { const k = q.sensor_used || "GPS"; sen[k] = (sen[k] || 0) + 1 }
+      const hace = t => t ? Math.round((Date.now() / 1000 - t) / 60) + " min" : "nunca"
+      partes.push(nomBonito(p.nombre) + ": " + r.length + " posiciones (" + (Object.keys(sen).map(k => k + " " + sen[k]).join(", ") || "ninguna") + "), última hace " + hace(r.length ? r[r.length - 1].time : 0) +
+        ", collar conectó hace " + hace(h && h.time) + ", batería " + (h && h.battery_level != null ? h.battery_level + " %" : "?") + (h && h.power_saving_zone_id ? ", en ahorro" : "") + (d.fallos[p.id] ? ", recorrido sin bajar" : ""))
+    }
+    anotarError("Directo · a cero" + (final ? " al terminar" : ""), new Error(min + " min · reintentos " + (V.reintentos || 0) + " · cortes " + (V.cortes || 0) + (V.reabierto ? " · app reabierta" : "") + " · " + partes.join(" / ")))
+    await enviarErroresGH(true, true)
   }
   let cadenaVivo = Promise.resolve()
   async function cambiarVivo(on, inicio) {

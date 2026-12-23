@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-23",
+"v": "155",
+"que": "Si un paseo en directo lleva 10 minutos y sigue a cero, la app manda sola el motivo para poder arreglarlo, sin que tengas que pasar capturas"
+},
+{
+"fecha": "2026-12-23",
 "v": "154",
 "que": "Si el iPhone cierra la app a mitad de paseo, al volver ya no se pierden los km ni el recorrido, y si falla la conexión con Tractive lo dice y lo reintenta en vez de poner 0,00 km"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "119",
 "que": "Pausa en el directo; aviso en voz si un collar se cae; resumen al llegar a casa; batería y copia de iCloud a la vista; pasos cortos en línea cuentan; un mismo rato no cuenta dos veces; vuelve la estimación de km sin directo"
-},
-{
-"fecha": "2026-12-19",
-"v": "118",
-"que": "Al terminar el paseo en directo vuelve a hablar: dice los minutos, los km de cada uno y quién ha andado más, y te llega una notificación con los km"
 }
 ]
