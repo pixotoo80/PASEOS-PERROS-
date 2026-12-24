@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "164"
+const VERSION_APP = "165"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -2927,6 +2927,7 @@ function aprendiz(paseos) {
 function aprPanel() { const M = leerJSON(F_MODELO, {}) || {}; return { n: (M.nC || 0) + (M.nP || 0), nC: M.nC || 0, nP: M.nP || 0, bien: M.bien || 0, ok: M.ok || 0, listo: !!M.listo, choque: M.choque || 0, min: APR.min, nDec: M.nDec || 0, duda: M.duda || null, mem: leerMemC() } }
 // Lo que Claude recuerda de una conversación a otra (solo en el iPhone y en tu copia de iCloud)
 const F_MEMC = fm.joinPath(DIR, "memoria_claude.json")
+const F_HABITOS = fm.joinPath(DIR, "habitos.json") // v165: lo que el Instinto ha aprendido, en texto y sin sitios, para el chat
 function leerMemC() { const l = leerJSON(F_MEMC, []); return Array.isArray(l) ? l : [] }
 function recordarMemC(txt) {
   txt = String(txt || "").replace(/\s+/g, " ").trim().slice(0, 240); if (txt.length < 4) return "vacío"
@@ -4932,6 +4933,132 @@ body.mdFull .mdBtns{bottom:calc(env(safe-area-inset-bottom) + 16px)}
 const CSS_SIN_CRISTAL = `
 *,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 `
+const CSS_COSTA = `/* ===== v165: renovación «Costa» ===== Manda sobre todo lo anterior y vale para todos los temas.
+   Tres ideas: una escena (Hoy), tarjetas lisas, y las plegadas como renglones de una lista. El amarillo es el del tojo en flor. */
+:root{--tit:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif;--rad:14px;--alto:max(env(safe-area-inset-top),min(calc(env(safe-area-inset-top) + 46px),108px))}
+body.l-redonda{--tit:ui-rounded,"SF Pro Rounded",-apple-system,sans-serif}body.l-diario{--tit:ui-serif,"New York",Georgia,serif}
+html,body{background:var(--bg)}body{letter-spacing:0;background-attachment:scroll}
+/* Cabecera: franja opaca con el título entre la X y el botón de compartir de Scriptable. En su iPhone la zona segura de arriba son 116 px y ya incluye esa fila; si algún día no la incluye, se le suma */
+.cab{position:relative;background:none;border:0;padding:calc(var(--alto) + 10px) 16px 2px;margin-bottom:8px}
+.cab .top{margin:0;gap:8px;align-items:center;justify-content:flex-start}
+.cab .top>div:first-child{position:fixed;left:0;right:0;top:0;z-index:1250;height:var(--alto);padding:0 70px calc(5px + max(0px,var(--alto) - 108px));display:flex;flex-direction:column-reverse;align-items:center;justify-content:flex-start;background:var(--bg);text-align:center;pointer-events:none}
+.cab h1,.ficha .fCab h1{font-family:var(--tit);font-weight:700;letter-spacing:0}
+.cab h1{font-size:23px;line-height:25px}
+#act{font-size:11px;line-height:14px;font-weight:500;justify-content:center;white-space:nowrap;max-width:100%;overflow:hidden}#act:before{width:6px;height:6px;flex:none;box-shadow:none}
+body.mapaGrande .cab .top>div:first-child{display:none}
+.acciones{width:100%;gap:8px}.acciones .vivoBtn{flex:1 1 0;white-space:nowrap;justify-content:center;order:-1;min-height:46px;border-radius:12px;font-size:16px;font-weight:700;box-shadow:none!important}
+body.tab-paseos .top .acciones .vivoBtn{font-size:16px!important;gap:6px;width:auto;height:46px}
+.refresh{width:46px;height:46px;border-radius:12px;box-shadow:none}
+.hoyFecha{display:none!important}
+.tabbar{background:var(--bar)!important;border-top:1px solid var(--line2);box-shadow:none!important}
+body.t-claro .tabbar{background:#fff!important}
+.tabbar button{font-weight:600;color:var(--sub);position:relative;padding-top:9px;font-size:10.5px!important}.tabbar button.on{color:var(--txt)}
+/* pestaña elegida: la marca de los senderos, blanca y amarilla */
+.tabbar button.on:before{content:"";position:absolute;top:0;left:50%;width:26px;height:6px;margin-left:-13px;background:linear-gradient(var(--txt) 0 2.5px,transparent 2.5px 3.5px,var(--acc) 3.5px 6px)}
+.tabbar button.vivoOn{color:#FF7A6B}
+/* Botones de opciones */
+.seg{border-radius:12px;padding:3px;margin:8px 0 6px}.seg button{font-weight:600;font-size:14px;border-radius:9px;min-height:36px;padding:6px 0}.seg button.on{box-shadow:none;font-weight:700}
+#subSeg{margin:10px 0 4px}#subSeg button.on,.cab .seg button.on{background:var(--txt);color:var(--bg)}
+.nav{margin:8px 0}.nav button{width:42px;height:42px;border-radius:12px;box-shadow:none}.nav .lbl b{font-family:var(--tit);font-size:20px;letter-spacing:0;line-height:1.2}
+.chip{border-radius:10px;padding:9px 13px;font-weight:600;border-color:transparent}
+/* Tarjetas */
+.card,.pd,.hero,.kpi,.ct,.vp{border:0;box-shadow:none;border-radius:var(--rad)}
+.card{background:var(--card);padding:17px 16px;margin-bottom:10px}
+.card>h2,.card h2{font-family:var(--tit);font-size:21px;line-height:1.15;font-weight:700;letter-spacing:0}
+.card>h2{flex-wrap:wrap;justify-content:flex-start;gap:0 8px;margin-bottom:12px}
+.card>h2>.sub{order:3;flex:0 0 100%!important;max-width:100%!important;text-align:left!important;-webkit-line-clamp:3;margin-top:3px}
+.card h2 .sub,.card>h2>.sub{font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:13px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--sub)}
+.card[id]>h2:after{content:"";width:9px;height:9px;margin:0 4px 0 auto;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(-135deg) translate(-3px,-3px);flex:none}
+.card.pleg>h2:after{transform:rotate(45deg) translate(-3px,-3px)}
+/* plegadas = renglones: se ve de un vistazo lo que hay sin otra caja más */
+.card.pleg{background:none;border-radius:0;padding:15px 4px;margin:0;border-bottom:1px solid var(--line2)}
+.card.pleg>h2{font-size:18px;font-weight:600}.card.pleg>h2>.sub{font-size:12.5px;-webkit-line-clamp:1}
+.card:not(.pleg)+.card.pleg{margin-top:2px}
+.dim,.hint,.hpie,.pie,.hmeta{color:var(--sub);font-size:12.5px;line-height:1.45}
+.dc:before,.vp:before,.pd:before,.ct:before,.hc:before{display:none}
+.hoyHero .l,.hero .l,.kpi .l,.hc span,.gt span,.vc span,.vp .vv span,.dcBig span,.cf2 label,.infL,.secAv,.mrT,.temaL,.vSpark span,.popE{text-transform:none!important;letter-spacing:0!important;color:var(--sub);font-weight:500;font-size:12px}
+.secAv{font-family:var(--tit);font-size:21px;font-weight:700;color:var(--txt)}
+.hero .big,.kpi .v,.hc b,.gt b,.vc b,.dcBig b,.vp .km,.pd .v,.md b,.rec .v,.reloj,.vcKm,.vcV,.ficha .fGr b,.evG b,.cf2 b,.duM em,.dl .km,.p .k,.ty b,.kdRes b{font-family:var(--tit);letter-spacing:0!important;font-weight:700}
+.hero{background:var(--card);padding:16px}.hero .big{font-size:58px;line-height:1}.kpi{background:var(--card)}.kpi .v{font-size:23px}
+.kpi .l .i{display:none}
+.dl .km{font-size:17px}.p .k{font-size:21px}.rec .v{font-size:19px}
+.rec,.md,.hc,.dcBig div,.gt,.vc,.reto,.sk div,.libroTxt,.cf2 label,.ajObj label,.bruj{border:0;background:var(--card2);border-radius:10px}
+.libroTxt{font-style:normal;background:none;padding:0;font-size:14.5px}
+.ajObj label{border-left:4px solid var(--c)}
+.fd,.dot,.pd .z i,.hFiab i{flex:none}
+.fix,.lugBtn,.cbtn,.mas,.emBtns button,.emMapa,.infBtn,.ajSug button,.tNueva button,.apuB button,.cBtn2,.fvB button,.edBtns button{border-radius:10px;font-weight:600;border-color:var(--line2)}
+.vivoBtn,.diGo,.ajGuardar,.infBtn[data-f=""],.repGo,.fab,.cAdd button,#chatEnviar{letter-spacing:0}
+.diGo,.fab,.toastUndo{background:var(--acc)!important;color:var(--accTxt)!important;border-radius:12px}
+body.t-claro .diGo,body.t-claro .fab{color:#fff!important}
+.diEsc{border-radius:12px;font-weight:700}
+.dirInicio,.vTop,.vHoja,.trCrea,#lienzoBar{background:var(--bar)!important;border-radius:16px;border-color:var(--line2)}
+body.t-claro .dirInicio,body.t-claro .vTop,body.t-claro .vHoja,body.t-claro .trCrea,body.t-claro #lienzoBar{background:#fff!important}
+.diTit{font-family:var(--tit);font-size:24px;font-weight:700}
+.vTop .reloj{font-size:36px}
+#dirInicio .diPie{padding:0}
+.toast{border-radius:12px;font-weight:600}
+body.tab-directo .toast{bottom:auto;top:calc(env(safe-area-inset-top) + 80px)}
+/* El año: sin arcoíris */
+#wrapC button,#wrapCard button{background:var(--card2)!important;color:var(--txt)!important;border-radius:10px!important;box-shadow:none!important;font-size:15px!important;font-weight:600!important;padding:13px!important}
+/* La bici ya no flota encima de nada: va con los botones de arriba; en Directo, en el borde del mapa */
+.biciFab{position:static!important;height:46px!important;min-width:46px!important;border-radius:12px!important;border:0!important;padding:0 11px!important;background:var(--card)!important;color:var(--txt)!important;justify-content:center}
+.biciFab b{font-size:21px!important}.biciFab.on{background:#2FA35A!important;color:#fff!important}.acciones .biciFab.on span{display:none}
+body.tab-directo>.biciFab{position:fixed!important;right:0!important;bottom:auto!important;top:calc(env(safe-area-inset-top) + 128px)!important;border-radius:12px 0 0 12px!important;background:var(--bar)!important}body.tab-directo>.biciFab.on{background:#2FA35A!important}
+body.t-claro .biciFab{background:#fff!important}body.tab-mapa .biciFab{display:flex!important}
+body:not(.t-claro) #mdCal{--acc:#2F9296;--accRGB:47,146,150}
+#diag .m .dot{display:inline-block;margin:0 7px 0 0}
+.card.pleg+.card:not(.pleg){margin-top:12px}
+/* ----- Hoy ----- */
+#tabHoy{padding-top:0}
+.hoyHero.esc{display:block!important;position:relative;margin:4px -16px 0;padding:0;border-radius:0;background:none;box-shadow:none;border:0;overflow:hidden;height:min(76vw,330px);color:#fff}
+.escS{position:absolute;inset:0;width:100%;height:100%;display:block}
+.escT{position:absolute;left:18px;top:12px;text-shadow:0 1px 10px rgba(5,25,32,.45)}
+.hoyHero.esc .l{font-size:15px;font-weight:600;color:#fff}
+.hoyHero.esc .big{font-family:var(--tit);font-size:68px;font-weight:700;letter-spacing:-1px;line-height:.98;margin:0}
+.hoyHero.esc .big small{font-size:25px;color:#fff;font-weight:600;letter-spacing:0}
+.hoyHero.esc .sub{color:#fff;font-size:14px;margin:0}
+.escP{transform-box:view-box;transform-origin:0 0}.escP.va{transition:transform 1.5s cubic-bezier(.35,.1,.25,1)}
+.ptA,.ptB{transform-box:fill-box;transform-origin:50% 0}
+.escP.va .ptA,.escP.vivo .ptA{animation:pata .36s ease-in-out infinite alternate}.escP.va .ptB,.escP.vivo .ptB{animation:pata .36s ease-in-out infinite alternate-reverse}
+@keyframes pata{from{transform:skewX(-13deg)}to{transform:skewX(13deg)}}
+.lluvia{animation:llueve .7s linear infinite}@keyframes llueve{from{transform:translate(5px,-18px)}to{transform:translate(0,0)}}
+.haz{transform-box:view-box;transform-origin:325px 150px;animation:faro 7s ease-in-out infinite}@keyframes faro{0%,100%{opacity:.05}50%{opacity:.3}}
+.pdg{grid-template-columns:1fr 1fr!important;gap:0;background:var(--card);margin:0 -16px;padding:14px 16px 12px;align-items:start}
+.pdg>.pd:only-child{grid-column:1/-1}
+.pd{background:none!important;border:0!important;border-radius:0;padding:0 14px 0 0;min-width:0;height:100%;display:flex;flex-direction:column;overflow:visible}
+.pd+.pd{padding:0 0 0 14px;border-left:1px solid var(--line2)!important}
+.pd .n{font-size:16px;font-weight:700;color:var(--txt)}.pd .n .dot{width:12px;height:12px}.pd .n .fi{margin-left:auto;font-size:12.5px;font-weight:500;opacity:1;color:var(--sub);text-decoration:underline;text-underline-offset:3px;padding:6px 0 6px 8px}
+.pd .v{font-size:38px;line-height:1.05;margin-top:0}.pd .v small{font-size:17px;font-weight:600}
+.pd .d{font-size:13px;margin:0}.pd .z{font-size:12px;line-height:1.35;align-items:flex-start}.pd .z i.fd{margin-top:4px}
+.pd .spk{margin-top:auto;padding-top:10px;height:46px;gap:4px}.pd .spk i{border-radius:2px}.pd .spkL{font-size:11.5px;color:var(--sub);font-weight:500}
+.escPie{margin:0 -16px 14px;padding:9px 16px 12px;background:var(--card);border-top:1px solid var(--line);font-size:12.5px;color:var(--sub);line-height:1.5}
+.escPie .hBat{display:block;margin:0 0 4px;padding:0;background:none!important;font-size:12.5px;font-weight:500!important;color:var(--sub)!important}.escPie .hBat.mal{color:#FFA796!important;font-weight:600!important}body.t-claro .escPie .hBat.mal{color:#B3321F!important}
+.escPie .hEst,.escPie .hFiab{font-size:12.5px;margin:0 0 4px;font-weight:500}
+#saludoCard{background:none!important;padding:0 2px 4px;margin-bottom:8px;border:0!important;box-shadow:none!important}
+#saludoCard .saludoT{font-size:15.5px;line-height:1.45}
+.planT{font-family:var(--tit);font-size:25px;line-height:1.12;font-weight:700}
+.planS{font-size:14.5px;line-height:1.45;color:var(--sub);margin-top:4px}
+.planLl{font-size:14.5px;line-height:1.45;margin-top:8px;color:#9FD3EE}body.t-claro .planLl{color:#1D6386}
+.planK{font-size:14.5px;line-height:1.5;margin-top:12px}.planK b,.colP{color:color-mix(in srgb,var(--c) 72%,#fff)}body.t-claro .planK b{color:var(--c)}
+.planH{margin-top:14px;padding-top:13px;border-top:1px solid var(--line2)}
+.ln{position:relative;height:30px;margin-top:16px;border-radius:6px;background:var(--card2);overflow:hidden}
+.ln i{position:absolute;top:0;bottom:0}.lnS{background:color-mix(in srgb,var(--acc) 75%,transparent);border-radius:4px}.ln .lnS{top:7px;bottom:7px}.lnH{background:var(--txt);border-radius:4px}.ln .lnH{top:4px;bottom:4px;z-index:2}.lnLl{background:#4C9CC4}.ln .lnLl{top:auto;height:6px}.ln .lnA{width:2px;margin-left:-1px;background:#FF7A6B;z-index:3}
+.lnT{display:flex;justify-content:space-between;font-size:11.5px;color:var(--sub);margin-top:4px}
+.lnL{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-top:6px}.lnL span{display:flex;align-items:center;gap:5px}.lnL i{width:12px;height:8px;border-radius:2px}
+.hal{display:flex;gap:11px;font-size:14.5px;line-height:1.45;padding:4px 0}.hal>div{flex:1;min-width:0}.halM{width:4px;border-radius:2px;flex:none}.hal+.hal{margin-top:10px}
+.halB{display:flex;gap:16px;margin-top:2px}.halB button,.halR{border:0;background:none;color:var(--sub);font-size:13px;font-weight:500;padding:8px 0;text-decoration:underline;text-underline-offset:3px}
+.notaF{display:flex;gap:4px;padding:10px 0;border-top:1px solid var(--line2);font-size:14.5px;line-height:1.4}.notaF .dot{margin-top:6px}.notaF em{display:block;font-style:normal;color:var(--sub);font-size:13.5px}.notaT{font-family:var(--tit);font-size:19px;font-weight:700;margin:16px 0 6px}
+#dudaCard{border-left:4px solid var(--acc)}
+.dudaB{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}.dudaB button{border:0;border-radius:10px;min-height:46px;background:var(--acc);color:var(--accTxt);font-weight:700;font-size:15px}.dudaB .flojo{grid-column:1/-1;background:none;color:var(--sub);font-weight:500;min-height:34px}
+body.t-claro .dudaB button:not(.flojo){color:#fff}
+/* Chat de Claude: el texto se lee como texto */
+#chatCard .chatM b{font-weight:700}#chatCard .chatM ul{margin:4px 0;padding-left:18px}#chatCard .chatM li{margin:2px 0}#chatCard .chatM code{font-size:.92em}
+#chatCard .chatM{border-radius:12px;font-size:15px}
+.verTop{font-size:12.5px;font-weight:500;color:var(--sub);text-align:left;margin:2px 4px 4px}.verApp{margin:14px 0;color:var(--sub)}
+button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.escP.va{transition:none}.ptA,.ptB,.lluvia,.haz,.perroPin:after{animation:none!important}.haz{opacity:.12}}
+@media (max-width:350px){.hoyHero.esc .big{font-size:54px}.pd .v{font-size:31px}.card>h2{font-size:19px}}
+`
 const CSS_FORMA = `
 /* ===== Forma y letra (valen para todos los temas) ===== */
 .temaG{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 14px}
@@ -5809,7 +5936,7 @@ body.mapaGrande #rutasTab{bottom:0!important;z-index:3000}
 .infFechas input{display:block;width:100%;margin-top:4px;background:var(--bg);border:1px solid var(--line2);color:var(--txt);border-radius:10px;padding:9px;font-size:15px;min-height:42px;-webkit-appearance:none;color-scheme:dark}
 
 /* ===== Acabado v42: oscuro con variables (los temas oscuros solo cambian estas variables) ===== */
-:root{--bg:#11151A;--card:#1B2128;--card2:#242B33;--line:rgba(255,255,255,.06);--line2:rgba(255,255,255,.10);--txt:#EEF2F5;--sub:#9AA6B2;--dim:#6B7681;--acc:#1EC8B8;--accRGB:30,200,184;--accTxt:#05211E;--hero1:#1E252D;--hero2:#171C22;--bar:#151A20;--up:#3DD68C;--down:#FF7A66}
+:root{--bg:#0C2229;--card:#143039;--card2:#1D3F49;--line:rgba(255,255,255,.06);--line2:rgba(255,255,255,.10);--txt:#F3F6EF;--sub:#A9C1C2;--dim:#83A0A3;--acc:#F4C430;--accRGB:244,196,48;--accTxt:#231C02;--hero1:#18363F;--hero2:#102B33;--bar:#0F2A32;--up:#3DD68C;--down:#FF7A66}
 html,body{background:var(--bg);color:var(--txt)}
 .card{background:var(--card);border:0;border-radius:22px;box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 6px 20px rgba(0,0,0,.28)}
 .card h2{font-weight:800;letter-spacing:-.2px}
@@ -5984,7 +6111,7 @@ function paseosEn(r, ok, perro) {
 // El tiempo y todo lo que depende de él (calor, mejores horas, temporada de procesionaria y garrapatas) va en su pestaña
 var CARTAS_TIEMPO = ['tiempoCard', 'semanaCard', 'tempCard', 'procCard'];
 // v106: el Duelo, justo debajo de los km de cada uno (petición del usuario: más arriba, más visible)
-var CARTAS_HOY = ['saludoCard', 'wrapCard', 'perrosDia', 'dueloCard', 'kmDeCard', 'exCard', 'tareasCard', 'raroCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'ahoraCard'];
+var CARTAS_HOY = ['perrosDia', 'saludoCard', 'dudaCard', 'planCard', 'tareasCard', 'dueloCard', 'raroCard', 'kmDeCard', 'exCard', 'raroCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'wrapCard', 'ahoraCard'];
 function layout() {
   var dia = S.tipo === 'dia';
   document.body.classList.toggle('dia', dia);
@@ -5992,7 +6119,7 @@ function layout() {
     : dia ? ['revCard', 'resumen', 'grafDiaCard', 'paseosCard', 'descCard']
     : (S.tipo === 'semana' || S.tipo === 'mes') ? ['revCard', 'resumen', 'duelo2Card', 'semVsCard', 'vsCard', 'grafCard', 'quienCard', 'habCard', 'carrCard', 'explCard', 'olfCard', 'diasCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard', 'descCard']
     : ['resumen', 'duelo2Card', 'vsCard', 'libroCard', 'grafCard', 'quienCard', 'habCard', 'carrCard', 'explCard', 'olfCard', 'medCard', 'compCard', 'diasCard', 'recsCard', 'favCard', 'lugStatCard', 'yoCard', 'descCard'];
-  ['resumen', 'vsCard', 'semVsCard', 'habCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'duelo2Card', 'exCard', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
+  ['resumen', 'dudaCard', 'planCard', 'vsCard', 'semVsCard', 'habCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'duelo2Card', 'exCard', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
     var e = $(id); if (!e) return;
     var i = orden.indexOf(id);
     e.style.display = i < 0 ? 'none' : '';
@@ -6003,7 +6130,7 @@ function layout() {
 
 // ---------- pintar ----------
 function pintarCabecera(r) {
-  document.querySelectorAll('.seg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === S.tipo); });
+  document.querySelectorAll('.seg button[data-t]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === S.tipo); });
   var e = etiquetaPeriodo(r);
   $('lblA').textContent = e[0];
   $('lblB').textContent = e[1];
@@ -6119,27 +6246,23 @@ function pintarPerrosDia(r) {
   var todos = paseosEn(r, true, 'todos'), km = sumaKm(todos);
   var et = S.off === 0 ? 'Hoy han andado' : (S.off === 1 ? 'Ayer anduvieron' : 'Ese día anduvieron');
   var ri = D.perros.slice(0, 3).map(function (p) { var k = kmDia(p.id, r.ia), m = metaPerro(p.id, r.ia); return { id: p.id, color: p.color, nombre: p.nombre, k: k, m: m, f: k / m }; });
-  var h = '<div class="hoyHero" data-mapa="todos">' + anillos(ri) + '<div><div class="l">' + et + ' <span style="color:var(--dim)">›</span></div><div class="big">' + fmt(km) + '<small>km</small></div>' +
-    '<div class="sub">' + (todos.length ? todos.length + (todos.length === 1 ? ' paseo' : ' paseos') + ' · ' + dur(sumaT(todos)) + ' en marcha' : 'Sin paseos todavía') + '</div>' +
-    (function () { var e = kmEstimado(todos); return e > km * 1.02 + 0.05 ? '<div class="hEst">≈ ' + fmt(e) + ' km estimados con lo que el collar no ve sin directo</div>' : ''; })() +
-    (function () { // v150 (incidencia 45): verde si la copia está al día, rojo si es vieja o no hay ninguna
-      if (S.off !== 0) return ''; var C = textoCopia(), rojo = ' style="color:#FF8A8A;background:rgba(255,90,90,.12)"';
-      if (C.err) return '<div class="hBat"' + rojo + '>💾 La copia en iCloud ha fallado: mira Más</div>';
-      if (C.dias == null) return '<div class="hBat"' + rojo + '>💾 Todavía no hay copia en iCloud</div>';
-      if (C.vieja) return '<div class="hBat"' + rojo + '>💾 Hace ' + Math.floor(C.dias) + ' días que no se hace la copia en iCloud</div>';
-      return '<div class="hBat" style="color:#46D483;background:rgba(70,212,131,.10);font-weight:600">💾 Copia en iCloud al día ✅ · ' + haceTxt(C.t / 1000) + '</div>';
-    })() +
-    (function () { if (S.off !== 0) return ''; var l = batBajas(); return l.length ? '<div class="hBat">🔋 ' + l.join(' · ') + ' · cárgalo antes de salir</div>' : ''; })() +
-    (function () { try { var F = fiabDia(r.ia); if (F.c === 'n') return ''; return '<div class="hFiab" id="hFiab"><i class="fd ' + F.c + '"></i>' + (F.c === 'v' ? 'Datos fiables' : F.c === 'a' ? 'Datos con alguna duda' : 'Datos dudosos') + ' <span style="color:var(--dim)">›</span></div>'; } catch (e) { return ''; } })() +
-    '<div class="rleg">' + ri.map(function (a) { return '<span data-mapa="' + a.id + '"><i style="background:' + a.color + '"></i>' + a.nombre + '<b style="margin-left:auto">' + Math.round(a.f * 100) + ' %</b></span>'; }).join('') + '<span class="rlegN" style="font-size:10.5px;color:var(--dim);font-weight:600">' + (D.perros.some(function (p) { return objetivoDe(p.id); }) ? 'de su objetivo diario' : 'de su media diaria (30 días) · pon un objetivo en Más › Objetivos y avisos') + '</span></div></div></div><div class="pdg">';
+  var pie = '', avisa = function (t, mal) { pie += '<div class="hBat' + (mal ? ' mal' : '') + '">' + t + '</div>'; };
+  if (S.off === 0) { var bb = batBajas(); if (bb.length) avisa('Batería baja: ' + bb.join(' y ') + '. Cárgalo antes de salir.', true); }
+  var est = kmEstimado(todos); if (est > km * 1.02 + 0.05) pie += '<div class="hEst">Con lo que el collar no ve sin directo, serían unos ' + fmt(est) + ' km.</div>';
+  try { var F0 = fiabDia(r.ia); if (F0.c !== 'n') pie += '<div class="hFiab" id="hFiab"><i class="fd ' + F0.c + '"></i>' + (F0.c === 'v' ? 'Datos fiables' : F0.c === 'a' ? 'Datos con alguna duda' : 'Datos dudosos') + ', ver por qué</div>'; } catch (e) {}
+  if (S.off === 0) { var C = textoCopia(); // v150: la copia, bien a la vista solo si algo va mal
+    if (C.err) avisa('La copia en iCloud ha fallado: mira Más.', true); else if (C.dias == null) avisa('Todavía no hay copia en iCloud.', true); else if (C.vieja) avisa('Hace ' + Math.floor(C.dias) + ' días que no se hace la copia en iCloud.', true); else avisa('Copia en iCloud al día, ' + haceTxt(C.t / 1000) + '.'); }
+  var h = '<div class="hoyHero esc" data-mapa="todos">' + escena(ri) + '<div class="escT"><div class="l">' + et + '</div><div class="big">' + fmt(km) + '<small>km</small></div>' +
+    '<div class="sub">' + (todos.length ? todos.length + (todos.length === 1 ? ' paseo, ' : ' paseos, ') + dur(sumaT(todos)) + ' en marcha' : 'Sin paseos todavía') + '</div></div></div><div class="pdg">';
   D.perros.forEach(function (p) {
     var l = paseosEn(r, true, p.id), sd = saludDia(p.id, r.ia);
     var serie = [], mx = 0.1, d0 = parse(r.ia);
     for (var i = 6; i >= 0; i--) { var k = kmDia(p.id, iso(sumarDias(d0, -i))); serie.push(k); mx = Math.max(mx, k); }
     h += '<button class="pd' + (S.perro === p.id ? ' on' : '') + '" style="--c:' + p.color + '" data-p="' + p.id + '">' +
-      '<div class="n" data-ficha="' + p.id + '"><span class="dot" style="background:' + p.color + '"></span>' + p.nombre + '<span class="fi">ficha ›</span></div>' +
+      '<div class="n" data-ficha="' + p.id + '"><span class="dot" style="background:' + p.color + '"></span>' + esc(nomC(p)) + '<span class="fi">Ficha</span></div>' +
       '<div class="v">' + fmt(sumaKm(l)) + '<small>km</small></div>' +
-      '<div class="d">' + (l.length ? l.length + (l.length === 1 ? ' paseo' : ' paseos') + ' · ' + dur(sumaT(l)) : 'Sin paseos') + '</div>' +
+      '<div class="d">' + (l.length ? l.length + (l.length === 1 ? ' paseo, ' : ' paseos, ') + dur(sumaT(l)) : 'Sin paseos') + '</div>' +
+      '<div class="z">' + Math.round(sumaKm(l) / metaPerro(p.id, r.ia) * 100) + ' % de ' + (objetivoDe(p.id) ? 'su objetivo' : 'lo que suele hacer') + '</div>' +
       (function () { try { var F = fiabDia(r.ia).p[p.id]; return F && F.c !== 'v' && F.c !== 'n' ? '<div class="z"><i class="fd ' + F.c + '"></i>' + esc(F.t[0]) + '</div>' : ''; } catch (e) { return ''; } })() +
       (function () { if (!(((D.usr || {}).avisos || {}).kmEst)) return ''; var e = kmEstimado(l), k = sumaKm(l); return e > k * 1.02 + 0.05 ? '<div class="z">≈ ' + fmt(e) + ' km estimados</div>' : ''; })() +
       (objetivoDe(p.id) ? '<div class="z">🎯 ' + fmt(Math.min(sumaKm(l), objetivoDe(p.id))) + ' de ' + fmt(objetivoDe(p.id)) + ' km' + (S.off === 0 && rachaDe(p.id) > 1 ? ' · 🔥 ' + rachaDe(p.id) + ' días seguidos' : '') + '</div>' : '') +
@@ -6148,7 +6271,7 @@ function pintarPerrosDia(r) {
       '<div class="spkL"><span>7 días</span><span>' + fmt(serie.reduce(function (a, b) { return a + b; }, 0)) + ' km</span></div>' +
       '</button>';
   });
-  c.innerHTML = h + '</div>';
+  c.innerHTML = h + '</div>' + (pie ? '<div class="escPie">' + pie + '</div>' : ''); escAnda(c);
   Array.prototype.forEach.call(c.querySelectorAll('.pd'), function (b) {
     b.onclick = function (ev) { if (ev && ev.target && ev.target.closest && ev.target.closest('[data-ficha]')) { abrirFicha(b.getAttribute('data-p')); return; } irMapaPerro(b.getAttribute('data-p')); };
   });
@@ -8854,6 +8977,7 @@ document.addEventListener('click', function (e) {
 // v108: lo mismo en Actividad (la semana ocupaba ~8 pantallas; «Retos y medallas» casi 2): lo secundario empieza plegado
 (function () { try { if (!localStorage.getItem('pp_pleg_v108')) { ['medCard', 'carrCard', 'explCard', 'olfCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v108', '1'); } } catch (e) {} })();
 // v151: el Histórico de Salud tenía el mismo id que «Últimos avisos» (Más): plegar uno plegaba el otro. Ahora histSalCard (plegado como pidió v149) y «Últimos avisos» vuelve a abrirse
+(function () { try { if (!localStorage.getItem('pp_pleg_v165')) { ['exCard', 'diaCard', 'notasCard', 'wrapCard', 'familiaCard', 'emCard', 'ajCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v165', '1'); } } catch (e) {} })();
 (function () { try { if (!localStorage.getItem('pp_pleg_v151')) { PLEG.histSalCard = true; delete PLEG.histCard; localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v151', '1'); } } catch (e) {} })();
 setTimeout(aplicarPleg, 0);
 // ---------- ¿Es de noche? (para el mapa del directo) ----------
@@ -9066,7 +9190,6 @@ function pintarSaludo() {
   var hoy = iso(HOY), sue = D.perros.map(function (p) { var v = saludDia(p.id, hoy); return v && v.noche != null ? v.noche : null; });
   if (sue.every(function (v) { return v != null; }) && sue.length) { var m = Math.round(sue.reduce(function (a, b) { return a + b; }, 0) / sue.length); partes.push(nombresJuntos(D.perros.map(nomC)) + (m >= 540 ? ' han dormido bien' : m >= 420 ? ' han dormido regular' : ' han dormido poco') + ' (' + fmtMin(m) + ').'); }
   var km = D.perros.map(function (p) { return kmDia(p.id, hoy); }), tot = km.reduce(function (a, b) { return a + b; }, 0);
-  partes.push(tot < 0.2 ? 'Aún no han salido hoy.' : 'Hoy llevan ' + D.perros.map(function (p, i) { return nomC(p) + ' ' + fmt(km[i]) + ' km'; }).join(' y ') + '.');
   var t = horaTiempo();
   if (t) {
     var tmp0 = t.temp != null ? t.temp : t.sens, txt = tmp0 != null ? 'Ahora hace ' + Math.round(tmp0) + '°' : 'Ahora', T = D.tiempo, ll = null;
@@ -11364,11 +11487,12 @@ function todo() {
   pintarCabecera(r); pintarChips(); pintarHero(r, ok); pintarKpis(r, ok); pintarPerrosDia(r); try { pintarKmDe(r); } catch (e) {}
   pintarGrafica(r, ok); pintarDias(r, ok); pintarRecords(r, ok); pintarMapa(r, ok); pintarListas(r, ok);
   pintarSalud(r); pintarLugCard(); pintarCtrl(); pintarGraficaDia(r);
-  pintarRevisar(); pintarComparativa(r); pintarYo(r); pintarLugStats(r); pintarDiario(r); pintarTiempo(); pintarTendencias(); pintarNotas(r); pintarFavoritas(); pintarMedallas(r); pintarApuesta(); try { pintarDuelo(r); } catch (e) {} try { pintarExactitud(); } catch (e) {} pintarCopiaLin(); pintarLibro(r); pintarCarga(); pintarTareas(); pintarSaludo(); pintarTemporada(); pintarSemanaHoras();
+  pintarRevisar(); pintarComparativa(r); pintarYo(r); pintarLugStats(r); pintarDiario(r); pintarTiempo(); pintarTendencias(); pintarNotas(r); pintarFavoritas(); pintarMedallas(r); pintarApuesta(); try { pintarDuelo(r); } catch (e) {} try { pintarExactitud(); } catch (e) {} pintarCopiaLin(); pintarLibro(r); pintarCarga(); pintarTareas(); pintarSaludo(); try { pintarDuda(); } catch (e) {} pintarTemporada(); pintarSemanaHoras();
   // Lo que más cuesta calcular va un instante después: así la pantalla sale al momento
   var vez = ++PINTA_VEZ;
   setTimeout(function () {
     if (vez !== PINTA_VEZ) return;
+    try { pintarPlan(); } catch (e) { if (window.console) console.error(e); }
     try { pintarRaro(); pintarProc(); pintarRutaTiempo(); pintarRecuerdo(); pintarWrapCard(); } catch (e) {}
     setTimeout(function () { if (vez !== PINTA_VEZ) return; try { pintarExplorado(r); pintarOlfateo(r); pintarCarreras(r); pintarQuien(r); pintarVsAnio(r); } catch (e) {} try { pintarSemVs(r); pintarHabitos(); } catch (e) {} }, 30);
   }, 30);
@@ -11435,7 +11559,7 @@ function sacarCola() {
 function confirmarCola() { COLA_ENV = null; return 'ok'; }
 
 // ---------- eventos ----------
-document.querySelectorAll('.seg button').forEach(function (b) { b.onclick = function () { S.tipo = b.getAttribute('data-t'); S.off = 0; S.pila = []; todo(); }; });
+document.querySelectorAll('.seg button[data-t]').forEach(function (b) { b.onclick = function () { S.tipo = b.getAttribute('data-t'); S.off = 0; S.pila = []; todo(); }; });
 $('ant').onclick = function () { S.off++; todo(); };
 $('sig').onclick = function () { if (S.off > 0) { S.off--; todo(); } };
 $('volver').onclick = volver;
@@ -12239,6 +12363,8 @@ function pintarSubSeg(t) {
   c.innerHTML = g.map(function (y) { return '<button data-sub2="' + y[0] + '"' + (y[0] === t || (t === 'rutas' && y[0] === 'mapa') ? ' class="on"' : '') + '>' + y[1] + '</button>'; }).join('');
   Array.prototype.forEach.call(c.querySelectorAll('button'), function (b) { b.onclick = function () { irTab(b.getAttribute('data-sub2')); }; });
 }
+function colocaBici(t) { var b = $('biciFab'), a = document.querySelector('.cab .acciones'); if (!b || !a) return; if (t === 'directo') document.body.appendChild(b); else if (b.parentNode !== a) a.insertBefore(b, $('persBtn')); }
+setTimeout(function () { colocaBici(TAB); }, 0);
 function irTab(t, mantener) {
   if (t === 'salud') t = SALUD_SUB || 'descanso';
   if (t === 'descanso' || t === 'cartilla') SALUD_SUB = t;
@@ -12246,7 +12372,7 @@ function irTab(t, mantener) {
   if (TAB === 'paseos' && t !== 'paseos') ACT = { tipo: S.tipo, off: S.off };
   TAB = t;
   document.body.classList.remove('tab-mapa', 'tab-hoy', 'tab-tiempo', 'tab-rutas', 'tab-paseos', 'tab-directo', 'tab-llamar', 'tab-descanso', 'tab-collares', 'tab-cartilla');
-  document.body.classList.add('tab-' + t);
+  document.body.classList.add('tab-' + t); colocaBici(t);
   document.querySelectorAll('.tabbar button').forEach(function (b) { var dt = b.getAttribute('data-tab'); b.classList.toggle('on', dt === t || (dt === 'mapa' && t === 'rutas') || (dt === 'salud' && (t === 'descanso' || t === 'cartilla')) || (dt === 'paseos' && (t === 'mapa' || t === 'rutas')) || (dt === 'hoy' && t === 'tiempo') || (dt === 'directo' && t === 'llamar')); });
   try { pintarSubSeg(t); } catch (e) {}
   Array.prototype.forEach.call(document.querySelectorAll('#saludSeg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-sub') === t); });
@@ -12326,6 +12452,15 @@ setTimeout(function () { try { COLA.push({ tipo: 'ghEstado' }); } catch (e) {} }
 // v138: chat con Claude en Más
 var CHAT_OCUPADO = false, CHAT_VIGIA = null;
 function chatHora(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+// v165: Claude escribe con **negritas** y guiones: antes se veían los asteriscos
+function mdChat(t) {
+  var o = '', li = false;
+  esc(String(t || '')).split('\n').forEach(function (z) {
+    z = z.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\x60([^\x60]+)\x60/g, '<code>$1</code>').replace(/^#{1,4} +(.*)$/, '<b>$1</b>');
+    var m = z.match(/^\s*[-*•] +(.*)$/); if (m) { o += (li ? '' : '<ul>') + '<li>' + m[1] + '</li>'; li = true; } else { if (li) o += '</ul>'; o += (o && !li ? '\n' : '') + z; li = false; }
+  });
+  return o + (li ? '</ul>' : '');
+}
 window.chatPintar = function (r) {
   try {
     if (r.apr) { D.apr = r.apr; pintarApr(); }
@@ -12336,7 +12471,7 @@ window.chatPintar = function (r) {
     else l.innerHTML = h.map(function (m) {
       var cls = m.rol === 'auto' ? 'auto' : m.rol, pre = m.rol === 'auto' ? '🤖 Revisión automática · ' : '';
       var des = (m.rol === 'hecho' && m.id && !m.deshecho) ? ' <button class="chatDes" data-id="' + esc(m.id) + '">Deshacer</button>' : '';
-      return '<div class="chatM ' + cls + '">' + pre + esc(m.txt) + des + '<span class="chatT">' + chatHora(m.t) + '</span></div>';
+      return '<div class="chatM ' + cls + '">' + pre + (m.rol === 'claude' ? mdChat(m.txt) : esc(m.txt)) + des + '<span class="chatT">' + chatHora(m.t) + '</span></div>';
     }).join('');
     l.scrollTop = l.scrollHeight;
     Array.prototype.forEach.call(l.querySelectorAll('.chatDes'), function (b) { b.onclick = function () { b.disabled = true; b.textContent = '…'; COLA.push({ tipo: 'chatDeshacer', id: b.getAttribute('data-id') }); }; });
@@ -12823,11 +12958,13 @@ function pintarApr() {
     (A.n >= 6 && A.nP && A.nC ? 'Cuando me examino con las que no he visto, acierto <b>' + A.bien + ' de ' + A.n + '</b>. ' : '') +
     (A.listo ? '✅ Ya decido solo cuando estoy muy seguro' + (A.nDec ? ' (' + A.nDec + (A.nDec === 1 ? ' trayecto' : ' trayectos') + ' en los últimos 60 días)' : '') + '.' :
       A.n < A.min || A.nP < 3 || A.nC < 3 ? 'De momento solo observo: para decidir solo necesito al menos ' + A.min + ', con 3 o más de cada tipo.' : 'De momento solo observo: aún no acierto lo suficiente como para tocar tus km.');
-  h += '<div style="line-height:1.45">' + t + '</div>';
+  try { h += instNotas(); } catch (e) {}
+  h += '<div class="notaT">Paseo o coche</div><div style="line-height:1.45">' + t + '</div>';
   var m = A.mem || [];
   h += '<div style="margin-top:12px"><b>Lo que Claude recuerda de ti</b></div>';
-  h += m.length ? m.slice().reverse().map(function (q) { return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line2)"><span style="flex:1;line-height:1.35">' + esc(q.txt) + '</span><button class="chip" data-mem="' + esc(q.id) + '">Olvidar</button></div>'; }).join('') : '<div class="dim" style="line-height:1.4;margin-top:3px">Nada todavía. Cuéntale algo en el chat de arriba, por ejemplo: «los domingos los paseamos por la playa».</div>';
-  c.innerHTML = h;
+  h += m.length ? m.slice().reverse().map(function (q) { return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line2)"><span style="flex:1;line-height:1.35">' + esc(q.txt) + '</span><button class="chip" data-mem="' + esc(q.id) + '">Olvidar</button></div>'; }).join('') : '<div class="dim" style="line-height:1.4;margin-top:3px">Nada todavía. Cuéntale algo en el chat de Claude, por ejemplo: «los domingos los paseamos por la playa».</div>';
+  c.innerHTML = h; instBotones(c);
+  if ($('halR')) $('halR').onclick = function () { D.usr.instVotos = {}; COLA.push({ tipo: 'usr', cambios: { instVotos: {} } }); pintarApr(); };
   if (x) {
     var fin = function (e) { D.apr.duda = null; marcar(x, e, false); pintarApr(); };
     $('aprOk').onclick = function () { fin('ok'); }; $('aprCo').onclick = function () { fin('coche'); };
@@ -12835,7 +12972,7 @@ function pintarApr() {
   }
   Array.prototype.forEach.call(c.querySelectorAll('[data-mem]'), function (b) { b.onclick = function () { COLA.push({ tipo: 'memOlvidar', id: b.getAttribute('data-mem') }); b.disabled = true; }; });
 }
-window.ponerApr = function (a) { D.apr = a; pintarApr(); return 'ok'; };
+window.ponerApr = function (a) { D.apr = a; pintarApr(); try { pintarDuda(); } catch (e) {} return 'ok'; };
 window.ponerCopia = function (c) { D.copia = c; pintarCopiaLin(); try { if (TAB === 'hoy') pintarPerrosDia(rango(S.tipo, S.off)); } catch (e) {} return 'ok'; };
 window.copiaRes = function (t) { toast(t); var e = $('copiaTxt'); if (e) e.textContent = t; return 'ok'; };
 
@@ -13255,8 +13392,274 @@ $('dSig').onclick = function () { if (SOFF > 0) { SOFF--; pintarDescanso(); } };
   [$('stravaCard'), diag].forEach(function (e) { if (e && mas) mas.appendChild(e); });
   if ($('lugCard')) $('lugCard').style.display = '';
 })();
+// ---------- v165: Instinto (lo que la app aprende sola de vuestras costumbres) ----------
+// No toca ni un km: solo mira los días ya contados. Tres cosas, y las tres se examinan solas con días que no han visto:
+//  1) instKm: cuánto andará hoy cada perro. Varias formas de calcularlo compiten y pesa más la que menos se ha equivocado con ESE perro.
+//  2) instHoras: a qué horas soléis salir (distinto entre semana y en finde; lo reciente pesa más).
+//  3) instHallazgos: relaciones que de verdad se repiten (se comprueba barajando los datos 2000 veces: si por azar sale igual, no se dice).
+var INST = {}, INST2 = {};
+// Lo caro (predicciones, horarios, hallazgos) solo depende de los días pasados: no se rehace con cada dato del directo
+function instCache() { var k = iso(new Date()) + '|' + (D.generado || '') + '|' + CORR.length; if (INST2.k !== k) INST2 = { k: k, km: {} }; return INST2; }
+function instMezcla(sem) { return function () { sem = (sem * 16807) % 2147483647; return (sem - 1) / 2147483646; }; }
+function instMed(l) { if (!l.length) return 0; var s = l.slice().sort(function (a, b) { return a - b; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+function instMedia(l) { return l.length ? l.reduce(function (a, b) { return a + b; }, 0) / l.length : 0; }
+// Índice por día (hasta 130 días): paseos que cuentan de cada perro y salidas (juntando los de los dos si van a la vez)
+function instBase(hoy) {
+  var k = hoy + '|' + (D.generado || '') + '|' + D.paseos.length + '|' + CORR.length + '|' + VIVO_V;
+  if (INST.k === k) return INST.b;
+  var d0 = parse(hoy), dias = [], ix = {};
+  for (var i = 130; i >= 0; i--) { var d = sumarDias(d0, -i), s = iso(d); ix[s] = dias.length; dias.push({ d: s, wd: d.getDay(), fin: d.getDay() === 0 || d.getDay() === 6, t0: d.getTime() / 1000, p: {}, sal: [] }); }
+  var prim = null;
+  D.paseos.forEach(function (x) { if (x.estado !== 'ok' || !(x.km > 0.05) || ix[x.dia] == null) return; var q = dias[ix[x.dia]]; (q.p[x.perro] = q.p[x.perro] || []).push(x); if (prim == null || ix[x.dia] < prim) prim = ix[x.dia]; });
+  dias.forEach(function (q) {
+    var l = []; Object.keys(q.p).forEach(function (id) { l = l.concat(q.p[id]); });
+    l.sort(function (a, b) { return a.inicio - b.inicio; }).forEach(function (x) { var u = q.sal[q.sal.length - 1]; if (u && x.inicio < u.fin + 1200) { u.fin = Math.max(u.fin, x.fin); u.km[x.perro] = (u.km[x.perro] || 0) + x.km; } else { var o = { ini: x.inicio, fin: x.fin, km: {} }; o.km[x.perro] = x.km; q.sal.push(o); } });
+    q.sal = q.sal.filter(function (s) { return Math.max.apply(null, Object.keys(s.km).map(function (z) { return s.km[z]; })) >= 0.3; });
+  });
+  INST = { k: k, b: { dias: prim == null ? [] : dias.slice(prim), hoy: hoy } };
+  return INST.b;
+}
+// Km de un día desde un minuto dado (0 = el día entero); el paseo a medias cuenta en proporción
+function instKmDesde(q, pid, min) {
+  var t = q.t0 + min * 60; return (q.p[pid] || []).reduce(function (s, x) { return s + (x.inicio >= t ? x.km : x.fin <= t ? 0 : x.km * (x.fin - t) / Math.max(1, x.fin - x.inicio)); }, 0);
+}
+var INST_EXP = ['la última semana', 'el último mes', 'vuestro día típico', 'ese día de la semana', 'lo más reciente', 'el día de la semana y el último mes', 'cómo fue la víspera'];
+function instOpina(v, wd, i) { // v: serie de km; opinan con lo anterior a i, nunca con i
+  var a = v.slice(Math.max(0, i - 28), i), m28 = instMedia(a), m7 = instMedia(v.slice(Math.max(0, i - 7), i)), mw = [], e = null, k;
+  for (k = i - 7; k >= 0 && mw.length < 8; k -= 7) mw.push(v[k]);
+  for (k = Math.max(0, i - 30); k < i; k++) e = e == null ? v[k] : e * 0.75 + v[k] * 0.25;
+  var w = mw.length >= 3 ? instMedia(mw) : m28, cov = 0, va = 0;
+  for (k = 1; k < a.length; k++) { cov += (a[k] - m28) * (a[k - 1] - m28); va += (a[k - 1] - m28) * (a[k - 1] - m28); }
+  var b = va > 0 ? Math.max(-0.6, Math.min(0.6, cov / va)) : 0;
+  return [m7, m28, instMed(a), w, e || 0, (w + m28) / 2, Math.max(0, m28 + b * ((i ? v[i - 1] : m28) - m28))];
+}
+function instKm(pid, min) {
+  var B = instBase(iso(new Date())), q = B.dias, n = q.length; min = Math.floor((min || 0) / 10) * 10;
+  var c = instCache().km, ck = pid + '|' + min; if (c[ck] !== undefined) return c[ck];
+  if (n < 22) return (c[ck] = null);
+  var v = q.map(function (z) { return instKmDesde(z, pid, min); }), i, j, w = INST_EXP.map(function () { return 1; }), errs = [], base = [], esc = Math.max(0.5, instMedia(v.slice(0, -1)));
+  for (i = 14; i < n; i++) {
+    var o = instOpina(v, null, i), tw = w.reduce(function (a, b) { return a + b; }, 0), p = o.reduce(function (a, b, z) { return a + b * w[z]; }, 0) / tw;
+    if (i === n - 1) { j = w.indexOf(Math.max.apply(null, w)); return (c[ck] = { km: p, mae: errs.length ? instMedia(errs.slice(-60)) : null, mae0: base.length ? instMedia(base.slice(-60)) : null, n: Math.min(60, errs.length), por: INST_EXP[j], peso: w[j] / tw }); }
+    errs.push(Math.abs(p - v[i])); base.push(Math.abs(o[1] - v[i]));
+    w = w.map(function (x, z) { return x * Math.exp(-0.8 * Math.min(3, Math.abs(o[z] - v[i]) / esc)); }); tw = w.reduce(function (a, b) { return a + b; }, 0);
+    w = w.map(function (x) { return x / tw * 0.95 + 0.05 / w.length; }); // nunca se descarta a nadie del todo: si cambiáis de costumbres, se da cuenta
+  }
+  return null;
+}
+// Horas a las que soléis salir. q: días anteriores; fin: ¿es finde?; devuelve [{m, p, km, dur, ancho}]
+function instHorasDe(q, fin) {
+  var l = q.slice(-70), N = l.length; if (N < 14) return [];
+  var ps = l.map(function (z, i) { return Math.pow(0.5, (N - 1 - i) / 21) * (z.fin === fin ? 1 : 0.2); }), tot = ps.reduce(function (a, b) { return a + b; }, 0);
+  var ini = l.map(function (z) { return z.sal.map(function (s) { return { m: (s.ini - z.t0) / 60, s: s }; }); }), out = [], g;
+  function cubre(m, r) { return ini.reduce(function (a, d, i) { return a + (d.some(function (x) { return Math.abs(x.m - m) <= r; }) ? ps[i] : 0); }, 0) / tot; }
+  var c = []; for (g = 300; g <= 1425; g += 15) c.push({ m: g, p: cubre(g, 60) });
+  while (c.length && out.length < 5) {
+    var mx = c.reduce(function (a, b) { return b.p > a.p ? b : a; }); if (mx.p < 0.4) break;
+    var ig = c.filter(function (x) { return x.p >= mx.p - 0.02 && Math.abs(x.m - mx.m) <= 60; }), m = instMedia(ig.map(function (x) { return x.m; })), dentro = [];
+    ini.forEach(function (d, i) { d.forEach(function (x) { if (Math.abs(x.m - m) <= 75) dentro.push({ m: x.m, s: x.s, w: ps[i] }); }); });
+    dentro.sort(function (a, b) { return a.m - b.m; }); var tw = dentro.reduce(function (a, b) { return a + b.w; }, 0), ac = 0, med = m; dentro.some(function (x) { ac += x.w; if (ac >= tw / 2) { med = x.m; return true; } return false; });
+    var kms = dentro.map(function (x) { var z = Object.keys(x.s.km); return z.reduce(function (a, id) { return a + x.s.km[id]; }, 0) / z.length; });
+    out.push({ m: med, p: mx.p, km: instMed(kms), dur: instMed(dentro.map(function (x) { return (x.s.fin - x.s.ini) / 60; })), n: dentro.length });
+    c = c.filter(function (x) { return Math.abs(x.m - med) > 120; });
+  }
+  return out.sort(function (a, b) { return a.m - b.m; });
+}
+function instHoras() {
+  var B = instBase(iso(new Date())), C = instCache(); if (C.h) return C.h;
+  var q = B.dias, n = q.length; if (n < 15) return (C.h = { l: [], n: 0 });
+  var hoy = q[n - 1], l = instHorasDe(q.slice(0, -1), hoy.fin), sal = 0, acer = 0, d = 0;
+  for (var i = Math.max(15, n - 29); i < n - 1; i++) { var pr = instHorasDe(q.slice(0, i), q[i].fin); if (!pr.length) continue; d++; q[i].sal.forEach(function (s) { sal++; var m = (s.ini - q[i].t0) / 60; if (pr.some(function (x) { return Math.abs(x.m - m) <= 75; })) acer++; }); }
+  return (C.h = { l: l, n: sal, ok: acer, dias: d });
+}
+function instHora(m) { m = Math.round(m / 5) * 5; return Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2); }
+// La siguiente salida que toca hoy (o la que ya va tarde) y, si llueve a esa hora, otra cercana más seca
+function instPlan(ahora) {
+  ahora = ahora || new Date(); var H = instHoras(), B = instBase(iso(ahora)), q = B.dias[B.dias.length - 1], min = ahora.getHours() * 60 + ahora.getMinutes();
+  if (!q || !H.l.length) return null;
+  var hechas = q.sal.map(function (s) { return (s.ini - q.t0) / 60; });
+  if (VIVO && VIVO.activo) return { estado: 'fuera', horas: H.l, hechas: q.sal, q: q, min: min };
+  var libres = H.l.filter(function (x) { return !hechas.some(function (h) { return Math.abs(h - x.m) <= 100; }); });
+  var tarde = libres.filter(function (x) { return min > x.m + 45 && min < x.m + 180 && x.p >= 0.6; }).pop(), sig = libres.filter(function (x) { return x.m >= min - 45; })[0], r = { horas: H.l, hechas: q.sal, q: q, min: min };
+  if (sig) { r.estado = 'toca'; r.sig = sig; r.tarde = tarde; } else if (tarde) { r.estado = 'tarde'; r.sig = tarde; } else { r.estado = 'fin'; return r; }
+  var T = D.tiempo, ho = iso(ahora);
+  if (T && T.horas && Date.now() - (T.t || 0) < 12 * 3600000) {
+    var de = function (m) { var h = ('0' + Math.floor(m / 60)).slice(-2); return T.horas.filter(function (x) { return x.h.slice(0, 13) === ho + 'T' + h; })[0]; }, a = de(Math.max(r.sig.m, min));
+    if (a && a.lluvia != null) { r.lluvia = a.lluvia; r.temp = a.sens != null ? a.sens : a.temp;
+      if (a.lluvia >= 50) { var mejor = null; for (var m = Math.max(min, r.sig.m - 120); m <= Math.min(1380, r.sig.m + 120); m += 30) { var b = de(m); if (b && b.lluvia != null && b.lluvia <= a.lluvia - 25 && (!mejor || b.lluvia < mejor.l || (b.lluvia === mejor.l && Math.abs(m - r.sig.m) < Math.abs(mejor.m - r.sig.m)))) mejor = { m: m, l: b.lluvia }; } r.mejor = mejor; } }
+  }
+  return r;
+}
+// ¿Es casualidad? Se baraja 2000 veces quién es quién y se cuenta cuántas veces sale una diferencia igual o mayor
+function instAzar(a, b) {
+  if (a.length < 6 || b.length < 6) return 1;
+  var t = a.concat(b), d = Math.abs(instMedia(a) - instMedia(b)), r = instMezcla(t.length * 7919 + 11), n = 0, N = 2000, na = a.length, tot = t.reduce(function (x, y) { return x + y; }, 0);
+  for (var k = 0; k < N; k++) { var s = 0; for (var i = 0; i < na; i++) { var j = i + Math.floor(r() * (t.length - i)), z = t[i]; t[i] = t[j]; t[j] = z; s += t[i]; } if (Math.abs(s / na - (tot - s) / (t.length - na)) >= d - 1e-9) n++; }
+  return (n + 1) / (N + 1);
+}
+function instHallazgos() {
+  var B = instBase(iso(new Date())), CA = instCache(); if (CA.hal) return CA.hal;
+  var q = B.dias.slice(0, -1), out = [], LIM = 0.003;
+  if (q.length < 28) return (CA.hal = out);
+  function mira(tipo, a, b, minDif, txt, p) { var x = instMedia(a), y = instMedia(b); if (Math.abs(x - y) < minDif) return; var z = instAzar(a, b); if (z <= LIM) out.push({ tipo: tipo, p: z, txt: txt(x, y), perro: p || null, f: Math.abs(x - y) / Math.max(0.1, (x + y) / 2) }); }
+  var nP = D.perros.length || 1, kmT = function (z) { return D.perros.reduce(function (s, p) { return s + instKmDesde(z, p.id, 0); }, 0) / nP; };
+  mira('finde', q.filter(function (z) { return z.fin; }).map(kmT), q.filter(function (z) { return !z.fin; }).map(kmT), 0.8, function (a, b) { return a > b ? 'Los fines de semana andan ' + fmt(a - b) + ' km más al día que entre semana (' + fmt(a) + ' frente a ' + fmt(b) + ').' : 'Entre semana andan más que en fin de semana: ' + fmt(b) + ' km al día frente a ' + fmt(a) + '.'; });
+  var u14 = q.slice(-14), a42 = q.slice(-56, -14), prim = function (l) { return l.filter(function (z) { return z.sal.length; }).map(function (z) { return (z.sal[0].ini - z.t0) / 60; }); };
+  mira('primera', prim(u14), prim(a42), 25, function (a, b) { return 'Desde hace dos semanas la primera salida es ' + Math.round(Math.abs(a - b) / 5) * 5 + ' min ' + (a > b ? 'más tarde' : 'más pronto') + ': sobre las ' + instHora(a) + ' en vez de las ' + instHora(b) + '.'; });
+  var largo = function (f) { var l = []; q.slice(-60).forEach(function (z) { z.sal.forEach(function (s) { var m = (s.ini - z.t0) / 60; if (f(m)) l.push(instMedia(Object.keys(s.km).map(function (k) { return s.km[k]; }))); }); }); return l; };
+  mira('manana', largo(function (m) { return m < 780; }), largo(function (m) { return m >= 780; }), 0.6, function (a, b) { return a > b ? 'Los paseos de la mañana son los largos: ' + fmt(a) + ' km de media, y ' + fmt(b) + ' los de la tarde.' : 'Los paseos largos son los de la tarde: ' + fmt(b) + ' km de media, y ' + fmt(a) + ' los de la mañana.'; });
+  D.perros.forEach(function (p) {
+    var n = nomC(p), vel = function (l) { var r = []; l.forEach(function (z) { (z.p[p.id] || []).forEach(function (x) { if (x.km >= 0.5 && x.velMedia > 0 && x.velMedia < 15) r.push(x.velMedia); }); }); return r; }, km = q.map(function (z) { return instKmDesde(z, p.id, 0); });
+    mira('ritmo_' + p.id, vel(u14), vel(a42), 0.35, function (a, b) { return n + ' va ' + (a > b ? 'más deprisa' : 'más despacio') + ' que hace un mes: ' + fmt(a) + ' km/h de media, antes ' + fmt(b) + '.'; }, p.id);
+    mira('mas_' + p.id, km.slice(-14), km.slice(-56, -14), 1, function (a, b) { return n + ' anda ' + fmt(Math.abs(a - b)) + ' km ' + (a > b ? 'más' : 'menos') + ' al día que el mes anterior (' + fmt(a) + ' frente a ' + fmt(b) + ').'; }, p.id);
+    var md = instMed(km), fu = [], no = [], sf = [], sn = [];
+    q.forEach(function (z, i) { var g = km[i] > md; if (i + 1 < q.length) (g ? fu : no).push(km[i + 1]); var s = saludDia(p.id, i + 1 < q.length ? q[i + 1].d : B.hoy); if (s && s.noche != null) (g ? sf : sn).push(s.noche); });
+    mira('sueno_' + p.id, sf, sn, 15, function (a, b) { return a > b ? 'Después de un día de más de ' + fmt(md) + ' km, ' + n + ' duerme ' + Math.round(a - b) + ' min más esa noche.' : n + ' duerme ' + Math.round(b - a) + ' min menos las noches después de un día largo (más de ' + fmt(md) + ' km).'; }, p.id);
+    mira('resaca_' + p.id, fu, no, 1, function (a, b) { return a < b ? 'Tras un día largo de ' + n + ', al siguiente soléis aflojar: ' + fmt(b - a) + ' km menos.' : 'Los días largos de ' + n + ' suelen venir seguidos.'; }, p.id);
+  });
+  if (D.perros.length === 2) {
+    var A = D.perros[0], C = D.perros[1], g = 0, t = 0, r = 0; q.slice(-60).forEach(function (z) { z.sal.forEach(function (s) { var a = s.km[A.id], b = s.km[C.id]; if (a > 0.3 && b > 0.3 && Math.abs(a - b) / Math.max(a, b) >= 0.03) { t++; if (a > b) g++; r += Math.log(a / b); } }); });
+    if (t >= 20) { var x = Math.max(g, t - g), zz = (x - t / 2 - 0.5) / Math.sqrt(t / 4), P = A, O = C; if (g < t - g) { P = C; O = A; } if (zz >= 3) out.push({ tipo: 'tira', p: 0.002, f: x / t - 0.5, perro: P.id, txt: 'Yendo juntos, ' + nomC(P) + ' hace más camino que ' + nomC(O) + ' en ' + x + ' de cada ' + t + ' paseos: o da más vueltas, o su collar mide de más.' }); }
+  }
+  return (CA.hal = out);
+}
+// Tus «me interesa / no me interesa» ordenan lo que se enseña: aprende qué quieres saber
+function instFam(t) { return t.split('_')[0]; }
+function instVotos() { return ((D.usr || {}).instVotos) || {}; }
+function instElegidos() {
+  var V = instVotos(); return instHallazgos().filter(function (h) { return (V[instFam(h.tipo)] || 0) > -2; }).map(function (h) { return { h: h, s: (V[instFam(h.tipo)] || 0) + Math.min(1, h.f) }; }).sort(function (a, b) { return b.s - a.s; }).map(function (x) { return x.h; });
+}
+function instVota(t, v) { var V = Object.assign({}, instVotos()), f = instFam(t); V[f] = Math.max(-2, Math.min(3, (V[f] || 0) + v)); D.usr = D.usr || {}; D.usr.instVotos = V; COLA.push({ tipo: 'usr', cambios: { instVotos: V } }); toast(v > 0 ? 'Apuntado: te enseñaré más cosas así' : V[f] <= -2 ? 'Vale, de esto no te hablo más' : 'Vale, menos de esto'); pintarApr(); pintarPlan(); }
+function instHalHtml(h, bot) { var p = h.perro && PERROS[h.perro]; return '<div class="hal"><span class="halM" style="background:' + (p ? p.color : 'var(--acc)') + '"></span><div><div>' + esc(h.txt) + '</div>' + (bot ? '<div class="halB"><button data-hv="1" data-ht="' + h.tipo + '">Me interesa</button><button data-hv="-1" data-ht="' + h.tipo + '">No me interesa</button></div>' : '') + '</div></div>'; }
+function instBotones(c) { Array.prototype.forEach.call(c.querySelectorAll('[data-hv]'), function (b) { b.onclick = function (e) { e.stopPropagation(); instVota(b.getAttribute('data-ht'), +b.getAttribute('data-hv')); }; }); }
+function instFrase(P) {
+  var x = P.sig, cuando = P.q.fin ? 'los fines de semana' : 'entre semana', pc = x ? Math.round(x.p * 10) : 0;
+  if (P.estado === 'fuera') return ['Estáis de paseo', 'Los km van subiendo solos con el directo.'];
+  if (P.estado === 'fin') return [P.hechas.length ? 'Por hoy, hecho' : 'Hoy, día de descanso', P.hechas.length ? 'Ya habéis hecho las salidas que soléis hacer ' + cuando + '.' : 'A estas horas ya no soléis salir.'];
+  var tam = 'unos ' + fmt(x.km) + ' km en ' + dur(x.dur * 60), frec = 'Lo hacéis ' + (pc >= 10 ? 'todos los días ' : pc + ' de cada 10 días ') + cuando + ': ' + tam + '.';
+  if (P.estado === 'tarde') return ['Hoy vais con retraso', 'Soléis salir sobre las ' + instHora(x.m) + '. ' + frec];
+  return [P.min >= x.m - 10 ? 'Ya es la hora de salir' : P.min >= x.m - 45 ? 'Ya casi es la hora de salir' : 'La próxima, sobre las ' + instHora(x.m), (P.min >= x.m - 45 ? 'Soléis salir sobre las ' + instHora(x.m) + '. ' : '') + frec];
+}
+function instLinea(P) { // el día de 6 a 24 h: horas de siempre, lo ya andado, la lluvia y ahora
+  var X = function (m) { return Math.max(0, Math.min(100, (m - 360) / 1080 * 100)); }, h = '<div class="ln">', T = D.tiempo, ho = P.q.d;
+  if (T && T.horas) T.horas.forEach(function (x) { if (x.h.slice(0, 10) !== ho || !(x.lluvia >= 40)) return; var m = +x.h.slice(11, 13) * 60; if (m < 360) return; h += '<i class="lnLl" style="left:' + X(m) + '%;width:5.56%;opacity:' + (0.25 + x.lluvia / 160) + '"></i>'; });
+  P.horas.forEach(function (x) { h += '<i class="lnS" style="left:' + X(x.m) + '%;width:' + Math.max(3, x.dur / 10.8) + '%;opacity:' + (0.35 + 0.5 * x.p) + '"></i>'; });
+  P.hechas.forEach(function (s) { h += '<i class="lnH" style="left:' + X((s.ini - P.q.t0) / 60) + '%;width:' + Math.max(1.6, (s.fin - s.ini) / 648) + '%"></i>'; });
+  if (P.min >= 360) h += '<i class="lnA" style="left:' + X(P.min) + '%"></i>';
+  return h + '</div><div class="lnT"><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div><div class="lnL"><span><i class="lnS"></i>Lo de siempre</span>' + (P.hechas.length ? '<span><i class="lnH"></i>Hoy</span>' : '') + (h.indexOf('lnLl') > 0 ? '<span><i class="lnLl"></i>Lluvia</span>' : '') + '</div>';
+}
+function pintarPlan() {
+  var c = $('planC'); if (!c) return; if (TAB !== 'hoy') { $('planCard').style.display = 'none'; return; }
+  var P = instPlan(), h = '';
+  if (!P) { var nd = instBase(iso(new Date())).dias.length; c.innerHTML = '<div class="planT">Estoy aprendiendo vuestros horarios</div><div class="planS">' + (nd < 15 ? 'Con dos semanas de paseos te diré a qué hora soléis salir y cuánto andarán. Llevo ' + nd + (nd === 1 ? ' día.' : ' días.') : 'De momento salís a horas muy distintas y no veo una costumbre clara.') + '</div>'; return; }
+  var f = instFrase(P); h += '<div class="planT">' + f[0] + '</div><div class="planS">' + f[1] + '</div>';
+  if (P.mejor) h += '<div class="planLl">A esa hora hay un ' + P.lluvia + ' % de lluvia. Mejor sobre las ' + instHora(P.mejor.m) + ', que baja al ' + P.mejor.l + ' %.</div>';
+  else if (P.lluvia >= 50) h += '<div class="planLl">A esa hora hay un ' + P.lluvia + ' % de lluvia y no veo un rato mejor cerca.</div>';
+  h += instLinea(P);
+  if (P.estado !== 'fin' || !P.hechas.length) {
+    var pr = D.perros.map(function (p) { var r = instKm(p.id, P.min), y = kmDia(p.id, P.q.d); return r ? { p: p, km: y + r.km, e: r.mae } : null; }).filter(Boolean);
+    if (pr.length) h += '<div class="planK">Acabarán el día con ' + pr.map(function (x) { return '<b style="--c:' + x.p.color + '">' + esc(nomC(x.p)) + ' ' + fmt(x.km) + ' km</b>'; }).join(' y ') + '. Suelo fallar por ' + fmt(instMedia(pr.map(function (x) { return x.e || 0; }))) + ' km.</div>';
+  }
+  var hl = instElegidos()[0]; if (hl) h += '<div class="planH">' + instHalHtml(hl, true) + '</div>';
+  c.innerHTML = h; instBotones(c);
+}
+// La duda más útil, a un toque en Hoy (antes solo se veía en Más)
+function pintarDuda() {
+  var c = $('dudaC'); if (!c) return; var d = (D.apr || {}).duda, x = d && TAB === 'hoy' ? (D.paseos || []).filter(function (p) { return p.perro + '|' + p.inicio === d.id && !p.manual; })[0] : null;
+  if (!x) { $('dudaCard').style.display = 'none'; c.innerHTML = ''; return; }
+  $('dudaCard').style.display = '';
+  c.innerHTML = '<div class="planT">¿Paseo o coche?</div><div class="planS">' + esc(nomC(PERROS[x.perro])) + ', ' + fechaCorta(x.dia) + ' de ' + hora(x.inicio) + ' a ' + hora(x.fin) + ': ' + fmt(x.km, 2) + ' km a ' + fmt(x.velMedia || 0) + ' km/h. Lo tengo como ' + (x.estado === 'coche' ? 'coche' : 'paseo') + ' y no lo veo claro.</div><div class="dudaB"><button id="ddOk">Fue un paseo</button><button id="ddCo">Fue en coche</button><button id="ddNo" class="flojo">No lo sé</button></div>';
+  var fin = function (e) { D.apr.duda = null; marcar(x, e, false); pintarDuda(); pintarApr(); toast('Aprendido. Gracias'); };
+  $('ddOk').onclick = function () { fin('ok'); }; $('ddCo').onclick = function () { fin('coche'); }; $('ddNo').onclick = function () { D.apr.duda = null; COLA.push({ tipo: 'aprNo', id: d.id }); pintarDuda(); pintarApr(); };
+}
+// Boletín de notas del Instinto, en Más › Lo que voy aprendiendo
+function instNotas() {
+  var B = instBase(iso(new Date())), h = '', H = instHoras();
+  if (B.dias.length < 22) return '<div class="planS">Con tres semanas de paseos empezaré a predecir. Llevo ' + B.dias.length + ' días.</div>';
+  D.perros.forEach(function (p) { var r = instKm(p.id, 0); if (!r || r.mae == null) return; var m = r.mae0 > 0 ? Math.round((1 - r.mae / r.mae0) * 100) : 0; h += '<div class="notaF"><span class="dot" style="background:' + p.color + '"></span><div><b>Km de ' + esc(nomC(p)) + '</b><em>En ' + r.n + ' días que no había visto fallé por ' + fmt(r.mae) + ' km de media' + (m >= 3 ? ', un ' + m + ' % menos que usando solo su media' : '') + '. Lo que mejor le funciona: ' + r.por + '.</em></div></div>'; });
+  if (H.n >= 10) h += '<div class="notaF"><span class="dot" style="background:var(--acc)"></span><div><b>Vuestros horarios</b><em>Acerté ' + H.ok + ' de las últimas ' + H.n + ' salidas (con una hora y cuarto de margen).</em></div></div>';
+  var l = instElegidos(), V = instVotos(), cal = Object.keys(V).filter(function (k) { return V[k] <= -2; }).length;
+  h += '<div class="notaT">Lo que he descubierto de vosotros</div>' + (l.length ? l.map(function (x) { return instHalHtml(x, true); }).join('') : '<div class="planS">Nada seguro todavía. Solo te lo cuento si no puede ser casualidad.</div>');
+  if (cal) h += '<button class="halR" id="halR">Volver a enseñarme lo que dije que no me interesa</button>';
+  return h;
+}
+// Resumen de costumbres para que Claude, en el chat de Más, os conozca (sin sitios ni ubicaciones)
+function instTexto() {
+  var B = instBase(iso(new Date())), H = instHoras(), l = []; if (B.dias.length < 22) return '';
+  if (H.l.length) l.push('Horas habituales de salida ' + (B.dias[B.dias.length - 1].fin ? 'en fin de semana' : 'entre semana') + ': ' + H.l.map(function (x) { return instHora(x.m) + ' (' + Math.round(x.p * 100) + ' % de los días, ' + fmt(x.km) + ' km)'; }).join(', ') + '.');
+  D.perros.forEach(function (p) { var r = instKm(p.id, 0); if (r) l.push(nomC(p) + ': un día como hoy suele hacer ' + fmt(r.km) + ' km (error medio ' + fmt(r.mae || 0) + ').'); });
+  instHallazgos().forEach(function (h) { l.push(h.txt); }); return l.join('\n');
+}
+setTimeout(function () { try { var t = instTexto(); if (t && t !== localStorage.getItem('pp_inst')) { localStorage.setItem('pp_inst', t); COLA.push({ tipo: 'habitos', txt: t }); } } catch (e) {} }, 9000);
+// ---------- v165: la escena de Hoy ----------
+// El día de hoy como un camino por la costa: cada perro avanza por él según lo que lleva andado; el poste del final es lo que suele hacer
+// en un día (o su objetivo). El cielo es el de ahora mismo: hora, luna de verdad, lluvia y nieve en la montaña en invierno.
+var ESC_F = {};
+function escCamino(f) { // punto del camino para f de 0 a 1
+  var x = 30 + f * 296, y = 262 - 26 * Math.sin((x - 20) / 118) - (x - 30) * 0.06; return [x, y];
+}
+function escPerro(tipo, color) { // mirando a la derecha; pies en y=0
+  var P = function (d, c, w) { return '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/>'; }, F = function (d, c) { return '<path d="' + d + '" fill="' + c + '"/>'; };
+  if (tipo === 'podenco') { var a = '#D08A4E', b = '#F6EFE2', o = '#A9683A';
+    return '<g class="ptB">' + P('M-17 -23L-21 -12L-18 -1', o, 3.4) + P('M12 -21L8 -11L10 -1', o, 3.2) + '</g>' + P('M-19 -30C-29 -33 -33 -44 -26 -50', a, 3) + P('M-26 -50C-25 -51 -24 -51 -23 -50', b, 3) +
+      F('M-20 -33C-10 -36 4 -34 14 -37C20 -37 21 -27 17 -22C10 -16 0 -22 -8 -23C-14 -19 -22 -20 -22 -27Z', a) + F('M13 -35C20 -35 20 -26 16 -22C12 -18 7 -20 6 -23C11 -25 13 -29 13 -35Z', b) +
+      '<g class="ptA">' + P('M-15 -23L-10 -12L-14 -1', a, 3.6) + P('M-13.7 -4L-14 -1', b, 3.6) + P('M14 -21L18 -11L17 -1', a, 3.4) + P('M17.4 -5L17 -1', b, 3.4) + '</g>' +
+      P('M14 -32L21 -45', a, 7) + P('M13.6 -38.6L21.4 -35.2', color, 3.6) + F('M18 -47L15 -65L24 -53Z', o) + F('M22 -50L24 -67L30 -51Z', a) + F('M24.2 -52L25 -61L28 -52Z', '#EBB48A') +
+      F('M17 -47C18 -53 25 -54 30 -50L42 -45C44 -44 43 -41 40 -41L28 -40C22 -39 17 -41 17 -47Z', a) + F('M31 -49L42 -45C44 -44 43 -41 40 -41L33 -41Z', b) + '<circle cx="42.4" cy="-44" r="1.6" fill="#3A2418"/><circle cx="29" cy="-47.6" r="1.2" fill="#2A180E"/>'; }
+  var w = '#FBF8F0', s = '#DCD5C6', k = '#33251F', t = '#C67A3E'; // bodeguero: cuerpo blanco, cabeza negra y canela
+  return '<g class="ptB">' + P('M-14 -17L-18 -9L-15 -1', s, 3.4) + P('M9 -16L5 -8L7 -1', s, 3.2) + '</g>' + P('M-17 -25C-20 -28 -22 -31 -21 -35', w, 3) +
+    F('M-17 -27C-8 -30 4 -28 12 -30C18 -30 18 -20 14 -16C7 -12 -2 -16 -8 -16C-13 -13 -19 -14 -19 -21Z', w) + F('M-9 -28.6C-4 -29.4 1 -29 4 -28.6C4 -24 -7 -22 -9 -28.6Z', k) +
+    '<g class="ptA">' + P('M-12 -17L-8 -9L-11 -1', w, 3.6) + P('M11 -16L15 -8L14 -1', w, 3.4) + '</g>' +
+    P('M12 -25L17 -35', w, 7) + P('M11.4 -30.4L18.6 -27.4', color, 3.6) + F('M13 -36C14 -43 21 -44 26 -41L35 -36.6C37 -35.6 36 -32.6 33.4 -32.6L22 -31.6C16 -31 13 -32 13 -36Z', k) + F('M22 -36.5C26 -37.5 30 -38 33 -37.6L35 -36.6C37 -35.6 36 -32.6 33.4 -32.6L23 -31.7Z', t) +
+    F('M14 -41L14.6 -49L22 -43.6L20 -38.6L15.6 -37.4Z', k) + '<circle cx="35.4" cy="-35.6" r="1.5" fill="#1B120E"/><circle cx="25" cy="-38.8" r="1.2" fill="#F7EFE4"/><circle cx="25.2" cy="-38.8" r=".8" fill="#120B08"/>';
+}
+function escTipo(p) { var r = ''; try { r = String(cartDe(p.id).raza || '').toLowerCase(); } catch (e) {} return /podenc|galgo|lobo|pastor|malinois|husky/.test(r) || (!r && /moa/i.test(p.nombre)) ? 'podenco' : 'bodeguero'; }
+function escLuna(d) { return (((d.getTime() / 86400000 - 10962.76) / 29.530588) % 1 + 1) % 1; } // 0 nueva, 0.5 llena
+function escSol(d) { // horas de salida y puesta: las del tiempo si están; si no, las de cada mes en el norte
+  var T = D.tiempo, x = T && T.sol && T.sol.filter(function (q) { return q.d === iso(d); })[0], h = function (s) { return +s.slice(11, 13) + s.slice(14, 16) / 60; };
+  if (x && x.sale && x.pone) return [h(x.sale), h(x.pone)];
+  return [[8.8, 18.2], [8.2, 18.9], [7.4, 19.5], [7.4, 21.1], [6.8, 21.7], [6.6, 22.1], [6.9, 22], [7.4, 21.4], [8, 20.5], [8.6, 19.6], [8.2, 17.9], [8.8, 17.8]][d.getMonth()];
+}
+function escena(l, d) {
+  d = d || new Date(); var h = d.getHours() + d.getMinutes() / 60, S = escSol(d), t = horaTiempo(), llu = t && (t.lluvia || 0) >= 60;
+  var fase = h < S[0] - 0.9 || h > S[1] + 0.9 ? 'noche' : h < S[0] + 1 ? 'alba' : h > S[1] - 1.1 ? 'ocaso' : 'dia';
+  var C = { noche: ['#071A24', '#123645', '#1D4A57', '#16343E', '#0F2A30', '#0A2024', '#13323A', '#C9BFA0'], alba: ['#29566B', '#C98B6B', '#F2C48D', '#5B7F8C', '#3F6E63', '#2B5548', '#4C8392', '#E9D7AE'], dia: ['#1F6C93', '#5FA9C0', '#B9DDD8', '#7FA6B0', '#5C9A63', '#3B7A4C', '#2F86A0', '#EAD9AE'], ocaso: ['#2A3F63', '#B5605A', '#F4A65C', '#5A5872', '#41604F', '#2A4639', '#5B6C8C', '#E8CFA2'] }[fase];
+  if (llu && fase !== 'noche') { C = C.slice(); C[0] = '#3B5561'; C[1] = '#6F8A92'; C[2] = '#A7B8B8'; C[6] = '#5A7C86'; }
+  var g = '<svg class="escS" viewBox="0 0 390 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="escC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + C[0] + '"/><stop offset=".62" stop-color="' + C[1] + '"/><stop offset="1" stop-color="' + C[2] + '"/></linearGradient></defs><rect width="390" height="215" fill="url(#escC)"/>';
+  if (fase === 'noche' && !llu) {
+    var r = instMezcla(977), i; for (i = 0; i < 38; i++) g += '<circle cx="' + (r() * 390).toFixed(0) + '" cy="' + (r() * 140).toFixed(0) + '" r="' + (0.5 + r() * 0.8).toFixed(1) + '" fill="#fff" opacity="' + (0.25 + r() * 0.55).toFixed(2) + '"/>';
+    var L = escLuna(d), R = 15, dentro = L < 0.5, e = Math.cos(2 * Math.PI * L) * R; // luna con su fase de hoy
+    g += '<g transform="translate(330 48)"><circle r="' + R + '" fill="#24414B"/><path d="M0 ' + -R + 'A' + R + ' ' + R + ' 0 0 ' + (dentro ? 1 : 0) + ' 0 ' + R + 'A' + Math.abs(e).toFixed(1) + ' ' + R + ' 0 0 ' + ((dentro ? e > 0 : e > 0) ? (dentro ? 0 : 1) : (dentro ? 1 : 0)) + ' 0 ' + -R + 'Z" fill="#F4EED8"/></g>';
+  } else if (fase !== 'noche' && !llu) { var a = Math.max(0, Math.min(1, (h - S[0]) / (S[1] - S[0]))), sx = 210 + a * 150, sy = 128 - Math.sin(Math.PI * a) * 82; g += '<circle cx="' + sx.toFixed(0) + '" cy="' + sy.toFixed(0) + '" r="27" fill="#FFF3CF" opacity=".22"/><circle cx="' + sx.toFixed(0) + '" cy="' + sy.toFixed(0) + '" r="16" fill="#FFF3CF"/>'; }
+  g += '<path d="M-5 186L30 158L56 170L96 138L118 156L140 146L196 178L240 188L-5 194Z" fill="' + C[3] + '"/>';
+  if (d.getMonth() < 4 || d.getMonth() > 10) g += '<path d="M96 138L107 147L101 146L96 152L90 146L83 148.4ZM30 158L38 161.7L31 162.6L25 162ZM140 146L150 151.7L142 151L134 148.7Z" fill="#F3F7F5" opacity="' + (fase === 'noche' ? '.55' : '.9') + '"/>';
+  g += '<path d="M150 176H390V232H150Z" fill="' + C[6] + '"/><path d="M212 186h34M268 193h46M330 184h28M238 202h30M318 206h40" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".28"/>';
+  g += '<g class="faro"><path d="M296 184C304 172 330 169 344 176L358 184Z" fill="' + C[4] + '"/><path d="M320 173L321.6 153H328.4L330 173Z" fill="#F5F1E6"/><rect x="321.6" y="147.4" width="6.8" height="5.6" fill="' + (fase === 'dia' ? '#D8E8E6' : '#FFD75E') + '"/><path d="M320.6 147.4L325 143L329.4 147.4Z" fill="#B8423A"/></g>';
+  if (fase !== 'dia') g += '<path class="haz" d="M322 149L214 134V158Z" fill="#FFE28A" opacity=".2"/>';
+  g += '<path d="M-5 196C40 168 96 176 142 192C190 208 236 196 282 206C326 214 360 206 395 198V300H-5Z" fill="' + C[4] + '"/>';
+  g += '<path d="M-5 236C50 214 96 226 150 240C214 256 262 226 318 224C348 223 372 228 395 224V300H-5Z" fill="' + C[5] + '"/>';
+  var pt = [], f; for (f = -0.12; f <= 1.14; f += 0.03) pt.push(escCamino(f).map(function (v) { return v.toFixed(1); }).join(' '));
+  g += '<path d="M' + pt.join('L') + '" fill="none" stroke="' + C[7] + '" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="' + (fase === 'noche' ? '.5' : '.92') + '"/>';
+  // tojo en flor: el amarillo de la costa
+  [[14, 226], [58, 290], [96, 286], [206, 284], [246, 236], [292, 278], [372, 284], [152, 232]].forEach(function (q, i) { g += '<g transform="translate(' + q[0] + ' ' + q[1] + ') scale(' + (i % 2 ? 0.8 : 1) + ')"><path d="M-12 5C-12 -5 -5 -9 0 -7C6 -11 13 -4 12 5Z" fill="' + (fase === 'noche' ? '#123B30' : '#2C5E3B') + '"/><g fill="#F4C430" opacity="' + (fase === 'noche' ? '.6' : '1') + '"><circle cx="-6" cy="-3" r="1.7"/><circle cx="0" cy="-5" r="1.7"/><circle cx="6" cy="-3" r="1.7"/><circle cx="-1" cy="0" r="1.5"/><circle cx="8" cy="1" r="1.5"/><circle cx="-9" cy="2" r="1.4"/></g></g>'; });
+  // el poste del final, con la marca de sendero
+  var q = escCamino(1); g += '<g transform="translate(' + (q[0] + 47) + ' ' + (q[1] - 4) + ')"><path d="M0 2V-50" stroke="#7A5637" stroke-width="5" stroke-linecap="round"/><path d="M-3 -41H3" stroke="#fff" stroke-width="4"/><path d="M-3 -36H3" stroke="#F4C430" stroke-width="4"/></g>';
+  // los perros: si van a la par se separan lo justo para verlos a los dos
+  var o = l.map(function (a) { return { a: a, f: Math.max(0, Math.min(1, a.f)) }; }).sort(function (a, b) { return a.f - b.f; }), sep = 62 / 296;
+  for (var j = 1; j < o.length; j++) if (o[j].f - o[j - 1].f < sep) o[j].f = o[j - 1].f + sep; var pasa = o.length ? o[o.length - 1].f - 1 : 0; if (pasa > 0) o.forEach(function (z) { z.f -= pasa; });
+  for (j = o.length - 2; j >= 0; j--) if (o[j + 1].f - o[j].f < sep) o[j].f = o[j + 1].f - sep;
+  o.forEach(function (z) { var P = PERROS[z.a.id], p = escCamino(z.f), a = ESC_F[z.a.id] == null ? escCamino(Math.max(-0.05, z.f - 0.25)) : escCamino(ESC_F[z.a.id]); ESC_F[z.a.id] = z.f;
+    g += '<g class="escP" data-mapa="' + z.a.id + '" data-x="' + p[0].toFixed(1) + '" data-y="' + (p[1] + 1).toFixed(1) + '" style="transform:translate(' + a[0].toFixed(1) + 'px,' + (a[1] + 1).toFixed(1) + 'px)"><ellipse cx="0" cy="0" rx="24" ry="3" fill="#000" opacity=".22"/>' + escPerro(escTipo(P), z.a.color) + '</g>'; });
+  if (llu) { var rr = instMezcla(31); g += '<g class="lluvia" stroke="#DCEBEE" stroke-width="1.1" stroke-linecap="round" opacity=".5">'; for (var n = 0; n < 46; n++) { var x = rr() * 400, y = rr() * 260; g += '<path d="M' + x.toFixed(0) + ' ' + y.toFixed(0) + 'l-3 11"/>'; } g += '</g>'; }
+  return g + '</svg>';
+}
+function escAnda(c) { // los perros caminan hasta su sitio (una vez; con «reducir movimiento» aparecen ya allí)
+  var l = c.querySelectorAll('.escP'); requestAnimationFrame(function () { requestAnimationFrame(function () { Array.prototype.forEach.call(l, function (e) { e.classList.add('va'); e.style.transform = 'translate(' + e.getAttribute('data-x') + 'px,' + e.getAttribute('data-y') + 'px)'; }); }); });
+  setTimeout(function () { Array.prototype.forEach.call(l, function (e) { e.classList.remove('va'); e.classList.toggle('vivo', !!(VIVO && VIVO.activo)); }); }, 1700);
+}
 // ---------- Aspecto: temas de color, forma y letra (se guarda y se aplica al abrir) ----------
 var TEMAS = {
+  costa: { n: 'Costa', v: { bg: '#0C2229', card: '#143039', card2: '#1D3F49', txt: '#F3F6EF', sub: '#A9C1C2', dim: '#83A0A3', acc: '#F4C430', accRGB: '244,196,48', accTxt: '#231C02', hero1: '#18363F', hero2: '#102B33', bar: '#0F2A32' } },
   pizarra: { n: 'Pizarra', v: { bg: '#11151A', card: '#1B2128', card2: '#242B33', txt: '#EEF2F5', sub: '#9AA6B2', dim: '#6B7681', acc: '#1EC8B8', accRGB: '30,200,184', accTxt: '#05211E', hero1: '#1E252D', hero2: '#171C22', bar: '#151A20' } },
   noche: { n: 'Noche', v: { bg: '#000000', card: '#101214', card2: '#191C1F', txt: '#F3F6F8', sub: '#8B969E', dim: '#59636B', acc: '#46D483', accRGB: '70,212,131', accTxt: '#04130A', hero1: '#121A16', hero2: '#0A0E0C', bar: '#07090A' } },
   bosque: { n: 'Bosque', v: { bg: '#0E1611', card: '#17231B', card2: '#203026', txt: '#ECF3EC', sub: '#9DB3A3', dim: '#66796B', acc: '#9BD66B', accRGB: '155,214,107', accTxt: '#102008', hero1: '#1C2C21', hero2: '#132019', bar: '#111B15' } },
@@ -13265,7 +13668,7 @@ var TEMAS = {
   claro: { n: 'Claro', claro: 1, v: { bg: '#F3F5F7', card: '#FFFFFF', card2: '#E9EDF1', acc: '#0BA5A4', txt: '#15202B' } }
 };
 var FORMAS = { redondo: 'Redondeada', recto: 'Recta', burbuja: 'Burbuja' }, LETRAS = { normal: 'Normal', redonda: 'Redondeada', diario: 'Diario' };
-function temaActual() { var t = (D.usr || {}).tema; if (!t) { try { t = JSON.parse(localStorage.getItem('pp_tema') || 'null'); } catch (e) {} } t = t || {}; return { t: TEMAS[t.t] ? t.t : 'pizarra', f: FORMAS[t.f] ? t.f : 'redondo', l: LETRAS[t.l] ? t.l : 'normal' }; }
+function temaActual() { var t = (D.usr || {}).tema; if (!t) { try { t = JSON.parse(localStorage.getItem('pp_tema') || 'null'); } catch (e) {} } t = t || {}; return { t: t.r && TEMAS[t.t] ? t.t : 'costa', f: FORMAS[t.f] ? t.f : 'redondo', l: LETRAS[t.l] ? t.l : 'normal' }; }
 function aplicarTema() {
   var a = temaActual(), T = TEMAS[a.t], r = document.documentElement.style;
   var css = $('cssClaro'); if (css) css.media = T.claro ? 'all' : 'not all';
@@ -13273,7 +13676,7 @@ function aplicarTema() {
   ['f-redondo', 'f-recto', 'f-burbuja', 'l-normal', 'l-redonda', 'l-diario', 't-claro'].forEach(function (c) { document.body.classList.remove(c); });
   document.body.classList.add('f-' + a.f, 'l-' + a.l); if (T.claro) document.body.classList.add('t-claro');
 }
-function guardarTema(a) { D.usr = D.usr || {}; D.usr.tema = a; try { localStorage.setItem('pp_tema', JSON.stringify(a)); } catch (e) {} COLA.push({ tipo: 'usr', cambios: { tema: a } }); }
+function guardarTema(a) { a.r = 165; D.usr = D.usr || {}; D.usr.tema = a; try { localStorage.setItem('pp_tema', JSON.stringify(a)); } catch (e) {} COLA.push({ tipo: 'usr', cambios: { tema: a } }); }
 function pintarTema() {
   var c = $('temaC'); if (!c) return;
   var a = temaActual();
@@ -13400,7 +13803,7 @@ function htmlPanel(datos, libs) {
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 ${cabeceraLibs(libs)}
-<style>${CSS}</style><style id="cssClaro" media="not all">${CSS_CLARO}</style><style>${CSS_FORMA}</style><style>${CSS_SIN_CRISTAL}</style><style>${CSS_MAPADIA}</style></head><body class="tab-hoy">
+<style>${CSS}</style><style id="cssClaro" media="not all">${CSS_CLARO}</style><style>${CSS_FORMA}</style><style>${CSS_SIN_CRISTAL}</style><style>${CSS_MAPADIA}</style><style>${CSS_COSTA}</style></head><body class="tab-hoy">
 <div class="cab">
 <div class="top"><div><div class="sub" id="act"></div><h1 id="titulo">Hoy</h1></div><div class="acciones"><button class="refresh" id="persBtn" aria-label="Personalizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><button class="vivoBtn" id="playBtn"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>En directo</button><button class="refresh soloPaseos" id="informeBtn" aria-label="Descargar informe"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="refresh" id="refrescar" aria-label="Actualizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg></button></div></div>
 <div class="soloHoy hoyFecha" id="hoyFecha"></div>
@@ -13437,6 +13840,8 @@ ${cabeceraLibs(libs)}
 <div class="card" id="vsCard"><h2>Comparado con el año pasado</h2><div id="vsC"></div></div><div class="card" id="semVsCard"><h2>Esta semana frente a la anterior</h2><div id="semVsC"></div></div><div class="card" id="habCard"><h2>Vuestras costumbres <span class="sub">últimas 12 semanas</span></h2><div id="habC"></div></div>
 <div class="card" id="histCard"><h2>Últimos avisos <span class="sub">lo que te ha mandado la app</span></h2><div id="histC"><div class="dim">Cargando…</div></div></div>
 <div class="card" id="saludoCard"><div id="saludo"></div></div>
+<div class="card" id="dudaCard" style="display:none"><div id="dudaC"></div></div>
+<div class="card" id="planCard"><div id="planC"></div></div>
 <div class="card" id="wrapCard"><h2>🎁 Vuestro año <span class="sub" id="wrapSub"></span></h2><div id="wrapC"></div></div>
 <div class="card" id="tempCard"><h2>Temporada <span class="sub">procesionaria y garrapatas</span></h2><div id="tempC"></div></div>
 <div class="card" id="semanaCard"><h2>Mejores horas de la semana <span class="sub">sin lluvia, sin calor y con luz</span></h2><div id="semanaC"></div></div>
@@ -13617,13 +14022,13 @@ function sistemaChat() {
   let arr = ""
   try { arr = (leerJSON(fm.joinPath(DIR, "arreglos.json"), []) || []).slice(0, 12).map(x => "v" + x.v + ": " + x.que).join("\n") } catch (e) {}
   return "Eres Claude dentro de la app de iPhone PASEOS PERROS (versión " + VERSION_APP + ") de David. La app cuenta los km que andan sus perros Choco (bodeguero andaluz, macho) y Moa (podenca, hembra) con los collares GPS Tractive. Respondes en español, corto y claro (se lee en el móvil), sin tecnicismos.\n\n" +
-    "La app tiene 5 pestañas: Hoy (km de hoy, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
+    "La app tiene 5 pestañas: Hoy (escena con los dos perros andando hacia lo que suelen hacer, el plan del día que aprende sola de sus horarios, tareas, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
     "Puedes hacer de todo con la app. Primero decide qué pide David:\n\n" +
     "A) PREGUNTAS SOBRE LA APP (cómo funciona algo, por qué hace algo, qué hace un botón): mira el código con leer_codigo (busca por palabras de la pantalla o nombres de funciones) y contesta claro, sin tecnicismos ni trozos de código salvo que los pida.\n\n" +
     "A2) MEJORAR O CAMBIAR LA APP: lo programas tú. Lee antes el código implicado con leer_codigo y, si toca cómo se cuentan los km o qué es coche/paseo, busca el tema en APRENDIZAJES.md. Haz cambios pequeños y exactos con cambiar_codigo, sigue el estilo del código (la pantalla, JS_PANEL, es JavaScript antiguo: var y function, sin «=>» ni comillas invertidas ni «${»). Si David pidió ese cambio concreto, publícalo con publicar_version; si es idea tuya, dile en una o dos frases qué cambiarías y pregunta antes. Si es vago («mejora la app»), propón 3 mejoras concretas que aún no tenga y pregunta cuáles. Reglas fijas: el repositorio es público, nunca escribas coordenadas, direcciones ni datos personales; no toques el inicio de sesión de Tractive, las claves ni autoActualizar; nunca cambies VERSION_ANALISIS (recalcula todo el historial y deja la pantalla en negro); si cambias cómo se decide paseo/coche/km, sube también REGLAS_RECIENTES. Si el cambio es muy grande (más de unos 10 cambios) o toca el directo o la recogida de datos de Tractive, mejor pásalo con avisar_programador para la revisión automática (cada 2 horas, con pruebas en un iPhone simulado). Al terminar dile qué ha cambiado y que cierre y abra la app.\n\n" +
     "B) KM Y TRAYECTOS MAL CONTADOS. Usa ver_trayectos para ver los datos (si no vienen ya en el mensaje). Hechos que nunca debes contradecir: casi siempre pasean juntos, así que sus km del día deberían parecerse. Andan a 4-10 km/h y corren a 20-30 km/h unos minutos (La Roda en Tapia de Casariego, pistas de monte, también corriendo detrás de la furgoneta: eso es paseo). Nunca pasean por autovías ni carreteras nacionales. «directo» = paseo en directo: David iba con ellos. La app parte sola los trayectos que mezclan coche por carretera y paseo. DECIDE TÚ si un dato es imposible (300 m en un paseo de media hora, un perro con muchos menos km que el otro habiendo ido juntos) y busca la causa: casi siempre un trayecto a velocidad de perro marcado «coche». Si está claro, corrígelo ya con marcar_trayecto; si dudas, pregunta una sola cosa. No marques como paseo trayectos con media de coche (más de 15 km/h mucho rato o km a más de 30 km/h) salvo que David lo diga. Nunca inventes km ni iguales los de un perro a los del otro. Si el fallo es de una regla de la app y se repetirá, pásalo también con avisar_programador (sin ubicaciones). Al final di en una o dos frases qué has cambiado y cómo quedan los km de hoy de cada perro.\n\n" +
     "Si te pregunta otra cosa sobre los perros, contesta normal.\n\n" +
-    "C) MEMORIA. Aprendes de David. Cuando te corrija, te cuente una costumbre o una excepción (sitios por su nombre, horarios, cómo salen, qué cuenta y qué no) o cómo quiere que le hables, guárdalo con recordar en una frase corta y sin que te lo pida; si algo ya no vale, quítalo con olvidar. Solo lo que él dice, nunca suposiciones tuyas ni coordenadas ni cosas de un solo día. En una revisión automática no guardes nada. Si una regla de memoria choca con los datos, dilo en vez de forzarlos. Lo que recuerdas ahora:\n" + (leerMemC().map(m => "- [" + m.id + "] " + m.txt).join("\n") || "(nada todavía)") + "\n\n" + resumenAprende()
+    "C) MEMORIA. Aprendes de David. Cuando te corrija, te cuente una costumbre o una excepción (sitios por su nombre, horarios, cómo salen, qué cuenta y qué no) o cómo quiere que le hables, guárdalo con recordar en una frase corta y sin que te lo pida; si algo ya no vale, quítalo con olvidar. Solo lo que él dice, nunca suposiciones tuyas ni coordenadas ni cosas de un solo día. En una revisión automática no guardes nada. Si una regla de memoria choca con los datos, dilo en vez de forzarlos. Lo que recuerdas ahora:\n" + (leerMemC().map(m => "- [" + m.id + "] " + m.txt).join("\n") || "(nada todavía)") + "\n\n" + ((leerJSON(F_HABITOS, {}) || {}).txt ? "Costumbres que la app ha aprendido sola de sus paseos (úsalas si pregunta cuánto andarán, a qué hora salir o si algo es raro; son medias, no certezas):\n" + leerJSON(F_HABITOS, {}).txt + "\n\n" : "") + resumenAprende()
 }
 // Sus últimas correcciones y cómo va el aprendiz, para que Claude decida como él
 function resumenAprende() {
@@ -14524,6 +14929,7 @@ async function principal() {
         await js("chatPintar(" + JSON.stringify(Object.assign(estadoChat(), { est: t })).replace(/</g, "\\u003c") + ")")
       }
       else if (m.tipo === "aprNo") { const M = leerJSON(F_MODELO, {}) || {}; M.no = M.no || {}; M.no[m.id] = Date.now(); for (const k of Object.keys(M.no)) if (Date.now() - M.no[k] > 10 * 86400000) delete M.no[k]; M.duda = null; guardarJSON(F_MODELO, M); await js("ponerApr(" + JSON.stringify(aprPanel()).replace(/</g, "\\u003c") + ")") }
+      else if (m.tipo === "habitos") guardarJSON(F_HABITOS, { t: Date.now(), txt: String(m.txt || "").slice(0, 3000) })
       else if (m.tipo === "memOlvidar") { olvidarMemC(m.id); await js("ponerApr(" + JSON.stringify(aprPanel()).replace(/</g, "\\u003c") + ")") }
       else if (m.tipo === "chatBorrar") { guardarChat([]); await js("chatPintar(" + JSON.stringify(estadoChat()) + ")") }
       else if (m.tipo === "chatDeshacer") {

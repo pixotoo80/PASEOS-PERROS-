@@ -1,5 +1,20 @@
 [
 {
+"fecha": "2026-12-25",
+"v": "165",
+"que": "Diseño nuevo de toda la app: Choco y Moa andan por la costa según sus km, con el cielo, la luna y la lluvia de ahora; tarjetas lisas y listas plegadas"
+},
+{
+"fecha": "2026-12-25",
+"v": "165",
+"que": "La app aprende sola vuestros horarios y cuánto andarán, te propone la hora (y otra si llueve) y te cuenta lo que descubre; en Más ves cuánto acierta"
+},
+{
+"fecha": "2026-12-25",
+"v": "165",
+"que": "La cabecera ya no se monta con la X, la bici ya no tapa botones, «Hoy / Tiempo» marca cuál está elegida y el chat de Claude se lee sin asteriscos"
+},
+{
 "fecha": "2026-12-24",
 "v": "164",
 "que": "«Hoy han andado» ya no enseña los km de todo el historial al terminar la copia de iCloud"
@@ -183,20 +198,5 @@
 "fecha": "2026-12-20",
 "v": "132",
 "que": "El resumen diario que manda la app para revisarla ya incluye los paseos del día (antes a veces salía sin ellos)"
-},
-{
-"fecha": "2026-12-20",
-"v": "131",
-"que": "Si descartas un paseo a medias al abrir la app, los viajes de después ya no se cuentan como parte del directo"
-},
-{
-"fecha": "2026-12-19",
-"v": "130",
-"que": "Si cierras la app justo después de terminar un paseo en directo, los viajes de después ya no se cuentan como parte del directo"
-},
-{
-"fecha": "2026-12-19",
-"v": "129",
-"que": "Si un paseo en directo se cortaba mal (fallo de Tractive o la app cerrada), el siguiente ya no pierde la marca de directo"
 }
 ]

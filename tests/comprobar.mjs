@@ -44,6 +44,7 @@ async function panel() {
   try { pw = createRequire(import.meta.url)('playwright') } catch (e) { try { pw = createRequire(path.join(os.homedir(), 'x.js'))('playwright') } catch (e2) {} }
   if (!pw) { try { pw = createRequire('/usr/lib/node_modules/')('playwright') } catch (e) {} }
   if (!pw) { try { pw = createRequire(path.join(execFileSync('npm', ['root', '-g']).toString().trim(), 'x.js'))('playwright') } catch (e) {} }
+  if (!pw) { try { pw = createRequire('/opt/npm-tools/x.js')('playwright') } catch (e) {} }
   if (!pw) { avisos.push('sin Playwright: no se ha probado el panel'); return }
   // Leaflet y Chart.js de npm (como los que usa la app)
   const libs = {}
@@ -54,7 +55,9 @@ async function panel() {
     libs['lib_leaflet.css'] = fs.readFileSync(path.join(dir('leaflet'), 'leaflet.css'), 'utf8')
     libs['lib_leaflet.js'] = fs.readFileSync(path.join(dir('leaflet'), 'leaflet.js'), 'utf8')
     libs['lib_chart.js'] = fs.readFileSync(path.join(dir('chart.js'), 'chart.umd.min.js'), 'utf8')
-  } catch (e) { avisos.push('no se han podido bajar Leaflet/Chart.js: no se ha probado el panel'); return }
+  } catch (e) { // sin internet: se prueba con los sustitutos, para no saltarse nunca las pantallas
+    const m = await import('./libs-prueba.mjs'); libs['lib_leaflet.css'] = m.leafletCss; libs['lib_leaflet.js'] = m.leafletJs; libs['lib_chart.js'] = m.chartJs
+    avisos.push('sin internet: el panel se prueba con mapas y gráficas de pega') }
   fs.writeFileSync(path.join(TMP, 'libs.json'), JSON.stringify(libs))
 
   // Se ejecuta el script de verdad con Scriptable simulado y se para justo antes de arrancar, para generar el panel
@@ -141,7 +144,7 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
   const cg = fs.readFileSync(path.join(TMP, 'congelado.txt'), 'utf8')
   if (cg !== 'si,no') mal('el aviso de collar congelado en el directo falla: ' + cg); else bien('aviso de collar congelado en el directo')
 
-  const b = await pw.chromium.launch()
+  const b = await pw.chromium.launch().catch(() => pw.chromium.launch({ executablePath: '/usr/bin/google-chrome' }))
   try {
     const ctx = await b.newContext({ ...pw.devices['iPhone 13'], deviceScaleFactor: 1 })
     const p = await ctx.newPage(), errs = []
@@ -234,13 +237,25 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     if (saludOk !== 'ok') mal('Salud: ' + saludOk); else bien('Salud: resumen de cada perro arriba y detalle plegado')
     // v150: copia de iCloud en Hoy (verde al día, roja vieja o sin copia)
     const copiaOk = await p.evaluate(() => {
-      const u0 = D.usr.copiaOk, c0 = D.usr.copia, txt = () => { irTab('hoy'); todo(); return (document.getElementById('perrosDia') || document.body).textContent }
-      D.usr.copiaOk = Date.now() - 3600000; const a = /Copia en iCloud al día/.test(txt())
-      D.usr.copiaOk = Date.now() - 5 * 86400000; const b = /Hace 5 días que no se hace la copia/.test(txt())
-      D.usr.copiaOk = null; D.usr.copia = null; const c = /Todavía no hay copia en iCloud/.test(txt())
-      D.usr.copiaOk = u0; D.usr.copia = c0; todo(); return a && b && c ? 'ok' : 'al día ' + a + ', vieja ' + b + ', ninguna ' + c
+      const c0 = D.copia, txt = () => { irTab('hoy'); todo(); return (document.getElementById('perrosDia') || document.body).textContent }
+      D.copia = { ok: Date.now() - 3600000 }; const a = /Copia en iCloud al día/.test(txt())
+      D.copia = { ok: Date.now() - 5 * 86400000 }; const b = /Hace 5 días que no se hace la copia/.test(txt())
+      D.copia = {}; const c = /Todavía no hay copia en iCloud/.test(txt())
+      D.copia = c0; todo(); return a && b && c ? 'ok' : 'al día ' + a + ', vieja ' + b + ', ninguna ' + c
     })
     if (copiaOk !== 'ok') mal('copia de iCloud en Hoy: ' + copiaOk); else bien('copia de iCloud en Hoy: al día, vieja y sin copia')
+    // v165: escena, plan del día, bici sin tapar nada y pestaña de arriba marcada
+    const nuevo = await p.evaluate(async () => {
+      irTab('hoy'); todo(); await new Promise(r => setTimeout(r, 400)); const f = []
+      if (document.querySelectorAll('.escS .escP').length !== D.perros.length) f.push('faltan perros en la escena')
+      if (!/km/.test((document.getElementById('planC') || {}).textContent || '')) f.push('plan vacío')
+      if (!document.querySelector('.acciones #biciFab')) f.push('la bici flota encima')
+      if (document.querySelectorAll('#subSeg button.on').length !== 1) f.push('Hoy/Tiempo sin marcar')
+      if (getComputedStyle(document.querySelector('.cab .top > div')).position !== 'fixed') f.push('cabecera no fija')
+      irTab('collares'); if (!/fallé por/.test(document.getElementById('aprC').textContent)) f.push('sin boletín del Instinto'); if (mdChat('**a**\n- b') !== '<b>a</b><ul><li>b</li></ul>') f.push('chat: ' + mdChat('**a**\n- b'))
+      if (/<img/.test(mdChat('<img src=x>'))) f.push('chat sin escapar'); return f.join(', ') || 'ok'
+    })
+    if (nuevo !== 'ok') mal('v165: ' + nuevo); else bien('escena, plan del día, bici, cabecera y chat (v165)')
     // v150: cuánto tarda en pintarse cada pestaña (solo informativo)
     const tiempos = await p.evaluate(() => ['hoy', 'paseos', 'descanso', 'cartilla'].map(t => { const t0 = performance.now(); irTab(t); return t + ' ' + Math.round(performance.now() - t0) + ' ms' }).join(' · '))
     bien('tiempo en pintar: ' + tiempos)

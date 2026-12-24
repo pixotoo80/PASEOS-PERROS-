@@ -62,4 +62,12 @@ mira('memoria: no repite', T.recordarMemC('los domingos van a la playa') === 'ya
 mira('memoria: sin coordenadas', /coordenadas/.test(T.recordarMemC('casa en 43.55123, -6.95123')))
 T.olvidarMemC(T.aprPanel().mem[0].id); mira('memoria: olvida', !T.aprPanel().mem.length)
 { const x = Date.now(); const l = []; for (let k = 0; k < 400; k++) { l.push(paseo(10 + k * 22)); l.push(coche(14 + k * 22)) } const m = l.filter((q, k) => k % 8 === 0); m.forEach(q => q.real = q.estado); limpia(); pon(corrige(m)); const t = Date.now(); pasa(l); mira('rápido', Date.now() - t < 1500, (Date.now() - t) + ' ms con 800 trayectos y ' + m.length + ' correcciones') }
+// 7) (v165: se probó un segundo modelo con cruces de datos y no mejoró nada: el sencillo ya acierta 120 de 120. No añadirlo) casos que no se separan con una línea recta: rápido en zigzag = paseo (carreras), despacio y recto = coche (atasco), y al revés
+{ let bien = 0, tot = 0, malos = 0, listos = 0
+  const curvo = (h, r) => r ? tray(h, az(10, 20), az(5, 8), 'ok') : tray(h, az(10, 20), az(5, 8), 'ok', { zig: 1 }), rap = (h, r) => r ? tray(h, az(8, 16), az(14, 19), 'coche') : tray(h, az(8, 16), az(14, 19), 'coche', { zig: 1 })
+  for (let q = 1; q <= 30; q++) { sem = q * 15013; limpia(); const l = base(), m = []
+    for (let k = 0; k < 9; k++) { const a = curvo(190 + k * 11, 1); a.real = 'coche'; const b = rap(193 + k * 11, 0); b.real = 'ok'; const c = curvo(196 + k * 11, 0); c.real = 'ok'; const d = rap(199 + k * 11, 1); d.real = 'coche'; m.push(a, b, c, d) }
+    pon(corrige(m)); const nv = [curvo(0.3, 1), rap(0.5, 0), curvo(0.7, 0), rap(0.9, 1)], re = ['coche', 'ok', 'ok', 'coche'], n1 = tray(0.2, 30, 5, 'ok', { zig: 1 }), n2 = tray(0.95, 14, 45, 'coche', { kmNo: 4 })
+    pasa(l.concat(m, nv, [n1, n2])); const A = T.aprPanel(); if (A.listo) listos++; nv.forEach((x, k) => { tot++; if (x.estado === re[k]) bien++; else if (x.modelo) malos++ }); if (n1.estado !== 'ok' || n2.estado !== 'coche') malos++ }
+  mira('casos retorcidos: acierta más que sin aprender (50 %) y no estropea', bien / tot > 0.5 && malos <= 3, bien + ' de ' + tot + ', estropeados ' + malos + ', se fía en ' + listos + ' de 30') }
 process.exit(mal ? 1 : 0)
