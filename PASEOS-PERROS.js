@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "157"
+const VERSION_APP = "158"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -13173,7 +13173,7 @@ async function cargarPanel(wv, datos, libs, base) {
   // Último recurso: dentro del HTML, pero NUNCA con todo el historial (antes metía todo aquí y era lo que dejaba la pantalla en negro)
   MODO_SEGURO = true
   traza("Panel dentro del HTML (modo seguro)")
-  await wv.loadHTML(htmlPanel(datos, libs), base)
+  await Promise.race([wv.loadHTML(htmlPanel(datos, libs), base), esperar(15000)]) // v158: con tope: con el móvil bloqueado no terminaba nunca y paraba la app entera
   return "html"
 }
 
@@ -14781,8 +14781,9 @@ async function principal() {
     fallosVivo++; if (vivo) vivo.cortes = (vivo.cortes || 0) + 1
     try { const s0 = leerJSON(F_SYNC, {}) || {}; s0.t429 = Date.now(); guardarJSON(F_SYNC, s0); TENSO_C = null } catch (x) {}
     ritmoCambiar(1.25, "Tractive cortó en el directo") // v75: el resto del directo va más despacio un rato
-    const ms = Math.min(300000, 30000 * Math.pow(2, Math.min(fallosVivo, 5) - 1))
+    const ms = Math.min(120000, 30000 * Math.pow(2, Math.min(fallosVivo, 5) - 1)) // v158: 30 s, 1 y 2 min (si Tractive dice cuánto esperar, se le hace caso)
     pausaVivo = Date.now() + Math.max(ms, (e.espera || 0) * 1000)
+    traza("Directo: Tractive corta (" + fallosVivo + "), espera " + Math.round((pausaVivo - Date.now()) / 1000) + " s")
     if (vivo) { vivo.tras429 = true; vivo.ritmoT = 0 } // v77: al volver se prueba primero solo la posición; el modo en vivo se renueva a su hora (antes se reenviaba de golpe y Tractive volvía a cortar)
     if (abierto) await js("vivoAviso(" + JSON.stringify("⏳ Tractive pide ir más despacio · vuelvo a probar a las " + horaCorta(pausaVivo) + " (intento " + fallosVivo + ")") + ")")
   }
@@ -14907,7 +14908,7 @@ async function principal() {
   }
   async function tickVivo(final) {
     if (!vivo || vivoEnCurso || (!final && !puedeVivo())) return
-    if (!final && !vivo.luz) luzAuto().catch(() => {})
+    if (!final && !vivo.luz && !vivo.tras429 && Date.now() - (vivo.luzT || 0) > 120000) { vivo.luzT = Date.now(); luzAuto().catch(() => {}) } // v158: si fallaba, de noche se repetía cada 6 s y Tractive no dejaba de cortar
     vivoEnCurso = true; const G = ++genVivo
     const V = vivo // v121: «null is not an object (vivo.ultPedido)»: el directo se cerró mientras esta recogida esperaba a Tractive
     // Tractive apaga el modo en vivo pasado un rato: se le vuelve a pedir cada 4 min mientras dure el paseo
@@ -14937,7 +14938,8 @@ async function principal() {
         vivo.fallo = mal.length > 0
       }
       noBajar(vivo, d)
-      if (pedir) diagnosticoCero(V, d, tk, lista, final).catch(() => {})
+      if (final) V.finOk = true
+      if (pedir || V.tras429) diagnosticoCero(V, d, tk, lista, final).catch(() => {}) // v158: también con Tractive cortando (antes justo entonces no avisaba)
       if (final || Date.now() - (vivo.rastroT || 0) > 15000) guardarRastro(vivo)
       vivo.ultD = d
       // v115: la última recogida al terminar (final) no puede quitar la marca «fin»: si no, al cerrar la app mientras apaga luces o avisa, se volvía a ofrecer «Seguir» un paseo ya terminado
@@ -14949,7 +14951,7 @@ async function principal() {
         const u0 = leerUsr(), nomP = p => p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase()
         escribirDirecto({ por: u0.yoNombre || "Alguien", inicio: vivo.inicio, t: Date.now(), yo: ultYo, perros: d.map(x => { const p = lista.find(q => q.id === x.id); return { n: p ? nomP(p) : "", km: +(x.km || 0).toFixed(2), lat: x.ultimo ? x.ultimo.lat : null, lon: x.ultimo ? x.ultimo.lon : null } }) })
       }
-      diagV.tDatos = Date.now(); fallosVivo = 0
+      diagV.tDatos = Date.now(); if (pedir) { fallosVivo = 0; vivo.tras429 = false } // v158: solo si de verdad se ha preguntado a Tractive
     } catch (e) {
       diagV.err = e.limite ? "Tractive pide ir más despacio" : e.auth ? "Sesión caducada, vuelvo a entrar" : "Recorrido: " + e.message
       anotarError(e.limite ? "Directo · recorrido (límite de Tractive)" : "Directo · recorrido", e)
@@ -15019,13 +15021,13 @@ async function principal() {
     const partes = []
     for (const x of cero) {
       const p = lista.find(q => q.id === x.id); if (!p) continue
-      let h = null; try { h = await get("/device_hw_report/" + p.id, tk, true) } catch (e) {}
+      let h = null; if (!V.tras429) { try { h = await get("/device_hw_report/" + p.id, tk, true) } catch (e) {} }
       const r = V.rastro[p.id] || [], sen = {}; for (const q of r) { const k = q.sensor_used || "GPS"; sen[k] = (sen[k] || 0) + 1 }
       const hace = t => t ? Math.round((Date.now() / 1000 - t) / 60) + " min" : "nunca"
       partes.push(nomBonito(p.nombre) + ": " + r.length + " posiciones (" + (Object.keys(sen).map(k => k + " " + sen[k]).join(", ") || "ninguna") + "), última hace " + hace(r.length ? r[r.length - 1].time : 0) +
         ", collar conectó hace " + hace(h && h.time) + ", batería " + (h && h.battery_level != null ? h.battery_level + " %" : "?") + (h && h.power_saving_zone_id ? ", en ahorro" : "") + (d.fallos[p.id] ? ", recorrido sin bajar" : ""))
     }
-    anotarError("Directo · a cero" + (final ? " al terminar" : ""), new Error(min + " min · reintentos " + (V.reintentos || 0) + " · cortes " + (V.cortes || 0) + (V.reabierto ? " · app reabierta" : "") + " · " + partes.join(" / ")))
+    anotarError("Directo · a cero" + (final ? " al terminar" : ""), new Error(min + " min · reintentos " + (V.reintentos || 0) + " · cortes " + (V.cortes || 0) + (V.tras429 ? " · Tractive cortando" : "") + " · app dormida " + Math.round((V.dormido || 0) / 60000) + " min" + (V.reabierto ? " · app reabierta" : "") + " · " + partes.join(" / ")))
     await enviarErroresGH(true, true)
   }
   let cadenaVivo = Promise.resolve()
@@ -15044,7 +15046,7 @@ async function principal() {
         VIVO_ON = true; { const a = leerJSON(F_VIVO, null); if (!(a && a.inicio === vivo.inicio && a.perros)) guardarJSON(F_VIVO, { inicio: vivo.inicio }) }; try { marcarDirecto(true, vivo.inicio) } catch (e) {} ultVivo = 0; ultRapido = 0; const ev = await vivoComando(tk, lista, true); if (vivo && Object.keys(ev).some(k => !ev[k].live)) vivo.liveOn = Date.now() - 210000; await js("vivoEstado(" + JSON.stringify(ev) + ")")
         traza("Directo encendido")
         luzAuto().catch(e => anotarError("Luces", e)) }
-      else if (vivo) { vivo.terminando = true; while (vivoEnCurso) await esperar(200); await tickVivo(true); for (let i = 0; i < 2 && vivo && vivo.fallo; i++) { await esperar(5000); await tickVivo(true) } try { marcarDirecto(false) } catch (e) {}
+      else if (vivo) { vivo.terminando = true; while (vivoEnCurso) await esperar(200); await tickVivo(true); for (let i = 0; i < 3 && vivo && (vivo.fallo || !vivo.finOk); i++) { await esperar(Math.min(120000, Math.max(5000, pausaVivo - Date.now()))); await tickVivo(true) } /* v158: si Tractive corta justo al terminar, se espera y se vuelve a pedir (antes el paseo acababa a 0,00) */ try { marcarDirecto(false) } catch (e) {}
         try { await vozFinPaseo(lista) } catch (e) { anotarError("Directo · voz al terminar", e) }
         try {
           const u0 = leerUsr(), ini = vivo.inicio, res = (vivo.ultD || []).map(x => { const p = lista.find(q => q.id === x.id); return p ? p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase() + " " + x.km.toFixed(1).replace(".", ",") + " km" : null }).filter(Boolean)
@@ -15102,6 +15104,53 @@ async function principal() {
     } catch (e) { traza("Fallo al recargar la pantalla: " + e.message) }
     ultPulso = Date.now(); recargando = false
   }
+  // v158: MOTOR DEL DIRECTO. La recogida de posiciones va por su cuenta y nunca espera a la pantalla. Antes iba en el mismo
+  // bucle: con el móvil en el bolsillo la pantalla no contesta, se recargaba sola y todo se quedaba parado hasta cerrar y abrir.
+  function despertarDirecto(ms) {
+    vivo.dormido = (vivo.dormido || 0) + ms
+    traza("Directo: la app ha estado dormida " + Math.round(ms / 1000) + " s, se pide todo de nuevo")
+    genVivo++; vivoEnCurso = false; enCursoT = 0; ubicEnCurso = false // lo que quedó a medias antes de dormirse ya no vale
+    vivo.ultPedido = 0; vivo.liveOn = 0; ultRapido = 0; ultVivo = 0
+    if (Date.now() >= pausaVivo) vivo.tras429 = false
+  }
+  function pasoDirecto() {
+    const hueco = tVuelta ? Date.now() - tVuelta : 0
+    tVuelta = Date.now()
+    if (!vivo) { enCursoT = 0; return }
+    if (hueco > 45000 && !vivo.terminando) despertarDirecto(hueco)
+    else if (hueco > 20000 && enCursoT) enCursoT = Date.now() // v157: el rato dormido no cuenta como atasco
+    // v156: si una recogida lleva más de 2 min y medio sin terminar, se suelta y se empieza otra
+    if (!vivoEnCurso) enCursoT = 0
+    else if (!enCursoT) enCursoT = Date.now()
+    else if (Date.now() - enCursoT > 150000) { enCursoT = 0; vivoEnCurso = false; genVivo++; anotarError("Directo · recogida atascada", new Error("más de 150 s sin terminar")); traza("Directo: recogida atascada, se empieza otra") }
+    if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // v77
+    // v120: guardia del directo: una notificación para dentro de 4 min que se va retrasando cada minuto mientras la app sigue viva.
+    // Si iOS corta la app a mitad de paseo, deja de retrasarse y salta: «El directo se ha parado». Al terminar se quita.
+    if (!vivo.terminando && Date.now() - (vivo.guardiaT || 0) > 60000) { vivo.guardiaT = Date.now(); avisar("guardiaVivo", "⏸️ El directo se ha parado", "iOS ha dormido la app a mitad de paseo y los km del directo no avanzan. Toca para seguir: se recupera lo andado.", new Date(Date.now() + 240000)).catch(() => {}) }
+    // v120: si los dos llevan 3 min quietos, se pregunta a Tractive 3 veces menos (ahorra batería del móvil y de los collares)
+    const lentoV = vivo.todosQuietos && Date.now() - vivo.inicio > 180000 ? 3 : 1
+    const cada = (tractiveTenso() ? 15000 : (Date.now() - vivo.inicio < 180000 ? 8000 : 10000)) * ritmo() * lentoV // v75: antes 6-8 s (10 s con límite): Tractive cortaba a menudo
+    const tocaR = Date.now() - (vivo.ultPedido || 0) > 8000 && Date.now() - ultRapido > cada
+    // v158: tras un corte, solo rapidoVivo vuelve a preguntar a Tractive: pasa el primero (antes tickVivo se le colaba siempre y no se salía del corte)
+    if (tocaR && (vivo.tras429 || (ultRapido && Date.now() - ultRapido > 2 * cada))) rapidoVivo().catch(() => {})
+    else if (Date.now() - ultVivo > 6000) tickVivo().catch(() => {})
+    else if (tocaR) rapidoVivo().catch(() => {})
+  }
+  async function motorDirecto() {
+    while (abierto) { await esperar(1000); if (!abierto) return; try { pasoDirecto() } catch (e) { anotarError("Directo · motor", e) } }
+  }
+  // v158: que la pantalla y el script estén siempre en el mismo paseo (tras recargarse la pantalla podía quedar uno con directo y el otro sin él)
+  let ultEnlace = 0, malEnlace = 0
+  async function enlazarDirecto() {
+    const r = await js("typeof reanudarVivo!=='function'?'?':(typeof VIVO==='object'&&VIVO?(VIVO.activo?String(VIVO.inicio):'fin'):'no')")
+    const faltaPantalla = r === "no" && vivo && !vivo.terminando, faltaScript = /^\d+$/.test(r || "") && !vivo
+    if (!faltaPantalla && !faltaScript) { malEnlace = 0; return }
+    if (++malEnlace < 2) return // dos veces seguidas: la primera puede ser que se esté empezando o terminando
+    malEnlace = 0; traza("Directo: " + (faltaPantalla ? "la pantalla" : "el script") + " no lo tenía, se vuelve a enlazar")
+    if (faltaPantalla) await js("irTab('directo');reanudarVivo(" + vivo.inicio + ")")
+    else { const ini = +r; cadenaVivo = cadenaVivo.then(() => { if (!vivo) return cambiarVivo(true, ini) }).catch(e => anotarError("Directo · enlazar", e)) }
+  }
+  motorDirecto()
   while (abierto) {
     await esperar(800)
     if (Date.now() - ultLatido > 2000) {
@@ -15118,13 +15167,6 @@ async function principal() {
       guardarJSON(F_INST, { id: INSTANCIA, t: Date.now() })
     }
     if (!abierto || !hayPanel) continue
-    // v156: vigilante del directo: si una recogida lleva más de 2 min y medio sin terminar, se suelta y se empieza otra
-    // v157: si el bucle estuvo congelado (iOS paró Scriptable con el móvil bloqueado), ese rato no cuenta: la recogida no estaba atascada, estaba dormida
-    if (tVuelta && Date.now() - tVuelta > 20000 && enCursoT) enCursoT = Date.now()
-    tVuelta = Date.now()
-    if (!vivo || !vivoEnCurso) enCursoT = 0
-    else if (!enCursoT) enCursoT = Date.now()
-    else if (Date.now() - enCursoT > 150000) { enCursoT = 0; vivoEnCurso = false; genVivo++; anotarError("Directo · recogida atascada", new Error("más de 150 s sin terminar")); traza("Directo: recogida atascada, se empieza otra") }
     // v66: «Ir a por él» sigue preguntando aunque estés en Google Maps (mientras el iPhone deje a Scriptable funcionar por detrás)
     if (seguirP && !vivo && Date.now() - ultSeguir > (tOculta ? 10000 : 5000)) { ultSeguir = Date.now(); seguirTick() }
     if (vivo || VIVO_ON || seguirP) tOculta = 0
@@ -15160,14 +15202,8 @@ async function principal() {
     // v54: los km se recalculan cada 6 s con lo recogido (a Tractive se le pide el recorrido cada 20 s), y la posición
     // de cada collar se pide cada 5 s los 3 primeros minutos (luego cada 7 s): empieza a contar mucho antes
     // v70: si Tractive ha pedido esperar hace poco (429), se le pregunta más despacio para no volver a quedar bloqueados minutos
-    if (vivo && !ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // v77
-    // v120: guardia del directo: una notificación para dentro de 4 min que se va retrasando cada minuto mientras la app sigue viva.
-    // Si iOS corta la app a mitad de paseo, deja de retrasarse y salta: «El directo se ha parado». Al terminar se quita.
-    if (vivo && Date.now() - (vivo.guardiaT || 0) > 60000) { vivo.guardiaT = Date.now(); avisar("guardiaVivo", "⏸️ El directo se ha parado", "iOS ha cerrado la app a mitad de paseo y los km del directo no avanzan. Toca para seguir con el paseo.", new Date(Date.now() + 240000)).catch(() => {}) }
-    // v120: si los dos llevan 3 min quietos, se pregunta a Tractive 3 veces menos (ahorra batería del móvil y de los collares)
-    const lentoV = vivo && vivo.todosQuietos && Date.now() - vivo.inicio > 180000 ? 3 : 1
-    if (vivo && Date.now() - ultVivo > 6000) tickVivo()
-    else if (vivo && Date.now() - (vivo.ultPedido || 0) > 8000 && Date.now() - ultRapido > (tractiveTenso() ? 15000 : (Date.now() - vivo.inicio < 180000 ? 8000 : 10000)) * ritmo() * lentoV) rapidoVivo() // v75: antes 6-8 s (10 s con límite): Tractive cortaba a menudo
+    // v158: todo eso lo hace ahora motorDirecto(), aparte de la pantalla
+    if (Date.now() - ultEnlace > 8000) { ultEnlace = Date.now(); await enlazarDirecto() }
   }
   // Al cerrar con el directo puesto se avisa a Tractive, pero como mucho 6 s: si no, el script se quedaba colgado por detrás
   if (vivo) { try { await quitarAvisos(["guardiaVivo"]) } catch (e) {} try { await Promise.race([(async () => { const tk = await login(); await vivoComando(tk, await perrosCache(tk), false) })(), esperar(6000)]) } catch (e) {} }

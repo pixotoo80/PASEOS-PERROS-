@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-24",
+"v": "158",
+"que": "El directo ya no se queda a cero al llevar el móvil bloqueado: los datos se recogen aparte de la pantalla y, si el iPhone duerme la app, al volver se recupera todo solo, sin cerrar y abrir"
+},
+{
+"fecha": "2026-12-24",
 "v": "157",
 "que": "Al desbloquear el móvil en mitad de un paseo en directo, la app ya no cree que se ha atascado ni hace dos recogidas a la vez"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "122",
 "que": "La app pregunta a Tractive bastante menos (batería y estado cada 10 min, no vuelve a bajar la semana si el collar no ha mandado nada nuevo), así choca menos con su límite; en Más se ve cuántas preguntas lleva hoy"
-},
-{
-"fecha": "2026-12-19",
-"v": "121",
-"que": "Arreglado un fallo al terminar el paseo en directo: una recogida de datos que iba a medias se quedaba colgada y daba error"
 }
 ]
