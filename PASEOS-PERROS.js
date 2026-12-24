@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "160"
+const VERSION_APP = "161"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1406,25 +1406,6 @@ async function avisarTendencias(lista) {
 
 // ------------------------- COPIA DE SEGURIDAD (iCloud Drive › Scriptable › Copia paseos) -------------------------
 function carpetaCopia() { const fi = FileManager.iCloud(); return { fi, d: fi.joinPath(fi.documentsDirectory(), "Copia paseos") } }
-function hacerCopia() {
-  const { fi, d } = carpetaCopia()
-  if (!fi.fileExists(d)) fi.createDirectory(d, true)
-  const u = leerUsr(); u.copia = Date.now(); u.copiaOk = Date.now(); guardarUsr(u)
-  let n = 0
-  for (const a of fm.listContents(DIR)) {
-    if (!/\.json$/.test(a)) continue
-    try { fi.writeString(fi.joinPath(d, a), fm.readString(fm.joinPath(DIR, a))); n++ } catch (e) {}
-  }
-  try {
-    const df = fm.joinPath(DIR, "fotos"), cf = fi.joinPath(d, "fotos")
-    if (fm.fileExists(df)) {
-      if (!fi.fileExists(cf)) fi.createDirectory(cf, true)
-      for (const a of fm.listContents(df)) if (!fi.fileExists(fi.joinPath(cf, a))) { fi.write(fi.joinPath(cf, a), fm.read(fm.joinPath(df, a))); n++ }
-    }
-  } catch (e) {}
-  fi.writeString(fi.joinPath(d, "copia_info.json"), JSON.stringify({ fecha: Date.now(), archivos: n }))
-  return n
-}
 async function restaurarCopia() {
   const { fi, d } = carpetaCopia()
   if (!fi.fileExists(d)) throw new Error("No hay ninguna copia en iCloud Drive")
@@ -1462,47 +1443,73 @@ async function probarCopia() {
   if (!ok) throw new Error("La copia no tiene ningún archivo legible")
   return (mal.length ? "⚠️ " : "✅ ") + "Copia del " + (info ? new Date(info.fecha).toLocaleDateString("es-ES") : "¿?") + ": " + ok + " archivos bien" + (mal.length ? ", " + mal.length + " dañados (" + mal.slice(0, 3).join(", ") + ")" : "") + " · " + fotos + " fotos · cartilla de " + cart + (cart === 1 ? " perro" : " perros") + (u ? "" : " · ⚠️ falta usuario.json")
 }
-function copiaVieja() { const u = leerUsr(); return !u.copia || Date.now() - u.copia > 15 * 60000 }
+// v161: el estado de la copia va en su propio archivo. Antes iba en usuario.json: otra tarea que hubiera leído los ajustes antes
+// la borraba al guardar, y solo se apuntaba si TODO el historial cabía en una pasada: por eso salía «todavía ninguna».
+const F_COPIA = fm.joinPath(DIR, "copia_estado.json")
+function leerCopia() {
+  let e = leerJSON(F_COPIA, null)
+  if (!e) {
+    const u = leerUsr(); e = { ok: u.copiaOk || 0, firma: {} }
+    if (!e.ok) { try { const { fi, d } = carpetaCopia(), i = fi.joinPath(d, "copia_info.json"); if (fi.fileExists(i) && fi.isFileDownloaded(i) && fi.fileExists(fi.joinPath(d, "usuario.json"))) e.ok = JSON.parse(fi.readString(i)).fecha || 0 } catch (x) {} }
+  }
+  e.firma = e.firma || {}; return e
+}
+function copiaPanel() { const e = leerCopia(); return { ok: e.ok || 0, faltan: e.faltan || 0, err: e.err || "" } }
+function copiaVieja() { const e = leerCopia(); return !e.ok || !!e.faltan || !!e.err || Date.now() - e.ok > 15 * 60000 }
 
-// Historial en iCloud: tras cada actualización se copia a iCloud Drive › Scriptable › Copia paseos.
-// Las semanas ya cerradas no cambian nunca: se suben una sola vez. Lo demás (historial calculado, ajustes,
-// cartilla…) se sobrescribe. Así, si el iPhone pierde los archivos, se recupera de iCloud y no de Tractive.
-// Va por tandas y dejando respirar al panel: la primera vez hay cientos de archivos y, de golpe, la app se quedaba en negro
+// Historial en iCloud: iCloud Drive › Scriptable › Copia paseos. Primero lo que no se puede volver a sacar de Tractive (cartilla,
+// ajustes, correcciones…): con eso escrito y comprobado la copia ya vale. Luego el resto, solo lo que haya cambiado, por tandas y
+// dejando respirar al panel. Las semanas ya cerradas se suben una sola vez. Si se corta a medias, sigue la próxima vez.
+const NO_COPIAR = /^(instancia|copia_estado|vivo_rastro|estado_cache)\.json$|_abierta_/
 let ESPEJO_EN_CURSO = false
-async function espejoICloud() {
+async function espejoICloud(o) {
   if (ESPEJO_EN_CURSO) return 0
   ESPEJO_EN_CURSO = true
+  o = o || {}
+  const E = leerCopia(); let n = 0
   try {
-  const { fi, d } = carpetaCopia()
-  if (!fi.fileExists(d)) fi.createDirectory(d, true)
-  const hay = {}; try { for (const a of fi.listContents(d)) hay[a] = 1 } catch (e) {}
-  let n = 0, completo = true
-  // v109: si en el iPhone la cartilla se ha quedado vacía y en iCloud tiene datos, no se pisa la buena con la vacía
-  let usrMal = false
-  try {
-    const cn = o => Object.keys((o && o.cartilla) || {}).filter(k => { const c = o.cartilla[k] || {}; return (c.peso || []).length || (c.vac || []).length || (c.trat || []).length || c.nac }).length
-    const rf = fi.joinPath(d, "usuario.json")
-    if (hay["usuario.json"] && fi.isFileDownloaded(rf) && cn(leerUsr()) === 0 && cn(JSON.parse(fi.readString(rf))) > 0) { usrMal = true; traza("Copia: la cartilla del iPhone está vacía y la de iCloud no; no se sobrescribe la de iCloud") }
-  } catch (e) {}
-  for (const a of fm.listContents(DIR)) {
-    if (!/\.json$/.test(a)) continue
-    if (usrMal && a === "usuario.json") continue
-    const semanaCerrada = /_(s|a)_\d{4}-\d{2}-\d{2}\.json$/.test(a)
-    if (semanaCerrada && hay[a]) continue // una semana cerrada ya subida no cambia: no se vuelve a subir
-    if (CANCELADO || n >= 80) { completo = false; break } // como mucho 80 archivos por vez; el resto, en la siguiente
-    try { fi.writeString(fi.joinPath(d, a), fm.readString(fm.joinPath(DIR, a))); n++ } catch (e) {}
-    if (n % 5 === 0) await respirar()
-  }
-  const u = leerUsr(); u.copia = completo ? Date.now() : 0; if (completo) u.copiaOk = Date.now(); guardarUsr(u) // v119: copiaOk = última copia completa (para enseñarla)
-  try { if (!usrMal) fi.writeString(fi.joinPath(d, "usuario.json"), fm.readString(F_USR)) } catch (e) {}
-  try { copiaDiaria(fi, d) } catch (e) {}
-  try { // v109: también las fotos (solo las nuevas)
-    const df = fm.joinPath(DIR, "fotos"), cf = fi.joinPath(d, "fotos")
-    if (fm.fileExists(df)) { if (!fi.fileExists(cf)) fi.createDirectory(cf, true); let k = 0; for (const a of fm.listContents(df)) { if (k >= 20) break; if (!fi.fileExists(fi.joinPath(cf, a))) { fi.write(fi.joinPath(cf, a), fm.read(fm.joinPath(df, a))); k++ } } }
-  } catch (e) {}
-  fi.writeString(fi.joinPath(d, "copia_info.json"), JSON.stringify({ fecha: Date.now(), archivos: n }))
-  return n
-  } finally { ESPEJO_EN_CURSO = false }
+    const { fi, d } = carpetaCopia()
+    if (!fi.fileExists(d)) fi.createDirectory(d, true)
+    // un archivo que iCloud ha quitado del iPhone para ahorrar sitio puede salir como «.nombre.icloud»
+    const hay = {}; for (const a of fi.listContents(d)) hay[a.replace(/^\.(.+)\.icloud$/, "$1")] = 1
+    // v109: si en el iPhone la cartilla se ha quedado vacía y en iCloud tiene datos, no se pisa la buena con la vacía
+    let usrMal = false
+    try {
+      const cn = q => Object.keys((q && q.cartilla) || {}).filter(k => { const c = q.cartilla[k] || {}; return (c.peso || []).length || (c.vac || []).length || (c.trat || []).length || c.nac }).length
+      const rf = fi.joinPath(d, "usuario.json")
+      if (hay["usuario.json"] && fi.isFileDownloaded(rf) && cn(leerUsr()) === 0 && cn(JSON.parse(fi.readString(rf))) > 0) { usrMal = true; traza("Copia: la cartilla del iPhone está vacía y la de iCloud no; no se sobrescribe la de iCloud") }
+    } catch (e) {}
+    const firma = a => { const p = fm.joinPath(DIR, a); try { return fm.fileSize(p) + "|" + +fm.modificationDate(p) } catch (e) { return "" } }
+    const cerrada = a => /_(s|a)_\d{4}-\d{2}-\d{2}\.json$/.test(a)
+    const todos = fm.listContents(DIR).filter(a => /\.json$/.test(a) && !NO_COPIAR.test(a) && !(usrMal && a === "usuario.json"))
+    const toca = a => cerrada(a) ? !hay[a] : (o.forzar || !hay[a] || !E.firma[a] || E.firma[a] !== firma(a))
+    const subir = a => { const g = firma(a); fi.writeString(fi.joinPath(d, a), fm.readString(fm.joinPath(DIR, a))); if (!cerrada(a)) E.firma[a] = g; n++ }
+    // 1) lo importante, de una vez
+    const imp = COPIA_DIARIA.filter(a => todos.indexOf(a) >= 0)
+    for (const a of imp) if (toca(a)) subir(a)
+    if (imp.indexOf("usuario.json") >= 0) JSON.parse(fi.readString(fi.joinPath(d, "usuario.json"))) // se lee de vuelta: si no se puede, salta el error y se dice
+    try { copiaDiaria(fi, d) } catch (e) { anotarError("Copia diaria", e) }
+    E.ok = Date.now(); E.err = ""
+    // 2) el resto
+    const resto = todos.filter(a => imp.indexOf(a) < 0 && toca(a)), max = o.max || 1000
+    let mal = null, k = 0; E.faltan = resto.length; guardarJSON(F_COPIA, E)
+    if (!o.soloImportante) for (const a of resto) {
+      if (CANCELADO || PANEL_CERRADO || k >= max || (VIVO_ON && !o.forzar)) break
+      try { subir(a); E.faltan-- } catch (e) { mal = mal || e }
+      if (++k % 5 === 0) { await esperar(120); if (k % 40 === 0) guardarJSON(F_COPIA, E) }
+    }
+    if (mal) { E.err = "no se han podido copiar " + E.faltan + " archivos: " + mal.message; anotarError("Copia en iCloud", mal) }
+    try { // v109: también las fotos (solo las nuevas)
+      const df = fm.joinPath(DIR, "fotos"), cf = fi.joinPath(d, "fotos")
+      if (fm.fileExists(df) && !o.soloImportante) { if (!fi.fileExists(cf)) fi.createDirectory(cf, true); let j = 0; for (const a of fm.listContents(df)) { if (j >= 20) break; if (!fi.fileExists(fi.joinPath(cf, a))) { fi.write(fi.joinPath(cf, a), fm.read(fm.joinPath(df, a))); j++ } } }
+    } catch (e) { anotarError("Copia de las fotos", e) }
+    fi.writeString(fi.joinPath(d, "copia_info.json"), JSON.stringify({ fecha: E.ok, archivos: todos.length - E.faltan, faltan: E.faltan }))
+    return n
+  } catch (e) {
+    E.err = String(e && e.message || e); anotarError("Copia en iCloud", e)
+    if (o.forzar) throw e
+    return n
+  } finally { guardarJSON(F_COPIA, E); ESPEJO_EN_CURSO = false }
 }
 // v109: una copia de cada día (los últimos 14) de lo que no se puede volver a sacar de Tractive: tus ajustes y la cartilla,
 // lo que has corregido a mano y lo aprendido. La copia normal se sobrescribe; si un día algo se estropea, aquí queda el de antes.
@@ -3384,7 +3391,7 @@ const KC_STRAVA = KC + "strava"
 const F_STRAVA = fm.joinPath(DIR, "strava.json")
 function stravaCfg() { try { return Keychain.contains(KC_STRAVA) ? JSON.parse(Keychain.get(KC_STRAVA)) : null } catch (e) { return null } }
 function stravaGuardarCfg(c) { if (c) Keychain.set(KC_STRAVA, JSON.stringify(c)); else if (Keychain.contains(KC_STRAVA)) Keychain.remove(KC_STRAVA) }
-function stravaEstado() { const c = stravaCfg(), st = leerJSON(F_STRAVA, {}) || {}; return c && c.refresh ? { con: 1, nombre: c.atleta || "", n: Object.keys(st.subidos || {}).length, ult: st.ult || null, err: st.err || "" } : (c && c.id ? { con: 0, id: c.id } : { con: 0 }) }
+function stravaEstado() { const c = stravaCfg(), st = leerJSON(F_STRAVA, {}) || {}; return c && c.refresh ? { con: 1, nombre: c.atleta || "", n: Object.keys(st.subidos || {}).filter(k => st.subidos[k] !== -1).length, malos: st.malos || [], ult: st.ult || null, err: st.err || "" } : (c && c.id ? { con: 0, id: c.id } : { con: 0 }) }
 async function stravaPedirToken(c, body) {
   const req = new Request("https://www.strava.com/oauth/token"); req.method = "POST"; req.timeoutInterval = 20
   req.headers = { "Content-Type": "application/x-www-form-urlencoded" }
@@ -3430,7 +3437,61 @@ function gpxDe(titulo, l, tipo) {
   return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="PASEOS PERROS" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>' + esc(titulo) + '</name><type>' + (tipo || "walking") + '</type><trkseg>\n' +
     l.map(q => '<trkpt lat="' + (+q[1]).toFixed(6) + '" lon="' + (+q[2]).toFixed(6) + '"><time>' + iso(q[0]) + '</time></trkpt>').join("\n") + '\n</trkseg></trk>\n</gpx>\n'
 }
-async function stravaSubir(datos, maxN) {
+// v161: qué se puede subir a Strava. Es TU perfil: un trayecto que la app cuenta bien para los perros (corriendo detrás de la
+// furgoneta) ahí parece un viaje en coche. Solo afecta a Strava: los km de los perros no cambian. Devuelve "" si vale, o el motivo.
+function noStrava(x, paseos) {
+  if (x.estado !== "ok") return x.estado === "coche" ? "coche" : "no cuenta como paseo"
+  const min = (x.fin - x.inicio) / 60, vm = x.velMedia || (x.mov > 0 ? x.km / (x.mov / 3600) : x.km / Math.max(0.01, min / 60))
+  if (x.bici) { if (vm > 32) return "demasiado rápido para la bici" }
+  else {
+    if (vm > 11) return "a " + Math.round(vm) + " km/h de media"
+    if ((x.kmNo || 0) >= 0.2) return "tramos a más de 30 km/h"
+    if (x.n && x.n / x.km < 5 && vm > 6) return "pocas posiciones y rápido"
+  }
+  const solape = y => Math.min(x.fin, y.fin) - Math.max(x.inicio, y.inicio)
+  let antes = false, luego = false
+  for (const y of paseos || []) {
+    if (y.estado !== "coche") continue
+    if (y.perro !== x.perro) { if (solape(y) > 0.5 * (x.fin - x.inicio)) return "el otro perro iba en coche"; continue }
+    if (Math.abs(x.inicio - y.fin) <= 180) antes = true
+    if (Math.abs(y.inicio - x.fin) <= 180) luego = true
+  }
+  return antes && luego && min < 12 && !x.bici ? "parada corta en mitad de un viaje" : ""
+}
+// Los puntos de verdad, sin los que caen dentro de un viaje en coche ni los tramos rápidos del principio y del final
+// (subirse o bajarse de la furgoneta). Si aun así va a velocidad de coche, no se sube.
+function puntosStrava(x, pts, paseos) {
+  const co = (paseos || []).filter(y => y.perro === x.perro && y.estado === "coche"), tope = x.bici ? 45 : 20
+  let l = pts.filter(q => q[0] >= x.inicio && q[0] <= x.fin && !co.some(y => q[0] > y.inicio && q[0] < y.fin))
+  const v = i => distanciaKm([l[i - 1][1], l[i - 1][2]], [l[i][1], l[i][2]]) / (Math.max(1, l[i][0] - l[i - 1][0]) / 3600)
+  let a = 0, b = l.length - 1
+  while (a < b && l[a + 1][0] - x.inicio <= 180 && v(a + 1) > tope) a++
+  while (b > a && x.fin - l[b - 1][0] <= 180 && v(b) > tope) b--
+  l = l.slice(a, b + 1); if (l.length < 2) return null
+  let km = 0, rap = 0, mov = 0
+  for (let i = 1; i < l.length; i++) { const d = distanciaKm([l[i - 1][1], l[i - 1][2]], [l[i][1], l[i][2]]), w = v(i); km += d; if (w > tope) rap += d; if (w >= 1.5) mov += Math.min(300, l[i][0] - l[i - 1][0]) }
+  if (km < 0.2 || rap > Math.max(0.15, km * 0.25) || (!x.bici && mov > 0 && km / (mov / 3600) > 13)) return null
+  return l
+}
+// Lo que ya se subió y ahora se ve que era coche. Strava no deja borrar desde otra app: se enseña en Más con su enlace.
+async function stravaRevisar(datos, st, H) {
+  const M = []
+  for (const k of Object.keys(st.subidos)) {
+    if (st.subidos[k] === -1 || (st.vistos || {})[k]) continue
+    const i = k.lastIndexOf("|"), perro = k.slice(0, i), ini = +k.slice(i + 1)
+    const x = datos.paseos.find(p => p.perro === perro && Math.abs(p.inicio - ini) < 1) || datos.paseos.find(p => p.perro === perro && ini + 60 >= p.inicio && ini + 60 <= p.fin)
+    const por = x ? noStrava(x, datos.paseos) : ""; if (por) M.push({ k, ini, km: x.km, por, up: st.subidos[k] })
+  }
+  M.sort((a, b) => b.ini - a.ini); st.act = st.act || {}
+  let n = 0; const v = {}, out = []
+  for (const m of M.slice(0, 30)) {
+    if (v[m.up] && m.up !== 1) { v[m.up].ks.push(m.k); continue }
+    if (!st.act[m.k] && m.up > 1 && n < 6) { n++; try { const q = new Request("https://www.strava.com/api/v3/uploads/" + m.up); q.headers = H; q.timeoutInterval = 15; const j = await q.loadJSON(); if (j && j.activity_id) st.act[m.k] = j.activity_id } catch (e) {} }
+    const r = { ini: m.ini, km: +(m.km || 0).toFixed(1), por: m.por, act: st.act[m.k] || null, ks: [m.k] }; v[m.up] = r; out.push(r)
+  }
+  st.malos = out
+}
+async function stravaSubir(datos, maxN, aMano) {
   const c = stravaCfg(); if (!c || !c.refresh || !datos || !datos.paseos) return 0
   const st = leerJSON(F_STRAVA, {}) || {}; st.subidos = st.subidos || {}; st.arreglar = st.arreglar || []
   const tk = await stravaToken(); if (!tk) return 0
@@ -3444,8 +3505,14 @@ async function stravaSubir(datos, maxN) {
     } catch (e) {}
   }
   st.arreglar = st.arreglar.filter(a => !a.ok)
-  const lim = Date.now() / 1000 - 20 * 60, nom = id => { const p = (datos.perros || []).find(q => q.id === id); return p ? nomBonito(p.nombre) : "" }
-  const l = datos.paseos.filter(x => x.estado === "ok" && x.inicio >= (c.desde || 0) && x.fin < lim && !st.subidos[x.perro + "|" + x.inicio] && x.km >= 0.3).sort((a, b) => a.inicio - b.inicio)
+  st.rangos = (st.rangos || []).filter(q => q[2] > Date.now() / 1000 - 60 * 86400)
+  try { await stravaRevisar(datos, st, H) } catch (e) { anotarError("Strava · revisar", e) }
+  // v161: se espera 2 h (antes 20 min) para que dé tiempo a que el trayecto quede bien clasificado o lo corrijas
+  const lim = Date.now() / 1000 - (aMano ? 20 : 120) * 60, nom = id => { const p = (datos.perros || []).find(q => q.id === id); return p ? nomBonito(p.nombre) : "" }
+  const l = datos.paseos.filter(x => x.estado === "ok" && x.inicio >= (c.desde || 0) && x.fin < lim && !st.subidos[x.perro + "|" + x.inicio] && x.km >= 0.3 && !noStrava(x, datos.paseos) &&
+    // el mismo paseo recalculado empieza o acaba en otro minuto (o sale en trozos): no se sube otra vez
+    !st.rangos.some(q => q[0] === x.perro && Math.min(q[2], x.fin) - Math.max(q[1], x.inicio) > 0.3 * (x.fin - x.inicio)) &&
+    !Object.keys(st.subidos).some(k => k.indexOf(x.perro + "|") === 0 && +k.slice(x.perro.length + 1) >= x.inicio && +k.slice(x.perro.length + 1) <= x.fin)).sort((a, b) => a.inicio - b.inicio)
   // los que van a la vez (se solapan más de la mitad) son una sola salida
   const grupos = []
   for (const x of l) {
@@ -3460,8 +3527,10 @@ async function stravaSubir(datos, maxN) {
     const nombre = (x.bici ? "Salida en bici" : "Paseo " + momento) + " con " + (quien.length > 1 ? quien.slice(0, -1).join(", ") + " y " + quien[quien.length - 1] : quien[0])
     const desc = G.l.map(y => nom(y.perro) + " " + y.km.toFixed(1).replace(".", ",") + " km" + (y.sube != null ? " · ↑" + y.sube + " m" : "")).join(" · ") + "\nSubido por PASEOS PERROS 🐾"
     let pts = null
-    try { const rr = await puntosPaseo(x, tkT, !!tkT); if (rr && rr.l.length >= 2) pts = rr.l.filter(q => q[0] >= x.inicio - 30 && q[0] <= x.fin + 30) } catch (e) {}
+    try { const rr = await puntosPaseo(x, tkT, !!tkT); if (rr && rr.l.length >= 2) pts = rr.l } catch (e) {}
     if (!pts || pts.length < 2) { if (!x.ruta || x.ruta.length < 2) { G.l.forEach(y => st.subidos[y.perro + "|" + y.inicio] = -1); continue } const k = Math.max(1, x.ruta.length - 1); pts = x.ruta.map((q, i) => [x.inicio + (x.fin - x.inicio) * i / k, q[0], q[1]]) }
+    pts = puntosStrava(x, pts, datos.paseos)
+    if (!pts) { G.l.forEach(y => st.subidos[y.perro + "|" + y.inicio] = -1); traza("Strava: un trayecto a velocidad de coche no se sube"); continue }
     try {
       const req = new Request("https://www.strava.com/api/v3/uploads"); req.method = "POST"; req.headers = H; req.timeoutInterval = 40
       req.addParameterToMultipart("data_type", "gpx"); req.addParameterToMultipart("name", nombre); req.addParameterToMultipart("description", desc)
@@ -3471,7 +3540,7 @@ async function stravaSubir(datos, maxN) {
       if (code === 429) { st.err = "Strava pide esperar (límite de subidas)"; break }
       if (code === 401) { st.err = "Strava ha quitado el permiso: vuelve a conectar"; break }
       if (j && (j.id || /duplicate/i.test(j.error || ""))) {
-        G.l.forEach(y => st.subidos[y.perro + "|" + y.inicio] = j.id || 1); n++
+        G.l.forEach(y => { st.subidos[y.perro + "|" + y.inicio] = j.id || 1; st.rangos.push([y.perro, y.inicio, y.fin]) }); n++
         if (j.id && !/duplicate/i.test(j.error || "")) st.arreglar.push({ up: j.id, nombre, bici: x.bici ? 1 : 0 })
         st.ult = Date.now(); st.err = ""
       } else st.err = (j && (j.error || j.message)) || ("Error " + code)
@@ -5939,10 +6008,11 @@ function factorEst(seg) {
 }
 // v119: collares con poca batería (35 % o menos y sin cargar), para avisar en Hoy antes de salir
 function textoCopia() {
-  var t = (D.usr || {}).copiaOk || (D.usr || {}).copia;
+  var K = D.copia || {}, t = K.ok;
+  if (K.err) return { txt: '⚠️ Copia en iCloud: <b>no se ha podido hacer</b> (' + esc(K.err) + ')' + (t ? ' · la última buena, ' + haceTxt(t / 1000) : '') + '<br>Mira Ajustes del iPhone › tu nombre › iCloud › Drive: Scriptable activado y con sitio libre.', vieja: true, dias: t ? (Date.now() - t) / 86400000 : null, t: t, err: 1 };
   if (!t) return { txt: '💾 Copia en iCloud: <b>todavía ninguna</b> · se hace sola al abrir la app (necesita iCloud Drive para Scriptable)', vieja: true };
   var dias = (Date.now() - t) / 86400000;
-  return { txt: '💾 Copia en iCloud: <b>' + haceTxt(t / 1000) + '</b> ' + (dias > 3 ? '⚠️' : '✅') + (dias > 3 ? ' · hace días que no se copia: abre Más › Ajustes › Copia de seguridad y toca «Probar»' : ''), vieja: dias > 3, dias: dias, t: t };
+  return { txt: '💾 Copia en iCloud: <b>' + haceTxt(t / 1000) + '</b> ' + (dias > 3 ? '⚠️' : '✅') + (dias > 3 ? ' · hace días que no se copia: abre Más › Ajustes › Copia de seguridad y toca «Probar»' : '') + (K.faltan ? ' · historial antiguo: quedan ' + K.faltan + ' archivos, va solo' : ''), vieja: dias > 3, dias: dias, t: t };
 }
 function pintarCopiaLin() { try { var e = $('copiaLin'); if (!e) return; var P = AHORA && AHORA.pets; e.innerHTML = textoCopia().txt + (P ? '<br>📡 Preguntas a Tractive hoy: <b>' + P.n + '</b> · ' + (P.cortes ? '⚠️ <b>' + P.cortes + (P.cortes === 1 ? ' corte' : ' cortes') + '</b> por pedir demasiado' : 'sin cortes ✅') + (P.ayer ? ' · ayer ' + P.ayer.n + (P.ayer.cortes ? ' (' + P.ayer.cortes + ' cortes)' : '') : '') : ''); } catch (e) {} }
 function batBajas() { return ((AHORA && AHORA.collares) || []).filter(function (x) { return PERROS[x.id] && x.bateria != null && x.bateria <= 35 && !x.cargando; }).map(function (x) { return nomC(PERROS[x.id]) + ' al ' + x.bateria + ' %'; }); }
@@ -5958,6 +6028,7 @@ function pintarPerrosDia(r) {
     (function () { var e = kmEstimado(todos); return e > km * 1.02 + 0.05 ? '<div class="hEst">≈ ' + fmt(e) + ' km estimados con lo que el collar no ve sin directo</div>' : ''; })() +
     (function () { // v150 (incidencia 45): verde si la copia está al día, rojo si es vieja o no hay ninguna
       if (S.off !== 0) return ''; var C = textoCopia(), rojo = ' style="color:#FF8A8A;background:rgba(255,90,90,.12)"';
+      if (C.err) return '<div class="hBat"' + rojo + '>💾 La copia en iCloud ha fallado: mira Más</div>';
       if (C.dias == null) return '<div class="hBat"' + rojo + '>💾 Todavía no hay copia en iCloud</div>';
       if (C.vieja) return '<div class="hBat"' + rojo + '>💾 Hace ' + Math.floor(C.dias) + ' días que no se hace la copia en iCloud</div>';
       return '<div class="hBat" style="color:#46D483;background:rgba(70,212,131,.10);font-weight:600">💾 Copia en iCloud al día ✅ · ' + haceTxt(C.t / 1000) + '</div>';
@@ -11833,6 +11904,13 @@ function pintarStrava() {
     $('stravaSub').textContent = 'conectado';
     c.innerHTML = '<div class="stOk">✅ Conectado' + (e.nombre ? ' como <b>' + esc(e.nombre) + '</b>' : '') + '</div><div class="dim" style="margin:6px 0 10px;line-height:1.45">Cada paseo que suma se sube solo como «Caminata» (o «Bici») un rato después de terminar. Si van juntos, una sola actividad con los dos.' + (e.n ? ' Llevas <b>' + e.n + '</b> subidos.' : '') + (e.err ? '<br><span style="color:#FF8A73">Último problema: ' + esc(e.err) + '</span>' : '') + '</div>'
       + '<div class="rFila"><button class="chip" id="stYa">⬆️ Subir ahora</button><button class="chip" id="stSalir">Desconectar</button></div>';
+    if ((e.malos || []).length) {
+      var dv = document.createElement('div'); dv.id = 'stMalos'; dv.style.cssText = 'margin-top:14px;line-height:1.45';
+      dv.innerHTML = '<b>🚗 Subidos que parecen coche</b><div class="dim" style="font-size:12px;margin:4px 0 8px">Strava no deja borrarlos desde aquí: ábrelo y bórralo allí (⋯ › Eliminar). «Quitar» solo lo quita de esta lista.</div>' + e.malos.map(function (q, i) { var f = new Date(q.ini * 1000); return '<div style="padding:8px 0;border-top:1px solid rgba(128,128,128,.25)">' + f.getDate() + '/' + (f.getMonth() + 1) + ' · ' + hora(q.ini) + ' · ' + fmt(q.km) + ' km<br><span class="dim" style="font-size:12px">' + esc(q.por) + '</span><div class="ajHoras" style="margin-top:6px"><button data-stv="' + i + '">Abrir en Strava</button><button data-stq="' + i + '">Quitar</button></div></div>'; }).join('');
+      c.appendChild(dv);
+      Array.prototype.forEach.call(dv.querySelectorAll('[data-stv]'), function (b) { b.onclick = function () { COLA.push({ tipo: 'stravaVer', act: e.malos[+b.getAttribute('data-stv')].act }); }; });
+      Array.prototype.forEach.call(dv.querySelectorAll('[data-stq]'), function (b) { b.onclick = function () { COLA.push({ tipo: 'stravaVisto', ks: e.malos[+b.getAttribute('data-stq')].ks }); }; });
+    }
     $('stYa').onclick = function () { COLA.push({ tipo: 'stravaYa' }); toast('🟧 Subiendo a Strava…'); };
     $('stSalir').onclick = function () { COLA.push({ tipo: 'stravaSalir' }); };
     return;
@@ -12385,7 +12463,7 @@ function pintarAjustes() {
     '<div class="ajFila"><span><b>Tu teléfono</b><em>Sale en el cartel si se pierde un perro</em></span></div><div class="cAdd" style="margin:-4px 0 6px"><input id="ajTel" type="tel" placeholder="600 000 000" value="' + esc((D.usr || {}).telefono || '') + '"></div>' +
     '<div class="dim" style="margin:10px 0 12px;line-height:1.45">Los avisos se comprueban cada vez que se ejecuta el script: al abrir la app, al refrescarse el widget o con la automatización de Atajos.</div>' +
     '<button class="ajGuardar" id="ajGuardar">Guardar</button>' +
-    '<div class="ajFila" style="margin-top:14px"><span><b>Copia de seguridad</b><em id="copiaTxt">' + ((D.usr || {}).copia ? 'Última copia: ' + haceTxt(D.usr.copia / 1000) : 'Aún no hay copia') + ' · se hace sola en iCloud Drive › Scriptable › Copia paseos al abrir la app, y además se guarda una de cada día (las de los últimos 14 días) en la carpeta «Diarias», por si algo se estropea</em></span></div>' +
+    '<div class="ajFila" style="margin-top:14px"><span><b>Copia de seguridad</b><em id="copiaTxt">' + ((D.copia || {}).ok ? 'Última copia: ' + haceTxt(D.copia.ok / 1000) : 'Aún no hay copia') + ' · se hace sola en iCloud Drive › Scriptable › Copia paseos al abrir la app, y además se guarda una de cada día (las de los últimos 14 días) en la carpeta «Diarias», por si algo se estropea</em></span></div>' +
     '<div class="ajHoras"><button id="cpHacer">Hacer copia ahora</button><button id="cpProbar">Comprobar copia</button><button id="cpRest">Restaurar copia</button></div>' +
     '<div class="dim" style="line-height:1.45">Se guarda en iCloud Drive › Scriptable › Copia paseos: historial, correcciones, cartilla, lugares y ajustes. Si cambias de iPhone, instala el script y pulsa «Restaurar copia».</div>';
   $('aj').innerHTML = h;
@@ -12635,6 +12713,7 @@ function pintarTendencias() {
   c.innerHTML = l.map(function (t) { var p = PERROS[t.perro] || {}; return '<div class="tnd ' + t.nivel + '"><span class="dot" style="background:' + (p.color || '#888') + '"></span><div>' + esc(capN(t.texto)) + '</div></div>'; }).join('') +
     '<div class="hpie" style="margin:8px 0 0">Comparado con sus últimas semanas. No es un diagnóstico: si algo te preocupa, coméntalo con el veterinario.</div>';
 }
+window.ponerCopia = function (c) { D.copia = c; pintarCopiaLin(); try { if (TAB === 'hoy') pintarPerrosDia(rango()); } catch (e) {} return 'ok'; };
 window.copiaRes = function (t) { toast(t); var e = $('copiaTxt'); if (e) e.textContent = t; return 'ok'; };
 
 function pintarCrudo() {
@@ -13159,7 +13238,7 @@ function escribirDatosPanel(datos) {
   datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.vivoPrev = vivoPrevio()
   try { datos.medKm = resumenMedidas() } catch (e) {}
   try { datos.directos = leerJSON(F_DIRECTOS, []) || [] } catch (e) {}
-  datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); try { datos.strava = stravaEstado() } catch (e) {}
+  datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); datos.copia = copiaPanel(); try { datos.strava = stravaEstado() } catch (e) {}
   fm.writeString(F_PDATOS, "window.DATOS=" + JSON.stringify(datos).replace(/</g, "\\u003c") + ";")
 }
 async function cargarPanel(wv, datos, libs, base) {
@@ -13192,7 +13271,7 @@ async function cargarPanel(wv, datos, libs, base) {
 function htmlPanel(datos, libs) {
   if (datos) { datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.vivoPrev = vivoPrevio() }
   if (datos) { try { datos.medKm = resumenMedidas() } catch (e) {} try { datos.directos = leerJSON(F_DIRECTOS, []) || [] } catch (e) {} }
-  if (datos) { datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); try { datos.strava = stravaEstado() } catch (e) {} }
+  if (datos) { datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); datos.copia = copiaPanel(); try { datos.strava = stravaEstado() } catch (e) {} }
   const scriptDatos = libs === "archivos" ? '<script src="panel_datos.js"></script>'
     : "<script>window.DATOS=" + JSON.stringify(datos).replace(/</g, "\\u003c") + ";</script>"
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
@@ -13887,7 +13966,7 @@ async function principal() {
       }
       try {
         const gg = leerGuardado(); if (gg) { await revisarObjetivos(kmHoyDe(gg), gg.perros); await avisarTendencias(gg.tendencias); await programarDomingo(gg); await avisosExtra(gg); try { await sincCompartido(); await programarTareas(gg) } catch (e) {} }
-        try { if (copiaVieja()) await espejoICloud() } catch (e) {}
+        try { if (copiaVieja()) await espejoICloud({ max: 60 }) } catch (e) {}
         const tk2 = await login(), l2 = await perrosCache(tk2); await revisarCollares(await estadoCollares(tk2, l2), l2)
       } catch (e) {}
       try { const v = await autoActualizar(); if (v) traza("Actualización por detrás: versión " + v) } catch (e) {}
@@ -14077,6 +14156,15 @@ async function principal() {
     try { traza("Pantalla: " + await Promise.race([js("typeof estadoPantalla==='function'?estadoPantalla():'sin diagnóstico'"), esperar(5000).then(() => "sin respuesta")])) } catch (e) {}
   }
 
+  // v161: la copia no espera a que termine la actualización, y la pantalla enseña cómo ha ido (antes solo se veía al abrir otra vez)
+  let tCopia = 0
+  async function copiarYa(o) {
+    if (!(o && o.forzar) && Date.now() - tCopia < 60000) return 0
+    tCopia = Date.now()
+    try { return await espejoICloud(Object.assign({ soloImportante: !!vivo && !(o && o.forzar) }, o || {})) }
+    finally { if (abierto && hayPanel) await js("typeof ponerCopia==='function'&&ponerCopia(" + JSON.stringify(copiaPanel()) + ")") }
+  }
+  esperar(12000).then(() => { if (abierto && copiaVieja()) return copiarYa() }).catch(() => {})
   let sincronizando = false, pendiente = false, pendienteTodo = false, ultIntentoSync = Date.now(), recargaPendiente = false, ultPre = 0
   async function sincronizar(forzar, todoHist) {
     if (sincronizando) { if (forzar) pendiente = true; return }
@@ -14119,7 +14207,7 @@ async function principal() {
       try { await sincronizarCalendario(datos) } catch (e) {}
       resTrasSync = true // v132: el resumen del día sale al acabar (ya con los paseos de hoy)
       try { if (!VIVO_ON) { const ns = await stravaSubir(datos, 4); if (ns) { traza("Strava: " + ns + " subidos"); if (hayPanel) await js("typeof stravaRes==='function'&&stravaRes(" + JSON.stringify(Object.assign({ msg: '🟧 ' + ns + (ns === 1 ? ' paseo subido' : ' paseos subidos') + ' a Strava' }, stravaEstado())) + ")") } } } catch (e) { anotarError("Strava", e) }
-      if (copiaVieja()) esperar(20000).then(() => { if (abierto && !vivo) return espejoICloud() }).catch(() => {}) // a iCloud, 20 s después y por tandas
+      esperar(8000).then(() => { if (abierto) return copiarYa() }).catch(() => {}) // a iCloud con lo recién bajado (solo lo que ha cambiado)
       if (!abierto) return
       datos.app = VERSION_APP; try { datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.vivoPrev = vivoPrevio() } catch (e) {}
       // Con el paseo en directo empezado no se repinta toda la pantalla (el mapa del directo se quedaba trabado): se hace al terminar
@@ -14352,8 +14440,10 @@ async function principal() {
         catch (e) { await js("stravaRes(" + JSON.stringify(Object.assign({ msg: "No se pudo conectar: " + e.message, err: 1 }, stravaEstado())) + ")") }
       }
       else if (m.tipo === "stravaSalir") { stravaGuardarCfg(null); await js("stravaRes(" + JSON.stringify(Object.assign({ msg: "Strava desconectado" }, stravaEstado())) + ")") }
+      else if (m.tipo === "stravaVer") { Safari.open(/^\d+$/.test(String(m.act || "")) ? "https://www.strava.com/activities/" + m.act : "https://www.strava.com/athlete/training") }
+      else if (m.tipo === "stravaVisto") { const st = leerJSON(F_STRAVA, {}) || {}; st.vistos = st.vistos || {}; for (const k of m.ks || []) st.vistos[k] = 1; st.malos = (st.malos || []).filter(q => !(q.ks || []).some(k => st.vistos[k])); guardarJSON(F_STRAVA, st); await js("stravaRes(" + JSON.stringify(stravaEstado()) + ")") }
       else if (m.tipo === "stravaYa") {
-        try { const ns = await stravaSubir(guardado, 6), e = stravaEstado(); await js("stravaRes(" + JSON.stringify(Object.assign({ msg: ns ? "🟧 " + ns + (ns === 1 ? " paseo subido" : " paseos subidos") + " a Strava" : (e.err ? "Strava: " + e.err : "No hay paseos nuevos que subir") }, e)) + ")") }
+        try { const ns = await stravaSubir(guardado, 6, true), e = stravaEstado(); await js("stravaRes(" + JSON.stringify(Object.assign({ msg: ns ? "🟧 " + ns + (ns === 1 ? " paseo subido" : " paseos subidos") + " a Strava" : (e.err ? "Strava: " + e.err : "No hay paseos nuevos que subir") }, e)) + ")") }
         catch (e) { await js("stravaRes(" + JSON.stringify(Object.assign({ msg: "Strava: " + e.message, err: 1 }, stravaEstado())) + ")") }
       }
       else if (m.tipo === "seguirDest") { if (seguirP) { seguirP.dest = [m.lat, m.lon]; seguirP.app = m.app || "google" } }
@@ -14373,8 +14463,7 @@ async function principal() {
       else if (m.tipo === "fotoBorrar") borrarFoto(m)
       else if (m.tipo === "compartir") await compartirPaseo(m)
       else if (m.tipo === "copia") {
-        try { const n = hacerCopia(); await js("copiaRes(" + JSON.stringify("✅ Copia hecha (" + n + " archivos) en iCloud Drive › Scriptable › Copia paseos") + ")") }
-        catch (e) { await js("copiaRes(" + JSON.stringify("No se pudo hacer la copia: " + e.message + ". ¿Tienes iCloud Drive activado para Scriptable?") + ")") }
+        copiarYa({ forzar: true }).then(n => { const c = copiaPanel(); return js("copiaRes(" + JSON.stringify(c.err ? "⚠️ " + c.err : n ? "✅ Copia hecha (" + n + " archivos) en iCloud Drive › Scriptable › Copia paseos" : "Ya se está haciendo una copia: espera un momento") + ")") }).catch(async e => { await js("copiaRes(" + JSON.stringify("No se pudo hacer la copia: " + e.message + ". ¿Tienes iCloud Drive activado para Scriptable?") + ")") })
       }
       else if (m.tipo === "restaurar") {
         try { const n = await restaurarCopia(); await js("copiaRes(" + JSON.stringify("✅ Copia restaurada (" + n + " archivos). Cierra la app con la ✕ y ábrela otra vez") + ")") }

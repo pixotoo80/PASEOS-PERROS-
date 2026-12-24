@@ -1,6 +1,16 @@
 [
 {
 "fecha": "2026-12-24",
+"v": "161",
+"que": "A Strava ya no se suben viajes en coche ni ratos corriendo detrás de la furgoneta, y en Más › Strava salen los que ya se subieron por error para borrarlos"
+},
+{
+"fecha": "2026-12-24",
+"v": "161",
+"que": "La copia en iCloud ya se apunta bien, guarda primero lo importante (cartilla, ajustes y correcciones) y, si falla, dice por qué"
+},
+{
+"fecha": "2026-12-24",
 "v": "160",
 "que": "Un paseo en directo de más de 15 km ya no se queda sin contar por «largo», y correr detrás de la furgoneta por una calle que marcaste en coche ya no parte el paseo ni le quita km"
 },
@@ -188,15 +198,5 @@
 "fecha": "2026-12-19",
 "v": "126",
 "que": "Cuando el mapa de autovías falla, ya no se guarda esa zona como «sin autovías»: se vuelve a pedir con más margen, y las zonas que se guardaron vacías se comprueban otra vez."
-},
-{
-"fecha": "2026-12-19",
-"v": "125",
-"que": "La medalla «Rayo» y la velocidad máxima ya no salen de un salto del GPS: hace falta correr de verdad al menos 20 s seguidos. Un sprint real de 25-30 km/h sí cuenta (antes, si los puntos llegaban muy seguidos, no contaba)."
-},
-{
-"fecha": "2026-12-19",
-"v": "124",
-"que": "El botón 🚩 ya indica bien la salida y el aviso de media vuelta no se repite cuando la app se cierra y se vuelve a abrir a mitad del paseo"
 }
 ]
