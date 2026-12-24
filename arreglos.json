@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-24",
+"v": "159",
+"que": "Al terminar un paseo en directo con Tractive cortando, ya no se suman los km de después (coche o vuelta), y el paseo terminado ya no vuelve a encenderse solo si la pantalla se recarga"
+},
+{
+"fecha": "2026-12-24",
 "v": "158",
 "que": "El directo ya no se queda a cero al llevar el móvil bloqueado: los datos se recogen aparte de la pantalla y, si el iPhone duerme la app, al volver se recupera todo solo, sin cerrar y abrir"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "123",
 "que": "Revisión de cada paseo en directo frente a lo guardado, calendario de exactitud del mes, media de las pruebas con recorrido medido, botón para volver a la salida, aviso de media vuelta y peso con km en la ficha"
-},
-{
-"fecha": "2026-12-19",
-"v": "122",
-"que": "La app pregunta a Tractive bastante menos (batería y estado cada 10 min, no vuelve a bajar la semana si el collar no ha mandado nada nuevo), así choca menos con su límite; en Más se ve cuántas preguntas lleva hoy"
 }
 ]

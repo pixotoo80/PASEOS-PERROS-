@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 const yo = new URL(import.meta.url).pathname
-const CASOS = ['normal', 'bloqueado', 'corte', 'dormida', 'cortefinal']
+const CASOS = ['normal', 'bloqueado', 'corte', 'dormida', 'cortefinal', 'finrecarga']
 if (!process.env.CASO) {
   const guion = path.resolve(process.argv[2] || path.join(path.dirname(yo), '..', 'PASEOS-PERROS.js')); let mal = 0
   for (const c of CASOS) { let t; try { t = execFileSync(process.execPath, [yo], { env: { ...process.env, CASO: c, GUION: guion }, timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim().split('\n').pop() } catch (e) { t = 'MAL ' + String(e.stdout || '').slice(-300) + String(e.stderr || e.message).slice(0, 500) } if (!/^OK/.test(t)) mal++; console.log(c.padEnd(11) + t) }
@@ -22,17 +22,17 @@ const F = {}
 const fm = { documentsDirectory: () => '/d', libraryDirectory: () => '/d', joinPath: (a, b) => a + '/' + b, fileExists: f => f in F, readString: f => F[f], writeString: (f, v) => { F[f] = v }, isDirectory: () => true, createDirectory: () => {}, isFileStoredIniCloud: () => false, isFileDownloaded: () => true, listContents: () => [], fileSize: f => (F[f] || '').length, remove: f => { delete F[f] }, downloadFileFromiCloud: async () => {}, modificationDate: () => new Date(), creationDate: () => new Date(), copy: () => {}, move: () => {} }
 globalThis.FileManager = { local: () => fm, iCloud: () => fm }
 const KC = {}; globalThis.Keychain = { contains: k => /token$/.test(k) || /email$|clave$/.test(k) && !/claude|gh/i.test(k) || k in KC, get: k => /token$/.test(k) ? JSON.stringify({ user_id: 'u', access_token: 'x', expires_at: T0 / 1000 + 1e6 }) : 'x', set: () => {}, remove: () => {} }
-for (const k of ['Device', 'Alert', 'Script', 'Speech', 'Safari', 'ListWidget', 'Color', 'Font', 'Image', 'DrawContext', 'Size', 'Point', 'Rect', 'QuickLook', 'Pasteboard', 'ShareSheet', 'Calendar', 'CalendarEvent', 'Reminder', 'Data', 'LinearGradient']) globalThis[k] = any
+for (const k of ['Device', 'Alert', 'Script', 'Speech', 'Safari', 'ListWidget', 'Color', 'Font', 'Image', 'DrawContext', 'Size', 'Point', 'Rect', 'QuickLook', 'Pasteboard', 'ShareSheet', 'Calendar', 'CalendarEvent', 'Reminder', 'Data', 'LinearGradient', 'DateFormatter']) globalThis[k] = any
 globalThis.Notification = class { async schedule() {} static async allPending() { return [] } static async removePending() {} static async removeDelivered() {} static async allDelivered() { return [] } }
 globalThis.config = { runsInApp: true }; globalThis.args = { queryParameters: {} }; globalThis.module = { filename: '/d/x.js' }
 globalThis.Location = { setAccuracyToBest() {}, setAccuracyToTenMeters() {}, setAccuracyToKilometer() {}, current: async () => { throw new Error('x') }, reverseGeocode: async () => [] }
 const nunca = new Promise(() => {}); const ini = T0 + MIN
 let cola = [{ t: ini, m: { tipo: 'vivo', on: true, inicio: ini } }], VIVO = 0, km = null, nPos = 0, ult429 = 0
-const bloq = () => CASO !== 'normal' && now > T0 + 4 * MIN && now < T0 + 60 * MIN
-const corta = () => (CASO === 'corte' && now > T0 + 5 * MIN && now < T0 + 8 * MIN) || (CASO === 'cortefinal' && now > T0 + 69.5 * MIN && now < T0 + 72 * MIN)
+const bloq = () => CASO === 'finrecarga' ? now > T0 + 70.05 * MIN && now < T0 + 70.7 * MIN : CASO !== 'normal' && now > T0 + 4 * MIN && now < T0 + 60 * MIN // finrecarga: la pantalla se recarga mientras recoge lo último tras terminar
+const corta = () => (CASO === 'corte' && now > T0 + 5 * MIN && now < T0 + 8 * MIN) || (CASO === 'cortefinal' && now > T0 + 69.5 * MIN && now < T0 + 72 * MIN) || (CASO === 'finrecarga' && now > T0 + 69.9 * MIN && now < T0 + 74 * MIN)
 const pos = t => { const s = Math.floor((t - ini) / 4000) * 4; return { time: Math.floor(ini / 1000) + s, latlong: [10 + s * 1.2 / 111195, 10], pos_uncertainty: 5, sensor_used: 'GPS' } } // recto a 1,2 m/s
 globalThis.WebView = class {
-  loadHTML() { return bloq() ? nunca : Promise.resolve() } loadFile() { if (bloq()) return nunca; VIVO = 0; return Promise.resolve() } present() { return nunca }
+  loadHTML() { if (bloq()) return nunca; VIVO = 0; return Promise.resolve() } loadFile() { if (bloq()) return nunca; VIVO = 0; return Promise.resolve() } present() { return nunca }
   evaluateJavaScript(c) {
     if (bloq()) return nunca
     let r = 'ok', m
@@ -41,7 +41,7 @@ globalThis.WebView = class {
     else if (/reanudarVivo!=='function'/.test(c)) r = VIVO ? String(VIVO) : 'no'
     else if (/sacarCola\(\)/.test(c)) { const l = cola.filter(x => x.t <= now); cola = cola.filter(x => x.t > now); for (const x of l) VIVO = x.m.on ? x.m.inicio : 0; r = JSON.stringify(l.map(x => x.m)) }
     else if (/document\.hidden/.test(c)) r = '0'
-    else if ((m = c.match(/reanudarVivo\((\d+)/))) VIVO = +m[1]
+    else if ((m = c.match(/reanudarVivo\((\d+)/))) { if (!VIVO) cola.push({ t: now, m: { tipo: 'vivo', on: true, inicio: +m[1] } }); VIVO = +m[1] } // como abrirVivo() del panel: pide empezar ese paseo
     if ((m = c.match(/^ponerVivo\((.*)\)$/s))) km = JSON.parse(m[1]).perros.map(x => x.km)
     return Promise.resolve(r)
   }
@@ -79,13 +79,13 @@ const marca = (k, min) => { if (now >= T0 + min * MIN && !(k in nota)) nota[k] =
 cola.push({ t: T0 + 70 * MIN, m: { tipo: 'vivo', on: false } })
 while (now < T0 + 80 * MIN) {
   await aire(); await aire()
-  if (!q.length) { now += 100; for (const [k, m] of [['a', 10], ['b', 59], ['c', 61], ['d', 69]]) marca(k, m); continue } // cola vacía = app parada del todo
+  if (!q.length) { now += 100; for (const [k, m] of [['a', 10], ['b', 59], ['c', 61], ['d', 69], ['e', 77]]) marca(k, m); continue } // cola vacía = app parada del todo
   q.sort((a, b) => a.t - b.t || a.n - b.n)
   if (CASO === 'dormida' && !dormi && now > T0 + 10 * MIN) { dormi = true; now = T0 + 59 * MIN } // iOS duerme la app 49 min
   const o = q.shift(); now = Math.max(now, o.t); o.f()
-  marca('a', 10); marca('b', 59); marca('c', 61); marca('d', 69)
+  marca('a', 10); marca('b', 59); marca('c', 61); marca('d', 69); marca('e', 77)
 }
 const real = m => (m * MIN - MIN) / 1000 * 1.2 / 1000, k = nota.c.km || 0, fin = km ? Math.min(...km) : 0
-const durante = nota.b.nPos - nota.a.nPos, bien = k > real(61) * 0.93 && fin > real(70) * 0.95 && (CASO === 'dormida' || durante > 100)
-process.stdout.write((bien ? 'OK ' : 'MAL ') + 'posiciones pedidas con el móvil guardado: ' + durante + ' · 1 min tras mirarlo: ' + k.toFixed(2) + ' de ' + real(61).toFixed(2) + ' km · al terminar: ' + fin.toFixed(2) + ' de ' + real(70).toFixed(2) + ' km\n')
+const durante = nota.b.nPos - nota.a.nPos, bien = k > real(61) * 0.93 && fin > real(70) * 0.95 && fin < real(70) * 1.02 && (CASO === 'dormida' || durante > 100) && nPos - nota.e.nPos <= 4 // tras terminar (fuera del directo la app solo mira la posición cada 2 min) no se vuelve a preguntar a Tractive (el paseo terminado no revive)
+process.stdout.write((bien ? 'OK ' : 'MAL ') + 'posiciones pedidas con el móvil guardado: ' + durante + ' · 1 min tras mirarlo: ' + k.toFixed(2) + ' de ' + real(61).toFixed(2) + ' km · al terminar: ' + fin.toFixed(2) + ' de ' + real(70).toFixed(2) + ' km' + (nPos - nota.e.nPos > 4 ? ' · EL PASEO TERMINADO HA VUELTO A EMPEZAR' : '') + '\n')
 process.exit(bien ? 0 : 1)
