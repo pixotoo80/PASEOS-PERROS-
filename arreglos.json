@@ -1,6 +1,16 @@
 [
 {
 "fecha": "2026-12-24",
+"v": "162",
+"que": "La app aprende de tus correcciones: con 12 o más empieza a decidir sola paseo o coche en sitios nuevos, y si duda te pregunta (Más › Lo que voy aprendiendo)"
+},
+{
+"fecha": "2026-12-24",
+"v": "162",
+"que": "El Claude de la app ya recuerda lo que le cuentas de una conversación a otra, y puedes ver y borrar lo que recuerda"
+},
+{
+"fecha": "2026-12-24",
 "v": "161",
 "que": "A Strava ya no se suben viajes en coche ni ratos corriendo detrás de la furgoneta, y en Más › Strava salen los que ya se subieron por error para borrarlos"
 },
@@ -188,15 +198,5 @@
 "fecha": "2026-12-19",
 "v": "127",
 "que": "Más exacto: un salto del GPS ya no cuenta como «carrera», la velocidad de «ahora» se mide en los últimos segundos (no entre dos puntos que bailan) y el texto del directo ya no queda tapado por el botón de la bici."
-},
-{
-"fecha": "2026-12-19",
-"v": "126",
-"que": "Los viajes en coche vuelven a mostrar su velocidad máxima real (salía «máx 2 km/h» con media de 70) y «Marcar los de la zona como paseo» vuelve a dejar fuera los coches de verdad."
-},
-{
-"fecha": "2026-12-19",
-"v": "126",
-"que": "Cuando el mapa de autovías falla, ya no se guarda esa zona como «sin autovías»: se vuelve a pedir con más margen, y las zonas que se guardaron vacías se comprueban otra vez."
 }
 ]

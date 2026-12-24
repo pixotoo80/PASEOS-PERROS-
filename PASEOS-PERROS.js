@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "161"
+const VERSION_APP = "162"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1514,7 +1514,7 @@ async function espejoICloud(o) {
 // v109: una copia de cada día (los últimos 14) de lo que no se puede volver a sacar de Tractive: tus ajustes y la cartilla,
 // lo que has corregido a mano y lo aprendido. La copia normal se sobrescribe; si un día algo se estropea, aquí queda el de antes.
 // En iCloud Drive › Scriptable › Copia paseos › Diarias › AAAA-MM-DD. Nunca se suben al repositorio (es público).
-const COPIA_DIARIA = ["usuario.json", "correcciones.json", "ediciones.json", "aprende.json", "lugares.json", "medidas_directo.json"]
+const COPIA_DIARIA = ["memoria_claude.json", "usuario.json", "correcciones.json", "ediciones.json", "aprende.json", "lugares.json", "medidas_directo.json"]
 function copiaDiaria(fi, d) {
   const base = fi.joinPath(d, "Diarias"), hoy = isoDia(new Date()), dd = fi.joinPath(base, hoy)
   if (!fi.fileExists(base)) fi.createDirectory(base, true)
@@ -2846,7 +2846,102 @@ function quitarDobles(paseos) {
 function deshacerJuntos(paseos) {
   for (const x of paseos) if (x.kmJ0 != null) { x.km = x.kmJ0; delete x.kmJ0; delete x.juntos; x.velMedia = x.mov > 0 ? +(x.km / (x.mov / 3600)).toFixed(1) : x.velMedia }
 }
+// ------------------------- APRENDIZ (v162) -------------------------
+// Un modelo pequeño (regresión logística) que se entrena en el iPhone con TUS correcciones: aprende qué velocidades, formas y
+// cantidad de posiciones son «paseo» o «coche» para ti, y lo aplica también en sitios nuevos (lo de antes solo recordaba rutas).
+// Las decisiones de la app que no has corregido cuentan un poco, para que no se aleje de lo que ya va bien (solo las de hace más de 3 días: lo reciente aún no has tenido tiempo de revisarlo).
+// FRENOS: se examina con correcciones que no ha visto; solo decide si acierta ≥85 %, casi nunca contradice lo que dabas por bueno
+// y está muy seguro (≥92 %). Nunca toca lo corregido a mano, lugares, carreteras, bici ni nada anterior a cuando empezó a decidir.
+// No aprende de lo que corrige Claude (por: "claude"): si no, repetiría sus propios errores.
+const F_MODELO = fm.joinPath(DIR, "modelo.json")
+const APR = { min: 12, minClase: 3, acierto: 0.85, choque: 0.03, seguro: 0.92 }
+function rasgos(x) {
+  const km = Math.max(0.05, +x.km || 0), min = Math.max(0.5, (x.fin - x.inicio) / 60), vm = x.velMedia || (x.mov > 0 ? x.km / (x.mov / 3600) : km / (min / 60))
+  const u = x.ruta, recto = u && u.length > 1 ? distanciaKm(u[0], u[u.length - 1]) : 0
+  return [1, Math.min(vm, 80) / 15 - 1, Math.min(x.velMax || vm, 120) / 30 - 1, Math.min(1, (x.kmNo || 0) / km), Math.log((x.n || 1) / km + 1) / 2 - 1, Math.min(1, recto / km), Math.log(km + 0.1) / 2, Math.log(min) / 2 - 1.5, enDirecto(x.inicio) || enDirecto(x.fin) ? 1 : 0]
+}
+function pCoche(w, v) { let z = 0; for (let i = 0; i < w.length; i++) z += w[i] * v[i]; return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z)))) }
+function entrenar(ej) { // ej: [rasgos, 1 coche / 0 paseo, peso]
+  const n = ej[0][0].length, w = new Array(n).fill(0), tot = [0, 0]
+  for (const e of ej) tot[e[1]] += e[2]
+  const eq = [0.5 / Math.max(1e-6, tot[0]), 0.5 / Math.max(1e-6, tot[1])] // que pese lo mismo paseo que coche
+  for (let k = 0; k < 400; k++) {
+    const g = new Array(n).fill(0)
+    for (const e of ej) { const d = (pCoche(w, e[0]) - e[1]) * e[2] * eq[e[1]]; for (let i = 0; i < n; i++) g[i] += d * e[0][i] }
+    for (let i = 0; i < n; i++) w[i] -= 2 * (g[i] + (i ? 0.004 * w[i] : 0))
+  }
+  return w.map(v => +v.toFixed(4))
+}
+function aprendiz(paseos) {
+  const M = leerJSON(F_MODELO, {}) || {}, corr = leerCorr(), deClaude = {}
+  for (const h of leerChat()) if (h.rol === "hecho" && h.id && !h.deshecho) deClaude[h.id] = 1
+  const dado = x => { const m = (x.inicio + x.fin) / 2; for (const c of corr) if (c.perro === x.perro && m >= c.inicio && m <= c.fin) return c; return null }
+  const vale = x => (+x.km || 0) >= 0.15 && x.fin > x.inicio && !x.bici && !x.enLugar && !x.carretera && !x.editado
+  for (const x of paseos) if (x.estado0 == null) x.estado0 = x.estado // recién llegado: aún no ha pasado por aplicarCorr
+  const mios = [], flojos = [], hace60 = isoDia(new Date(Date.now() - 60 * 86400000))
+  for (const x of paseos) {
+    if (!vale(x)) continue
+    const c = dado(x)
+    if (c) { if ((c.estado === "ok" || c.estado === "coche") && c.por !== "claude" && !deClaude[x.perro + "|" + x.inicio]) mios.push([rasgos(x), c.estado === "coche" ? 1 : 0, 1, x]) }
+    else if (x.dia >= hace60 && x.fin < Date.now() / 1000 - 3 * 86400 && x.km >= 0.3 && (x.estado0 === "ok" || x.estado0 === "coche")) flojos.push([rasgos(x), x.estado0 === "coche" ? 1 : 0, 0.15, x])
+  }
+  flojos.splice(0, Math.max(0, flojos.length - 300))
+  const nC = mios.filter(e => e[1]).length, nP = mios.length - nC, firma = VERSION_APP + "|" + mios.length + "|" + nC + "|" + mios.reduce((a, e) => a + e[3].inicio % 99991, 0) + "|" + isoDia(new Date())
+  if (M.firma !== firma) {
+    M.firma = firma; M.t = Date.now(); M.nC = nC; M.nP = nP; M.w = null; M.ok = 0; M.bien = 0; M.listo = false
+    if (mios.length >= 6 && nC && nP) {
+      // examen: se quita una quinta parte de tus correcciones, se entrena con el resto y se pregunta por las que no ha visto
+      let bien = 0
+      for (let k = 0; k < 5; k++) { const tr = mios.filter((e, i) => i % 5 !== k), ex = mios.filter((e, i) => i % 5 === k); if (!tr.length || !ex.length) continue; const w = entrenar(tr.concat(flojos)); for (const e of ex) if ((pCoche(w, e[0]) >= 0.5 ? 1 : 0) === e[1]) bien++ }
+      M.w = entrenar(mios.concat(flojos)); M.bien = bien; M.ok = +(bien / mios.length).toFixed(3)
+      let ch = 0; for (const e of flojos) { const p = pCoche(M.w, e[0]); if ((p >= APR.seguro && !e[1]) || (p <= 1 - APR.seguro && e[1])) ch++ }
+      M.choque = flojos.length ? +(ch / flojos.length).toFixed(3) : 0
+      M.listo = mios.length >= APR.min && nC >= APR.minClase && nP >= APR.minClase && M.ok >= APR.acierto && M.choque <= APR.choque
+      if (M.listo && !M.desde) M.desde = Math.floor(Date.now() / 1000) - 3600
+    }
+  }
+  M.duda = null; M.nDec = 0; M.dec = M.dec || {}
+  // lo ya decidido se mantiene aunque el modelo cambie después: los km de días pasados no bailan
+  for (const x of paseos) { const q = M.dec[x.perro + "|" + x.inicio]; if (q && q.e && !dado(x) && (x.estado0 === "ok" || x.estado0 === "coche") && x.estado0 !== q.e) { x.modelo = { e: x.estado0, m: x.motivo || "" }; x.estado = x.estado0 = q.e; x.motivo = q.m } }
+  if (M.w) {
+    let mejor = 9
+    for (const x of paseos) {
+      if (!vale(x) || x.km < 0.3 || (x.estado0 !== "ok" && x.estado0 !== "coche") || dado(x) || x.modelo) continue
+      const reciente = x.fin > Date.now() / 1000 - 3 * 86400, decide = M.listo && x.inicio >= M.desde
+      if (!reciente && !decide) continue
+      const p = pCoche(M.w, rasgos(x)), k = x.perro + "|" + x.inicio, dir = enDirecto(x.inicio) || enDirecto(x.fin)
+      if (decide && !x.aprendido) {
+        // en directo vas con ellos (La Roda, detrás de la furgoneta): ahí nunca quita km; y nada con ≥0,5 km a más de 30 km/h pasa a paseo
+        const nuevo = p >= APR.seguro && x.estado0 === "ok" && !dir ? "coche" : p <= 1 - APR.seguro && x.estado0 === "coche" && (x.kmNo || 0) < 0.5 && (x.velMedia || 0) <= AJUSTES.velPerroMax ? "ok" : null
+        if (nuevo) { x.modelo = { e: x.estado0, m: x.motivo || "" }; x.estado = x.estado0 = nuevo; x.motivo = "Aprendido de tus correcciones (" + Math.round(100 * Math.max(p, 1 - p)) + " % seguro)"; M.dec[k] = { t: Date.now(), e: nuevo, m: x.motivo }; continue }
+      }
+      // la duda más grande de los últimos días, para preguntártela (lo que más le enseña)
+      const contra = (p >= 0.5) !== (x.estado0 === "coche"), cerca = Math.abs(p - 0.5) - (contra ? 0.5 : 0)
+      if (reciente && (contra || Math.abs(p - 0.5) < 0.2) && !(M.no || {})[k] && cerca < mejor) { mejor = cerca; M.duda = { id: k, perro: x.perro, ini: x.inicio, fin: x.fin, km: +(+x.km).toFixed(2), vm: x.velMedia || 0, app: x.estado0 } }
+    }
+    for (const k of Object.keys(M.dec)) if (Date.now() - M.dec[k].t > 400 * 86400000) delete M.dec[k]
+    M.nDec = Object.keys(M.dec).filter(k => Date.now() - M.dec[k].t < 60 * 86400000).length
+  }
+  guardarJSON(F_MODELO, M)
+}
+function aprPanel() { const M = leerJSON(F_MODELO, {}) || {}; return { n: (M.nC || 0) + (M.nP || 0), nC: M.nC || 0, nP: M.nP || 0, bien: M.bien || 0, ok: M.ok || 0, listo: !!M.listo, choque: M.choque || 0, min: APR.min, nDec: M.nDec || 0, duda: M.duda || null, mem: leerMemC() } }
+// Lo que Claude recuerda de una conversación a otra (solo en el iPhone y en tu copia de iCloud)
+const F_MEMC = fm.joinPath(DIR, "memoria_claude.json")
+function leerMemC() { const l = leerJSON(F_MEMC, []); return Array.isArray(l) ? l : [] }
+function recordarMemC(txt) {
+  txt = String(txt || "").replace(/\s+/g, " ").trim().slice(0, 240); if (txt.length < 4) return "vacío"
+  if (/-?\d{1,2}\.\d{4,}/.test(txt)) return "no se guardan coordenadas"
+  const l = leerMemC(); if (l.some(m => normTxt(m.txt) === normTxt(txt))) return "ya lo sabía"
+  l.push({ id: String(Date.now()), txt, t: Date.now() }); guardarJSON(F_MEMC, l.slice(-40)); return "recordado"
+}
+function olvidarMemC(id) { const l = leerMemC(), q = l.filter(m => m.id !== String(id)); guardarJSON(F_MEMC, q); return q.length < l.length ? "olvidado" : "no existe ese id" }
+
 function cerebro(paseos) {
+  for (const x of paseos) if (x.modelo) { x.estado = x.estado0 = x.modelo.e; x.motivo = x.modelo.m; delete x.modelo } // v162: se vuelve a decidir desde cero
+  cerebroReglas(paseos)
+  try { aprendiz(paseos) } catch (e) { anotarError("Aprendiz", e) }
+}
+function cerebroReglas(paseos) {
   const C = CEREBRO, desde = isoDia(new Date(Date.now() - C.dias * 86400000))
   const desdeMem = isoDia(new Date(Date.now() - 180 * 86400000))
   // Memoria: tus correcciones (las de verdad) y los coches clarísimos de los últimos 6 meses
@@ -3439,12 +3534,12 @@ function gpxDe(titulo, l, tipo) {
 }
 // v161: qué se puede subir a Strava. Es TU perfil: un trayecto que la app cuenta bien para los perros (corriendo detrás de la
 // furgoneta) ahí parece un viaje en coche. Solo afecta a Strava: los km de los perros no cambian. Devuelve "" si vale, o el motivo.
-function noStrava(x, paseos) {
+function noStrava(x, paseos, tope) {
   if (x.estado !== "ok") return x.estado === "coche" ? "coche" : "no cuenta como paseo"
   const min = (x.fin - x.inicio) / 60, vm = x.velMedia || (x.mov > 0 ? x.km / (x.mov / 3600) : x.km / Math.max(0.01, min / 60))
   if (x.bici) { if (vm > 32) return "demasiado rápido para la bici" }
   else {
-    if (vm > 11) return "a " + Math.round(vm) + " km/h de media"
+    if (vm > (tope || 11)) return "a " + Math.round(vm) + " km/h de media"
     if ((x.kmNo || 0) >= 0.2) return "tramos a más de 30 km/h"
     if (x.n && x.n / x.km < 5 && vm > 6) return "pocas posiciones y rápido"
   }
@@ -3460,7 +3555,7 @@ function noStrava(x, paseos) {
 }
 // Los puntos de verdad, sin los que caen dentro de un viaje en coche ni los tramos rápidos del principio y del final
 // (subirse o bajarse de la furgoneta). Si aun así va a velocidad de coche, no se sube.
-function puntosStrava(x, pts, paseos) {
+function puntosStrava(x, pts, paseos, vTope) {
   const co = (paseos || []).filter(y => y.perro === x.perro && y.estado === "coche"), tope = x.bici ? 45 : 20
   let l = pts.filter(q => q[0] >= x.inicio && q[0] <= x.fin && !co.some(y => q[0] > y.inicio && q[0] < y.fin))
   const v = i => distanciaKm([l[i - 1][1], l[i - 1][2]], [l[i][1], l[i][2]]) / (Math.max(1, l[i][0] - l[i - 1][0]) / 3600)
@@ -3470,7 +3565,7 @@ function puntosStrava(x, pts, paseos) {
   l = l.slice(a, b + 1); if (l.length < 2) return null
   let km = 0, rap = 0, mov = 0
   for (let i = 1; i < l.length; i++) { const d = distanciaKm([l[i - 1][1], l[i - 1][2]], [l[i][1], l[i][2]]), w = v(i); km += d; if (w > tope) rap += d; if (w >= 1.5) mov += Math.min(300, l[i][0] - l[i - 1][0]) }
-  if (km < 0.2 || rap > Math.max(0.15, km * 0.25) || (!x.bici && mov > 0 && km / (mov / 3600) > 13)) return null
+  if (km < 0.2 || rap > Math.max(0.15, km * 0.25) || (!x.bici && mov > 0 && km / (mov / 3600) > (vTope || 11) + 2)) return null
   return l
 }
 // Lo que ya se subió y ahora se ve que era coche. Strava no deja borrar desde otra app: se enseña en Más con su enlace.
@@ -3480,14 +3575,14 @@ async function stravaRevisar(datos, st, H) {
     if (st.subidos[k] === -1 || (st.vistos || {})[k]) continue
     const i = k.lastIndexOf("|"), perro = k.slice(0, i), ini = +k.slice(i + 1)
     const x = datos.paseos.find(p => p.perro === perro && Math.abs(p.inicio - ini) < 1) || datos.paseos.find(p => p.perro === perro && ini + 60 >= p.inicio && ini + 60 <= p.fin)
-    const por = x ? noStrava(x, datos.paseos) : ""; if (por) M.push({ k, ini, km: x.km, por, up: st.subidos[k] })
+    const por = x ? noStrava(x, datos.paseos, st.vmOk) : ""; if (por) M.push({ k, ini, km: x.km, vm: /km\/h de media/.test(por) ? x.velMedia : 0, por, up: st.subidos[k] })
   }
   M.sort((a, b) => b.ini - a.ini); st.act = st.act || {}
   let n = 0; const v = {}, out = []
   for (const m of M.slice(0, 30)) {
     if (v[m.up] && m.up !== 1) { v[m.up].ks.push(m.k); continue }
     if (!st.act[m.k] && m.up > 1 && n < 6) { n++; try { const q = new Request("https://www.strava.com/api/v3/uploads/" + m.up); q.headers = H; q.timeoutInterval = 15; const j = await q.loadJSON(); if (j && j.activity_id) st.act[m.k] = j.activity_id } catch (e) {} }
-    const r = { ini: m.ini, km: +(m.km || 0).toFixed(1), por: m.por, act: st.act[m.k] || null, ks: [m.k] }; v[m.up] = r; out.push(r)
+    const r = { ini: m.ini, km: +(m.km || 0).toFixed(1), por: m.por, vm: m.vm, act: st.act[m.k] || null, ks: [m.k] }; v[m.up] = r; out.push(r)
   }
   st.malos = out
 }
@@ -3509,7 +3604,7 @@ async function stravaSubir(datos, maxN, aMano) {
   try { await stravaRevisar(datos, st, H) } catch (e) { anotarError("Strava · revisar", e) }
   // v161: se espera 2 h (antes 20 min) para que dé tiempo a que el trayecto quede bien clasificado o lo corrijas
   const lim = Date.now() / 1000 - (aMano ? 20 : 120) * 60, nom = id => { const p = (datos.perros || []).find(q => q.id === id); return p ? nomBonito(p.nombre) : "" }
-  const l = datos.paseos.filter(x => x.estado === "ok" && x.inicio >= (c.desde || 0) && x.fin < lim && !st.subidos[x.perro + "|" + x.inicio] && x.km >= 0.3 && !noStrava(x, datos.paseos) &&
+  const l = datos.paseos.filter(x => x.estado === "ok" && x.inicio >= (c.desde || 0) && x.fin < lim && !st.subidos[x.perro + "|" + x.inicio] && x.km >= 0.3 && !noStrava(x, datos.paseos, st.vmOk) &&
     // el mismo paseo recalculado empieza o acaba en otro minuto (o sale en trozos): no se sube otra vez
     !st.rangos.some(q => q[0] === x.perro && Math.min(q[2], x.fin) - Math.max(q[1], x.inicio) > 0.3 * (x.fin - x.inicio)) &&
     !Object.keys(st.subidos).some(k => k.indexOf(x.perro + "|") === 0 && +k.slice(x.perro.length + 1) >= x.inicio && +k.slice(x.perro.length + 1) <= x.fin)).sort((a, b) => a.inicio - b.inicio)
@@ -3529,7 +3624,7 @@ async function stravaSubir(datos, maxN, aMano) {
     let pts = null
     try { const rr = await puntosPaseo(x, tkT, !!tkT); if (rr && rr.l.length >= 2) pts = rr.l } catch (e) {}
     if (!pts || pts.length < 2) { if (!x.ruta || x.ruta.length < 2) { G.l.forEach(y => st.subidos[y.perro + "|" + y.inicio] = -1); continue } const k = Math.max(1, x.ruta.length - 1); pts = x.ruta.map((q, i) => [x.inicio + (x.fin - x.inicio) * i / k, q[0], q[1]]) }
-    pts = puntosStrava(x, pts, datos.paseos)
+    pts = puntosStrava(x, pts, datos.paseos, st.vmOk)
     if (!pts) { G.l.forEach(y => st.subidos[y.perro + "|" + y.inicio] = -1); traza("Strava: un trayecto a velocidad de coche no se sube"); continue }
     try {
       const req = new Request("https://www.strava.com/api/v3/uploads"); req.method = "POST"; req.headers = H; req.timeoutInterval = 40
@@ -11906,9 +12001,10 @@ function pintarStrava() {
       + '<div class="rFila"><button class="chip" id="stYa">⬆️ Subir ahora</button><button class="chip" id="stSalir">Desconectar</button></div>';
     if ((e.malos || []).length) {
       var dv = document.createElement('div'); dv.id = 'stMalos'; dv.style.cssText = 'margin-top:14px;line-height:1.45';
-      dv.innerHTML = '<b>🚗 Subidos que parecen coche</b><div class="dim" style="font-size:12px;margin:4px 0 8px">Strava no deja borrarlos desde aquí: ábrelo y bórralo allí (⋯ › Eliminar). «Quitar» solo lo quita de esta lista.</div>' + e.malos.map(function (q, i) { var f = new Date(q.ini * 1000); return '<div style="padding:8px 0;border-top:1px solid rgba(128,128,128,.25)">' + f.getDate() + '/' + (f.getMonth() + 1) + ' · ' + hora(q.ini) + ' · ' + fmt(q.km) + ' km<br><span class="dim" style="font-size:12px">' + esc(q.por) + '</span><div class="ajHoras" style="margin-top:6px"><button data-stv="' + i + '">Abrir en Strava</button><button data-stq="' + i + '">Quitar</button></div></div>'; }).join('');
+      dv.innerHTML = '<b>🚗 Subidos que parecen coche</b><div class="dim" style="font-size:12px;margin:4px 0 8px">Strava no deja borrarlos desde aquí: ábrelo y bórralo allí (⋯ › Eliminar). Si tocas «Era un paseo», la app aprende y otro igual ya se sube.</div>' + e.malos.map(function (q, i) { var f = new Date(q.ini * 1000); return '<div style="padding:8px 0;border-top:1px solid rgba(128,128,128,.25)">' + f.getDate() + '/' + (f.getMonth() + 1) + ' · ' + hora(q.ini) + ' · ' + fmt(q.km) + ' km<br><span class="dim" style="font-size:12px">' + esc(q.por) + '</span><div class="ajHoras" style="margin-top:6px"><button data-stv="' + i + '">Abrir en Strava</button><button data-stp="' + i + '">Era un paseo</button><button data-stq="' + i + '">Ya está borrado</button></div></div>'; }).join('');
       c.appendChild(dv);
       Array.prototype.forEach.call(dv.querySelectorAll('[data-stv]'), function (b) { b.onclick = function () { COLA.push({ tipo: 'stravaVer', act: e.malos[+b.getAttribute('data-stv')].act }); }; });
+      Array.prototype.forEach.call(dv.querySelectorAll('[data-stp]'), function (b) { b.onclick = function () { var q = e.malos[+b.getAttribute('data-stp')]; COLA.push({ tipo: 'stravaVisto', ks: q.ks, ok: 1, vm: q.vm }); toast('🧠 Aprendido: era un paseo'); }; });
       Array.prototype.forEach.call(dv.querySelectorAll('[data-stq]'), function (b) { b.onclick = function () { COLA.push({ tipo: 'stravaVisto', ks: e.malos[+b.getAttribute('data-stq')].ks }); }; });
     }
     $('stYa').onclick = function () { COLA.push({ tipo: 'stravaYa' }); toast('🟧 Subiendo a Strava…'); };
@@ -12158,7 +12254,7 @@ function irTab(t, mantener) {
   if (t === 'tiempo') { S.tipo = 'dia'; S.off = 0; S.pila = []; todo(); setTimeout(function () { var hayAlgo = CARTAS_TIEMPO.some(function (id) { return $(id) && $(id).style.display !== 'none'; }); if ($('tiempoVacio')) $('tiempoVacio').style.display = hayAlgo ? 'none' : ''; }, 200); }
   if (t === 'paseos') { if (!mantener) { S.tipo = ACT.tipo; S.off = ACT.off; } todo(); }
   if (t === 'descanso') { pintarDescanso(); pintarCrudo(); }
-  if (t === 'collares') { try { pintarStrava(); } catch (e) {} pintarTema(); pintarAhora(); pintarDiag(); pintarAjustes(); pintarFamilia(); COLA.push({ tipo: 'histAvisos' }); }
+  if (t === 'collares') { try { pintarStrava(); } catch (e) {} try { pintarApr(); } catch (e) {} pintarTema(); pintarAhora(); pintarDiag(); pintarAjustes(); pintarFamilia(); COLA.push({ tipo: 'histAvisos' }); }
   if (t === 'cartilla') pintarCartilla();
   if (t === 'rutas') abrirRutas(); else document.body.classList.remove('lienzo');
   if (t === 'mapa') abrirMapaDia(); else document.body.classList.remove('mdFull');
@@ -12231,6 +12327,7 @@ var CHAT_OCUPADO = false, CHAT_VIGIA = null;
 function chatHora(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
 window.chatPintar = function (r) {
   try {
+    if (r.apr) { D.apr = r.apr; pintarApr(); }
     CHAT_OCUPADO = false; if (CHAT_VIGIA) { clearTimeout(CHAT_VIGIA); CHAT_VIGIA = null; }
     var l = $('chatLista'); if (!l) return 'ok';
     var h = (r.hist || []).slice(-40);
@@ -12255,6 +12352,7 @@ window.chatMarcar = function (id, estado) {
     var x = (D.paseos || []).filter(function (p) { return p.perro + '|' + p.inicio === id; })[0];
     if (!x) return 'sin pantalla';
     marcar(x, estado === 'deshacer' ? null : estado, false);
+    if (estado !== 'deshacer' && CORR.length) CORR[CORR.length - 1].por = 'claude'; // v162: el aprendiz no aprende de Claude
     return 'hecho';
   } catch (e) { return 'sin pantalla'; }
 };
@@ -12713,6 +12811,30 @@ function pintarTendencias() {
   c.innerHTML = l.map(function (t) { var p = PERROS[t.perro] || {}; return '<div class="tnd ' + t.nivel + '"><span class="dot" style="background:' + (p.color || '#888') + '"></span><div>' + esc(capN(t.texto)) + '</div></div>'; }).join('') +
     '<div class="hpie" style="margin:8px 0 0">Comparado con sus últimas semanas. No es un diagnóstico: si algo te preocupa, coméntalo con el veterinario.</div>';
 }
+// v162: lo que la app aprende de ti
+function pintarApr() {
+  var c = $('aprC'); if (!c) return;
+  var A = D.apr || { n: 0, mem: [] }, h = '', d = A.duda, x = null;
+  if (d) x = (D.paseos || []).filter(function (p) { return p.perro + '|' + p.inicio === d.id && !p.manual; })[0];
+  if (x) h += '<div style="padding:10px 0 12px"><b>¿Esto fue un paseo o ibais en coche?</b><div class="dim" style="margin:3px 0 8px;line-height:1.4">' + esc(nomC(PERROS[x.perro])) + ' · ' + fechaCorta(x.dia) + ', de ' + hora(x.inicio) + ' a ' + hora(x.fin) + ' · ' + fmt(x.km, 2) + ' km a ' + fmt(x.velMedia || 0) + ' km/h. La app lo tiene como ' + (x.estado === 'coche' ? 'coche' : 'paseo') + ', pero no lo veo claro.</div><div class="ajHoras"><button id="aprOk">🐾 Paseo</button><button id="aprCo">🚗 Coche</button><button id="aprNo">No lo sé</button></div></div>';
+  var t = !A.n ? 'Todavía no tengo correcciones tuyas. Cada vez que marcas «Fue un paseo» o «Fue en coche», aprendo.' :
+    'He aprendido de <b>' + A.n + '</b> ' + (A.n === 1 ? 'corrección tuya' : 'correcciones tuyas') + ' (' + A.nP + ' de paseo y ' + A.nC + ' de coche). ' +
+    (A.n >= 6 && A.nP && A.nC ? 'Cuando me examino con las que no he visto, acierto <b>' + A.bien + ' de ' + A.n + '</b>. ' : '') +
+    (A.listo ? '✅ Ya decido solo cuando estoy muy seguro' + (A.nDec ? ' (' + A.nDec + (A.nDec === 1 ? ' trayecto' : ' trayectos') + ' en los últimos 60 días)' : '') + '.' :
+      A.n < A.min || A.nP < 3 || A.nC < 3 ? 'De momento solo observo: para decidir solo necesito al menos ' + A.min + ', con 3 o más de cada tipo.' : 'De momento solo observo: aún no acierto lo suficiente como para tocar tus km.');
+  h += '<div style="line-height:1.45">' + t + '</div>';
+  var m = A.mem || [];
+  h += '<div style="margin-top:12px"><b>Lo que Claude recuerda de ti</b></div>';
+  h += m.length ? m.slice().reverse().map(function (q) { return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line2)"><span style="flex:1;line-height:1.35">' + esc(q.txt) + '</span><button class="chip" data-mem="' + esc(q.id) + '">Olvidar</button></div>'; }).join('') : '<div class="dim" style="line-height:1.4;margin-top:3px">Nada todavía. Cuéntale algo en el chat de arriba, por ejemplo: «los domingos los paseamos por la playa».</div>';
+  c.innerHTML = h;
+  if (x) {
+    var fin = function (e) { D.apr.duda = null; marcar(x, e, false); pintarApr(); };
+    $('aprOk').onclick = function () { fin('ok'); }; $('aprCo').onclick = function () { fin('coche'); };
+    $('aprNo').onclick = function () { D.apr.duda = null; COLA.push({ tipo: 'aprNo', id: d.id }); pintarApr(); };
+  }
+  Array.prototype.forEach.call(c.querySelectorAll('[data-mem]'), function (b) { b.onclick = function () { COLA.push({ tipo: 'memOlvidar', id: b.getAttribute('data-mem') }); b.disabled = true; }; });
+}
+window.ponerApr = function (a) { D.apr = a; pintarApr(); return 'ok'; };
 window.ponerCopia = function (c) { D.copia = c; pintarCopiaLin(); try { if (TAB === 'hoy') pintarPerrosDia(rango()); } catch (e) {} return 'ok'; };
 window.copiaRes = function (t) { toast(t); var e = $('copiaTxt'); if (e) e.textContent = t; return 'ok'; };
 
@@ -13238,7 +13360,7 @@ function escribirDatosPanel(datos) {
   datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.vivoPrev = vivoPrevio()
   try { datos.medKm = resumenMedidas() } catch (e) {}
   try { datos.directos = leerJSON(F_DIRECTOS, []) || [] } catch (e) {}
-  datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); datos.copia = copiaPanel(); try { datos.strava = stravaEstado() } catch (e) {}
+  datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); datos.copia = copiaPanel(); datos.apr = aprPanel(); try { datos.strava = stravaEstado() } catch (e) {}
   fm.writeString(F_PDATOS, "window.DATOS=" + JSON.stringify(datos).replace(/</g, "\\u003c") + ";")
 }
 async function cargarPanel(wv, datos, libs, base) {
@@ -13271,7 +13393,7 @@ async function cargarPanel(wv, datos, libs, base) {
 function htmlPanel(datos, libs) {
   if (datos) { datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.vivoPrev = vivoPrevio() }
   if (datos) { try { datos.medKm = resumenMedidas() } catch (e) {} try { datos.directos = leerJSON(F_DIRECTOS, []) || [] } catch (e) {} }
-  if (datos) { datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); datos.copia = copiaPanel(); try { datos.strava = stravaEstado() } catch (e) {} }
+  if (datos) { datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); datos.copia = copiaPanel(); datos.apr = aprPanel(); try { datos.strava = stravaEstado() } catch (e) {} }
   const scriptDatos = libs === "archivos" ? '<script src="panel_datos.js"></script>'
     : "<script>window.DATOS=" + JSON.stringify(datos).replace(/</g, "\\u003c") + ";</script>"
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
@@ -13348,7 +13470,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="histSalCard"><h2>Histórico <span class="sub" id="histSub"></span></h2><div class="chips infChips" id="histRap" style="margin-bottom:12px"></div><div id="hist"></div></div>
 <div class="pie">Sueño y actividad vienen de Tractive (se guardan cada vez que abres la app o se actualiza el widget); los km y el movimiento por horas, del GPS del collar.</div></div>
 <div id="tabCartilla"><div class="chips" id="cartPerros" style="margin-top:0"></div><div id="cart"></div></div>
-<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="copiaLin" id="copiaLin"></div><div class="card" id="chatCard"><style>#chatCard .chatLista{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}#chatCard .chatM{padding:8px 11px;border-radius:14px;font-size:14px;line-height:1.4;max-width:86%;white-space:pre-wrap;word-wrap:break-word}#chatCard .yo{align-self:flex-end;background:rgba(var(--accRGB),.25)}#chatCard .claude{align-self:flex-start;background:var(--card2)}#chatCard .auto{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .hecho{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .chatFila{display:flex;gap:6px;align-items:flex-end}#chatCard textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:12px;padding:8px 10px;font:inherit;font-size:15px}#chatCard .chatSug{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}#chatCard .chatSug button{flex:0 0 auto;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:16px;padding:6px 11px;font-size:13px}#chatCard .error{align-self:flex-start;font-size:13px;color:#FF8A80;background:rgba(255,80,80,.10)}#chatCard .chatT{display:block;font-size:10px;opacity:.5;margin-top:2px}#chatCard .chatDes{margin-left:6px;border:1px solid var(--line2);background:var(--bg);color:var(--sub);border-radius:8px;padding:2px 8px;font-size:11px;font-weight:700}#chatCard .chatBots button{flex:1 1 40%}#chatCard #chatEnv{border:0;border-radius:12px;padding:10px 14px;font-weight:800;background:var(--acc);color:var(--accTxt)}</style><h2 style="margin-bottom:2px">💬 Claude <span class="sub">revisa y corrige los km</span></h2><div id="chatEstado" style="font-size:12px;font-weight:700;margin-bottom:2px">…</div><div class="dim" style="font-size:12px">Pregúntale lo que quieras de la app, cuéntale qué está mal («hoy a Choco le ha contado 300 m») o pídele cambios: lee el código, lo programa y publica la versión nueva. Si ve km raros al actualizar, los revisa solo.</div><div class="chatLista" id="chatLista"></div><div class="chatSug" id="chatSug"><button data-t="Hoy a Choco le ha contado muy poco, revísalo">Choco cuenta poco</button><button data-t="Hoy a Moa le ha contado muy poco, revísalo">Moa cuenta poco</button><button data-t="¿Cuántos km llevan hoy y cuadran entre los dos?">¿Cuadran hoy?</button><button data-t="Revisa los km de ayer de los dos">Revisar ayer</button><button data-t="Propón 3 mejoras para la app">Ideas de mejora</button><button data-t="¿Cómo decide la app si un trayecto fue en coche o un paseo?">¿Cómo decide coche/paseo?</button></div><div class="chatFila"><textarea id="chatTxt" rows="2" placeholder="Escribe a Claude…"></textarea><button id="chatEnv">Enviar</button></div><div class="ajHoras chatBots" style="margin-top:8px;flex-wrap:wrap"><button id="chatProg">📨 Al programador</button><button id="chatRev">🔎 Revisar hoy</button><button id="chatClave">🔑 Clave</button><button id="chatBorrar">Borrar</button></div><div class="dim" id="chatEst" style="font-size:12px;margin-top:2px"></div></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🤖 Arreglos automáticos</h2><div><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div><button class="emMapa" id="repYa" style="margin-top:10px;width:100%">🔧 Reparar ahora</button><div class="dim" style="font-size:12px;margin-top:4px">Manda los errores y abre Claude con la orden ya escrita: solo tienes que pulsar enviar.</div><div style="margin-top:12px"><b style="font-size:14px">✅ Arreglados</b><div id="arrLista" class="dim" style="font-size:13px;margin-top:4px">Cargando…</div></div></div><div style="margin-top:14px"><b style="font-size:14px">🧾 Registro de errores</b><div class="dim" style="font-size:12px">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
+<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="copiaLin" id="copiaLin"></div><div class="card" id="chatCard"><style>#chatCard .chatLista{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}#chatCard .chatM{padding:8px 11px;border-radius:14px;font-size:14px;line-height:1.4;max-width:86%;white-space:pre-wrap;word-wrap:break-word}#chatCard .yo{align-self:flex-end;background:rgba(var(--accRGB),.25)}#chatCard .claude{align-self:flex-start;background:var(--card2)}#chatCard .auto{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .hecho{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .chatFila{display:flex;gap:6px;align-items:flex-end}#chatCard textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:12px;padding:8px 10px;font:inherit;font-size:15px}#chatCard .chatSug{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}#chatCard .chatSug button{flex:0 0 auto;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:16px;padding:6px 11px;font-size:13px}#chatCard .error{align-self:flex-start;font-size:13px;color:#FF8A80;background:rgba(255,80,80,.10)}#chatCard .chatT{display:block;font-size:10px;opacity:.5;margin-top:2px}#chatCard .chatDes{margin-left:6px;border:1px solid var(--line2);background:var(--bg);color:var(--sub);border-radius:8px;padding:2px 8px;font-size:11px;font-weight:700}#chatCard .chatBots button{flex:1 1 40%}#chatCard #chatEnv{border:0;border-radius:12px;padding:10px 14px;font-weight:800;background:var(--acc);color:var(--accTxt)}</style><h2 style="margin-bottom:2px">💬 Claude <span class="sub">revisa y corrige los km</span></h2><div id="chatEstado" style="font-size:12px;font-weight:700;margin-bottom:2px">…</div><div class="dim" style="font-size:12px">Pregúntale lo que quieras de la app, cuéntale qué está mal («hoy a Choco le ha contado 300 m») o pídele cambios: lee el código, lo programa y publica la versión nueva. Si ve km raros al actualizar, los revisa solo.</div><div class="chatLista" id="chatLista"></div><div class="chatSug" id="chatSug"><button data-t="Hoy a Choco le ha contado muy poco, revísalo">Choco cuenta poco</button><button data-t="Hoy a Moa le ha contado muy poco, revísalo">Moa cuenta poco</button><button data-t="¿Cuántos km llevan hoy y cuadran entre los dos?">¿Cuadran hoy?</button><button data-t="Revisa los km de ayer de los dos">Revisar ayer</button><button data-t="Propón 3 mejoras para la app">Ideas de mejora</button><button data-t="¿Cómo decide la app si un trayecto fue en coche o un paseo?">¿Cómo decide coche/paseo?</button></div><div class="chatFila"><textarea id="chatTxt" rows="2" placeholder="Escribe a Claude…"></textarea><button id="chatEnv">Enviar</button></div><div class="ajHoras chatBots" style="margin-top:8px;flex-wrap:wrap"><button id="chatProg">📨 Al programador</button><button id="chatRev">🔎 Revisar hoy</button><button id="chatClave">🔑 Clave</button><button id="chatBorrar">Borrar</button></div><div class="dim" id="chatEst" style="font-size:12px;margin-top:2px"></div></div><div class="card" id="aprCard"><h2 style="margin-bottom:4px">🧠 Lo que voy aprendiendo</h2><div id="aprC"></div></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🤖 Arreglos automáticos</h2><div><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div><button class="emMapa" id="repYa" style="margin-top:10px;width:100%">🔧 Reparar ahora</button><div class="dim" style="font-size:12px;margin-top:4px">Manda los errores y abre Claude con la orden ya escrita: solo tienes que pulsar enviar.</div><div style="margin-top:12px"><b style="font-size:14px">✅ Arreglados</b><div id="arrLista" class="dim" style="font-size:13px;margin-top:4px">Cargando…</div></div></div><div style="margin-top:14px"><b style="font-size:14px">🧾 Registro de errores</b><div class="dim" style="font-size:12px">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
 <div class="emBtns"><button id="emPerdido" class="emRojo">🆘 Perro perdido</button><button id="emVet">🏥 Veterinarios cerca</button><button id="emSitios">💧 Fuentes y parques</button></div>
 <div id="emPerros"></div><div id="cercaLista"></div></div>
 <div class="card" id="ajCard"><h2>Objetivos y avisos <span class="sub">en este móvil</span></h2><div id="aj"></div></div>
@@ -13467,7 +13589,7 @@ function errLimpio(t) {
 const KC_CLAUDE = KC + "claude_api"
 const F_CHAT = fm.joinPath(DIR, "chat_claude.json"), F_CHAT_AUTO = fm.joinPath(DIR, "chat_claude_auto.json")
 const MODELO_CHAT = "claude-sonnet-5-5"
-function estadoChat() { const a = leerJSON(F_CHAT_AUTO, {}) || {}; return { hist: leerChat(), clave: Keychain.contains(KC_CLAUDE), auto: a.t || 0 } }
+function estadoChat() { const a = leerJSON(F_CHAT_AUTO, {}) || {}; return { hist: leerChat(), clave: Keychain.contains(KC_CLAUDE), auto: a.t || 0, apr: aprPanel() } }
 function leerChat() { return leerJSON(F_CHAT, []) || [] }
 function guardarChat(l) { guardarJSON(F_CHAT, l.slice(-60)) }
 function horaMin(t) { const d = new Date(t * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") }
@@ -13499,7 +13621,15 @@ function sistemaChat() {
     "A) PREGUNTAS SOBRE LA APP (cómo funciona algo, por qué hace algo, qué hace un botón): mira el código con leer_codigo (busca por palabras de la pantalla o nombres de funciones) y contesta claro, sin tecnicismos ni trozos de código salvo que los pida.\n\n" +
     "A2) MEJORAR O CAMBIAR LA APP: lo programas tú. Lee antes el código implicado con leer_codigo y, si toca cómo se cuentan los km o qué es coche/paseo, busca el tema en APRENDIZAJES.md. Haz cambios pequeños y exactos con cambiar_codigo, sigue el estilo del código (la pantalla, JS_PANEL, es JavaScript antiguo: var y function, sin «=>» ni comillas invertidas ni «${»). Si David pidió ese cambio concreto, publícalo con publicar_version; si es idea tuya, dile en una o dos frases qué cambiarías y pregunta antes. Si es vago («mejora la app»), propón 3 mejoras concretas que aún no tenga y pregunta cuáles. Reglas fijas: el repositorio es público, nunca escribas coordenadas, direcciones ni datos personales; no toques el inicio de sesión de Tractive, las claves ni autoActualizar; nunca cambies VERSION_ANALISIS (recalcula todo el historial y deja la pantalla en negro); si cambias cómo se decide paseo/coche/km, sube también REGLAS_RECIENTES. Si el cambio es muy grande (más de unos 10 cambios) o toca el directo o la recogida de datos de Tractive, mejor pásalo con avisar_programador para la revisión automática (cada 2 horas, con pruebas en un iPhone simulado). Al terminar dile qué ha cambiado y que cierre y abra la app.\n\n" +
     "B) KM Y TRAYECTOS MAL CONTADOS. Usa ver_trayectos para ver los datos (si no vienen ya en el mensaje). Hechos que nunca debes contradecir: casi siempre pasean juntos, así que sus km del día deberían parecerse. Andan a 4-10 km/h y corren a 20-30 km/h unos minutos (La Roda en Tapia de Casariego, pistas de monte, también corriendo detrás de la furgoneta: eso es paseo). Nunca pasean por autovías ni carreteras nacionales. «directo» = paseo en directo: David iba con ellos. La app parte sola los trayectos que mezclan coche por carretera y paseo. DECIDE TÚ si un dato es imposible (300 m en un paseo de media hora, un perro con muchos menos km que el otro habiendo ido juntos) y busca la causa: casi siempre un trayecto a velocidad de perro marcado «coche». Si está claro, corrígelo ya con marcar_trayecto; si dudas, pregunta una sola cosa. No marques como paseo trayectos con media de coche (más de 15 km/h mucho rato o km a más de 30 km/h) salvo que David lo diga. Nunca inventes km ni iguales los de un perro a los del otro. Si el fallo es de una regla de la app y se repetirá, pásalo también con avisar_programador (sin ubicaciones). Al final di en una o dos frases qué has cambiado y cómo quedan los km de hoy de cada perro.\n\n" +
-    "Si te pregunta otra cosa sobre los perros, contesta normal."
+    "Si te pregunta otra cosa sobre los perros, contesta normal.\n\n" +
+    "C) MEMORIA. Aprendes de David. Cuando te corrija, te cuente una costumbre o una excepción (sitios por su nombre, horarios, cómo salen, qué cuenta y qué no) o cómo quiere que le hables, guárdalo con recordar en una frase corta y sin que te lo pida; si algo ya no vale, quítalo con olvidar. Solo lo que él dice, nunca suposiciones tuyas ni coordenadas ni cosas de un solo día. En una revisión automática no guardes nada. Si una regla de memoria choca con los datos, dilo en vez de forzarlos. Lo que recuerdas ahora:\n" + (leerMemC().map(m => "- [" + m.id + "] " + m.txt).join("\n") || "(nada todavía)") + "\n\n" + resumenAprende()
+}
+// Sus últimas correcciones y cómo va el aprendiz, para que Claude decida como él
+function resumenAprende() {
+  try {
+    const l = (leerJSON(F_APRENDE, []) || []).slice(-10).map(c => "- " + c.perro + " " + (c.hora || "") + ", " + (+c.km || 0).toFixed(2) + " km a " + (c.vm || "?") + " km/h: la app dijo " + c.app + " y quedó " + c.que), a = aprPanel()
+    return "Últimas correcciones hechas en la app:\n" + (l.join("\n") || "(ninguna)") + "\nAprendiz del iPhone: " + a.n + " correcciones de David (" + a.nP + " paseo, " + a.nC + " coche), acierta " + a.bien + " de " + a.n + " en el examen; " + (a.listo ? "ya decide solo los casos muy claros" : "todavía solo observa y pregunta") + "."
+  } catch (e) { return "" }
 }
 const HERR_CHAT = [
   { name: "leer_codigo", description: "Lee el código de la app desde GitHub (la versión publicada más tus cambios sin publicar). Con «buscar» devuelve las líneas que contienen ese texto (con su número); con «desde»/«hasta», esas líneas enteras (máx. 300). Archivos: PASEOS-PERROS.js (todo: script y pantalla), APRENDIZAJES.md (lecciones de cambios anteriores: léelas antes de tocar reglas de km), REPARAR.md, arreglos.json, version.txt.", input_schema: { type: "object", properties: { archivo: { type: "string" }, buscar: { type: "string" }, desde: { type: "integer" }, hasta: { type: "integer" } } } },
@@ -13508,6 +13638,8 @@ const HERR_CHAT = [
   { name: "descartar_cambios", description: "Tira los cambios sin publicar de la copia de trabajo.", input_schema: { type: "object", properties: {} } },
   { name: "ver_trayectos", description: "Devuelve los trayectos de hoy y los 2 días anteriores (sin ubicaciones) y los km que cuentan de cada perro. Úsalo solo para preguntas de km o trayectos.", input_schema: { type: "object", properties: {} } },
   { name: "marcar_trayecto", description: "Corrige un trayecto como si David pulsara el botón en la app. estado: ok = fue un paseo (sus km cuentan), coche = fue en coche (no cuentan), borrado = no cuenta ni sale, deshacer = quita una corrección a mano anterior.", input_schema: { type: "object", properties: { id: { type: "string", description: "id del trayecto tal cual sale en los datos" }, estado: { type: "string", enum: ["ok", "coche", "borrado", "deshacer"] }, motivo: { type: "string", description: "por qué, en pocas palabras" } }, required: ["id", "estado"] } },
+  { name: "recordar", description: "Guarda en tu memoria permanente algo que David te ha dicho y te servirá en otras conversaciones (una costumbre, una excepción, una preferencia). Una frase corta. Sin coordenadas.", input_schema: { type: "object", properties: { texto: { type: "string" } }, required: ["texto"] } },
+  { name: "olvidar", description: "Borra algo de tu memoria permanente que ya no vale o que David pide olvidar.", input_schema: { type: "object", properties: { id: { type: "string", description: "el número entre corchetes" } }, required: ["id"] } },
   { name: "avisar_programador", description: "Pide un cambio en el código de la app: cualquier mejora, función nueva o arreglo que pida David, o una regla de km que falla y se repetirá. Explícalo para que lo entienda un programador que no ha visto esta conversación. La revisión automática lo hace en unas 2 horas. No uses ubicaciones.", input_schema: { type: "object", properties: { titulo: { type: "string" }, explicacion: { type: "string" } }, required: ["titulo", "explicacion"] } }
 ]
 // v142: el Claude del chat puede leer el código de la app (para contestar cualquier pregunta) y cambiarlo él mismo:
@@ -13694,6 +13826,8 @@ async function charlarClaude(texto, marcarFn, auto, paso) {
         try {
           if (u.name === "leer_codigo") { await paso("Leyendo el código" + (u.input.buscar ? " («" + String(u.input.buscar).slice(0, 30) + "»)" : "") + "…"); out = await herrLeerCodigo(u.input || {}) }
           else if (u.name === "cambiar_codigo") { await paso("Cambiando el código…"); out = await herrCambiarCodigo(u.input || {}); if (/^aplicado/.test(out)) anota("hecho", "✏️ Cambio preparado en " + (u.input.archivo || "el script") + " (sin publicar)") }
+          else if (u.name === "recordar") { out = auto ? "en una revisión automática no se guarda nada" : recordarMemC(u.input.texto); if (out === "recordado") anota("hecho", "🧠 Lo recordaré: " + String(u.input.texto || "").slice(0, 240)) }
+          else if (u.name === "olvidar") { const q = leerMemC().find(m => m.id === String(u.input.id)); out = auto ? "en una revisión automática no se borra nada" : olvidarMemC(u.input.id); if (out === "olvidado") anota("hecho", "🧠 Olvidado: " + (q ? q.txt : "")) }
           else if (u.name === "descartar_cambios") { CODIGO = {}; out = "descartados"; anota("hecho", "🗑 Cambios sin publicar descartados") }
           else if (u.name === "publicar_version") {
             await paso("Comprobando y publicando la versión nueva…"); out = await herrPublicar(u.input || {})
@@ -14241,7 +14375,7 @@ async function principal() {
     const x = g && g.paseos.find(p => p.perro === perro && String(p.inicio) === ini); if (!x) return "no encontrado"
     const md = (x.inicio + x.fin) / 2
     let l = leerCorr().filter(c => !(c.perro === x.perro && md >= c.inicio && md <= c.fin))
-    if (estado !== "deshacer") l.push({ perro: x.perro, inicio: x.inicio, fin: x.fin, estado })
+    if (estado !== "deshacer") l.push({ perro: x.perro, inicio: x.inicio, fin: x.fin, estado, por: "claude" })
     guardarJSON(F_CORR, l); try { cerebro(g.paseos) } catch (e) {}
     const c = aplicarCorr(g, l); guardarJSON(F_ULTIMO, c); guardarResumenWidget(c)
     return "hecho"
@@ -14388,6 +14522,8 @@ async function principal() {
         if (/guardada/.test(t)) { await js("chatPaso('Probando la clave…')"); t = await probarClaveClaude() }
         await js("chatPintar(" + JSON.stringify(Object.assign(estadoChat(), { est: t })).replace(/</g, "\\u003c") + ")")
       }
+      else if (m.tipo === "aprNo") { const M = leerJSON(F_MODELO, {}) || {}; M.no = M.no || {}; M.no[m.id] = Date.now(); for (const k of Object.keys(M.no)) if (Date.now() - M.no[k] > 10 * 86400000) delete M.no[k]; M.duda = null; guardarJSON(F_MODELO, M); await js("ponerApr(" + JSON.stringify(aprPanel()).replace(/</g, "\\u003c") + ")") }
+      else if (m.tipo === "memOlvidar") { olvidarMemC(m.id); await js("ponerApr(" + JSON.stringify(aprPanel()).replace(/</g, "\\u003c") + ")") }
       else if (m.tipo === "chatBorrar") { guardarChat([]); await js("chatPintar(" + JSON.stringify(estadoChat()) + ")") }
       else if (m.tipo === "chatDeshacer") {
         (async () => {
@@ -14441,7 +14577,7 @@ async function principal() {
       }
       else if (m.tipo === "stravaSalir") { stravaGuardarCfg(null); await js("stravaRes(" + JSON.stringify(Object.assign({ msg: "Strava desconectado" }, stravaEstado())) + ")") }
       else if (m.tipo === "stravaVer") { Safari.open(/^\d+$/.test(String(m.act || "")) ? "https://www.strava.com/activities/" + m.act : "https://www.strava.com/athlete/training") }
-      else if (m.tipo === "stravaVisto") { const st = leerJSON(F_STRAVA, {}) || {}; st.vistos = st.vistos || {}; for (const k of m.ks || []) st.vistos[k] = 1; st.malos = (st.malos || []).filter(q => !(q.ks || []).some(k => st.vistos[k])); guardarJSON(F_STRAVA, st); await js("stravaRes(" + JSON.stringify(stravaEstado()) + ")") }
+      else if (m.tipo === "stravaVisto") { const st = leerJSON(F_STRAVA, {}) || {}; st.vistos = st.vistos || {}; for (const k of m.ks || []) st.vistos[k] = 1; if (m.ok && +m.vm > 0) st.vmOk = Math.min(16, Math.max(st.vmOk || 11, Math.ceil(+m.vm))) /* v162: aprende tu tope de velocidad */; st.malos = (st.malos || []).filter(q => !(q.ks || []).some(k => st.vistos[k])); guardarJSON(F_STRAVA, st); await js("stravaRes(" + JSON.stringify(stravaEstado()) + ")") }
       else if (m.tipo === "stravaYa") {
         try { const ns = await stravaSubir(guardado, 6, true), e = stravaEstado(); await js("stravaRes(" + JSON.stringify(Object.assign({ msg: ns ? "🟧 " + ns + (ns === 1 ? " paseo subido" : " paseos subidos") + " a Strava" : (e.err ? "Strava: " + e.err : "No hay paseos nuevos que subir") }, e)) + ")") }
         catch (e) { await js("stravaRes(" + JSON.stringify(Object.assign({ msg: "Strava: " + e.message, err: 1 }, stravaEstado())) + ")") }
@@ -14529,6 +14665,7 @@ async function principal() {
       guardarJSON(F_CORR, lista)
       const g = leerGuardado()
       if (g) { try { cerebro(g.paseos) } catch (e) {} const c = aplicarCorr(g, lista); guardarJSON(F_ULTIMO, c); guardarResumenWidget(c) } // así el widget también cuenta la corrección
+      await js("typeof ponerApr==='function'&&ponerApr(" + JSON.stringify(aprPanel()).replace(/</g, "\\u003c") + ")")
     }
     if (refrescar) {
       if (sincronizando) { pendiente = true; if (todoHist) pendienteTodo = true; return }
