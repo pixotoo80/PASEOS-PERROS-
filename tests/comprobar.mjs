@@ -32,6 +32,7 @@ const iP = src.indexOf('JS_PANEL'), jP = src.indexOf('String.raw`', iP) + 'Strin
 if (iP < 0 || jP < 11 || kP < 0) mal('no encuentro JS_PANEL'); else sintaxis('panel.js', src.slice(jP, kP))
 if (!/Script\.complete\(\)\s*$/.test(src.trim() + '\n')) mal('no acaba en Script.complete()'); else bien('acaba en Script.complete()')
 if (src.length <= 200000) mal('mide menos de 200000 caracteres'); else bien('tamaño ' + src.length)
+if (/\brango\(\)/.test(src)) mal('hay un rango() sin periodo: usa rango(S.tipo, S.off)'); else bien('ningún rango() sin periodo')
 if (src.indexOf('TRACTIVE KM') < 0) mal('falta «TRACTIVE KM»'); else bien('contiene «TRACTIVE KM»')
 const vApp = (src.match(/const VERSION_APP = "(\d+)"/) || [])[1], vTxt = fs.readFileSync(path.join(RAIZ, 'version.txt'), 'utf8').trim()
 if (vApp !== vTxt) mal('VERSION_APP (' + vApp + ') no coincide con version.txt (' + vTxt + ')'); else bien('versión ' + vApp)

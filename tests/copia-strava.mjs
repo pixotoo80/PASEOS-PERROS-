@@ -33,6 +33,13 @@ for (let k = 0; k < 9; k++) await T.espejoICloud()
 mira('copia: todo el historial arriba', C.listContents('/c/Copia paseos').filter(a => /_(s|a)_/.test(a)).length === L.listContents('/l/tractive_km').filter(a => /_(s|a)_/.test(a)).length)
 C.falla = true; try { await T.espejoICloud({ forzar: true }) } catch (e) {} ; mira('copia: si iCloud falla, se dice', /sin sitio/.test(T.copia().err)); C.falla = false
 await T.espejoICloud(); mira('copia: se recupera sola', !T.copia().err)
+// v164: al acabar la copia se repinta Hoy con el día que se está viendo, no con todo el historial
+{ const todo = fs.readFileSync(guion, 'utf8'), fn = n => { const i = todo.indexOf('function ' + n + '('); let j = todo.indexOf('{', i), d = 0; for (;; j++) { if (todo[j] === '{') d++; if (todo[j] === '}' && !--d) break } return todo.slice(i, j + 1) }
+  const i = todo.indexOf('window.ponerCopia = '), linea = todo.slice(i, todo.indexOf('\n', i))
+  const r = new Function(`var window = {}, D = {}, S = { tipo: 'dia', off: 0 }, TAB = 'hoy', visto = null, HOY = new Date(2026, 11, 24), PRIMERO = new Date(2024, 0, 1);
+    function pintarCopiaLin() {} function pintarPerrosDia(r) { visto = r; } function iso(d) { return d.toDateString(); } function sumarDias(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; } function lunes(d) { return d; }
+    ${fn('rango')}\n${linea}\nwindow.ponerCopia({}); return visto.dias.length`)()
+  mira('copia: al acabar repinta solo el día de hoy', r === 1, r + ' días') }
 // --- strava
 const h = Math.floor(Date.now() / 1000) - 30 * 3600;
 const P = (perro, m0, min, kmh, o) => { const ini = h + m0 * 60, fin = ini + min * 60, ruta = []; const n = Math.round(min * 6); for (let j = 0; j <= n; j++) ruta.push([10 + (perro === 'b' ? 0.0001 : 0) + m0 * 0.01 + kmh * (j * 10 / 3600) / 111.195, 10]); return Object.assign({ perro, inicio: ini, fin, km: kmh * min / 60, mov: min * 60, velMedia: kmh, velMax: kmh * 1.3, estado: 'ok', n, kmNo: 0, ruta, dia: '2026-01-01' }, o) }

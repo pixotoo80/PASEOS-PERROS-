@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "163"
+const VERSION_APP = "164"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5948,6 +5948,7 @@ prepararDatos();
 // ---------- periodo seleccionado ----------
 function rango(tipo, off) {
   var a, b;
+  if (!tipo) { tipo = S.tipo; off = S.off; } // v164: sin periodo es el que se está viendo, nunca todo el historial (salía «Hoy han andado 1358 km»)
   if (tipo === 'dia') { a = sumarDias(HOY, -off); b = a; }
   else if (tipo === 'semana') { a = sumarDias(lunes(HOY), -7 * off); b = sumarDias(a, 6); }
   else if (tipo === 'mes') { a = new Date(HOY.getFullYear(), HOY.getMonth() - off, 1); b = new Date(a.getFullYear(), a.getMonth() + 1, 0); }
@@ -12835,7 +12836,7 @@ function pintarApr() {
   Array.prototype.forEach.call(c.querySelectorAll('[data-mem]'), function (b) { b.onclick = function () { COLA.push({ tipo: 'memOlvidar', id: b.getAttribute('data-mem') }); b.disabled = true; }; });
 }
 window.ponerApr = function (a) { D.apr = a; pintarApr(); return 'ok'; };
-window.ponerCopia = function (c) { D.copia = c; pintarCopiaLin(); try { if (TAB === 'hoy') pintarPerrosDia(rango()); } catch (e) {} return 'ok'; };
+window.ponerCopia = function (c) { D.copia = c; pintarCopiaLin(); try { if (TAB === 'hoy') pintarPerrosDia(rango(S.tipo, S.off)); } catch (e) {} return 'ok'; };
 window.copiaRes = function (t) { toast(t); var e = $('copiaTxt'); if (e) e.textContent = t; return 'ok'; };
 
 function pintarCrudo() {

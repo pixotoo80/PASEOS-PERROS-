@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-24",
+"v": "164",
+"que": "«Hoy han andado» ya no enseña los km de todo el historial al terminar la copia de iCloud"
+},
+{
+"fecha": "2026-12-24",
 "v": "163",
 "que": "Lo que la app aprendió de un trayecto ya no se pega a otro distinto que empiece a la misma hora (al recalcular un paseo partido o editado)"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "129",
 "que": "Si un paseo en directo se cortaba mal (fallo de Tractive o la app cerrada), el siguiente ya no pierde la marca de directo"
-},
-{
-"fecha": "2026-12-19",
-"v": "128",
-"que": "Los paseos en directo vuelven a contar como directo: a veces la app «olvidaba» que ibas en directo y los calculaba con las reglas de sin directo (más estrictas con las carreras)."
 }
 ]
