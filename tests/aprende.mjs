@@ -47,7 +47,8 @@ limpia(); { const { l, m } = escena(); pon(corrige(m))
   const mal2 = l.filter(x => !m.includes(x) && x.modelo && x !== nuevoP && x !== nuevoC).length; mira('no toca los demás', mal2 === 0)
   const km1 = l.reduce((a, x) => a + (x.estado === 'ok' ? x.km : 0), 0); pasa(l); pasa(l); mira('repetir no cambia los km', Math.abs(km1 - l.reduce((a, x) => a + (x.estado === 'ok' ? x.km : 0), 0)) < 1e-9)
   pon(corrige(m).concat([{ perro: 'a', inicio: nuevoP.inicio, fin: nuevoP.fin, estado: 'coche' }])); pasa(l); mira('si lo corriges tú, mandas tú', nuevoP.estado === 'coche')
-  pon(corrige(m)); const g = { paseos: l }; pasa(l); const mo = JSON.parse(F[D + 'modelo.json']); mo.w = null; mo.listo = false; F[D + 'modelo.json'] = JSON.stringify(mo); pasa(l); if (!quieto) mira('lo decidido se mantiene aunque el modelo cambie', nuevoP.estado === 'ok') }
+  pon(corrige(m)); const g = { paseos: l }; pasa(l); const mo = JSON.parse(F[D + 'modelo.json']); mo.w = null; mo.listo = false; F[D + 'modelo.json'] = JSON.stringify(mo); pasa(l); if (!quieto) mira('lo decidido se mantiene aunque el modelo cambie', nuevoP.estado === 'ok')
+  if (!quieto) { nuevoP.fin -= 600; pasa(l); mira('si ese trayecto se parte distinto, no hereda lo decidido (v163)', nuevoP.estado === 'coche', nuevoP.motivo) } }
 // 3) en directo nunca quita km (La Roda, detrás de la furgoneta)
 limpia(); { const { l, m } = escena(); pon(corrige(m)); const x = tray(0.6, 30, 24, 'ok', { velMax: 30 }); l.push(x); globalThis.DIR_T = t => t >= x.inicio && t <= x.fin; pasa(l); globalThis.DIR_T = null; mira('corriendo en directo a 24 km/h sigue contando', T.aprPanel().listo && x.estado === 'ok') }
 // 4) correcciones contradictorias: no se fía de sí mismo

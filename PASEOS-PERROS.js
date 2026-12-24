@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "162"
+const VERSION_APP = "163"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1725,7 +1725,7 @@ function versionValida(v, inicio, fin) { const suf = sufijoBici(inicio, fin); re
 // Ahora, cuando cambian las reglas (REGLAS_RECIENTES), las últimas SEMANAS_REGLAS semanas se recalculan una vez con los
 // puntos ya guardados en el iPhone (sin pedir nada a Tractive). El historial antiguo no se toca (pantalla en negro).
 // SUBE REGLAS_RECIENTES CADA VEZ QUE CAMBIE CÓMO SE DECIDE PASEO / COCHE / KM.
-const REGLAS_RECIENTES = "160"
+const REGLAS_RECIENTES = "163"
 const SEMANAS_REGLAS = 3
 function semanaReciente(inicio) { return inicio.getTime() >= lunes(new Date()).getTime() - 7 * 86400000 * (SEMANAS_REGLAS - 1) }
 async function semanaAnalizada(tok, perro, inicio) {
@@ -2901,8 +2901,8 @@ function aprendiz(paseos) {
     }
   }
   M.duda = null; M.nDec = 0; M.dec = M.dec || {}
-  // lo ya decidido se mantiene aunque el modelo cambie después: los km de días pasados no bailan
-  for (const x of paseos) { const q = M.dec[x.perro + "|" + x.inicio]; if (q && q.e && !dado(x) && (x.estado0 === "ok" || x.estado0 === "coche") && x.estado0 !== q.e) { x.modelo = { e: x.estado0, m: x.motivo || "" }; x.estado = x.estado0 = q.e; x.motivo = q.m } }
+  // lo ya decidido se mantiene aunque el modelo cambie después: los km de días pasados no bailan (v163: solo si es el mismo trayecto: si se ha partido o juntado distinto, o lo has editado, se vuelve a decidir)
+  for (const x of paseos) { const q = M.dec[x.perro + "|" + x.inicio]; if (q && q.e && vale(x) && (q.f == null || Math.abs(q.f - x.fin) <= 180) && !dado(x) && (x.estado0 === "ok" || x.estado0 === "coche") && x.estado0 !== q.e) { x.modelo = { e: x.estado0, m: x.motivo || "" }; x.estado = x.estado0 = q.e; x.motivo = q.m } }
   if (M.w) {
     let mejor = 9
     for (const x of paseos) {
@@ -2913,7 +2913,7 @@ function aprendiz(paseos) {
       if (decide && !x.aprendido) {
         // en directo vas con ellos (La Roda, detrás de la furgoneta): ahí nunca quita km; y nada con ≥0,5 km a más de 30 km/h pasa a paseo
         const nuevo = p >= APR.seguro && x.estado0 === "ok" && !dir ? "coche" : p <= 1 - APR.seguro && x.estado0 === "coche" && (x.kmNo || 0) < 0.5 && (x.velMedia || 0) <= AJUSTES.velPerroMax ? "ok" : null
-        if (nuevo) { x.modelo = { e: x.estado0, m: x.motivo || "" }; x.estado = x.estado0 = nuevo; x.motivo = "Aprendido de tus correcciones (" + Math.round(100 * Math.max(p, 1 - p)) + " % seguro)"; M.dec[k] = { t: Date.now(), e: nuevo, m: x.motivo }; continue }
+        if (nuevo) { x.modelo = { e: x.estado0, m: x.motivo || "" }; x.estado = x.estado0 = nuevo; x.motivo = "Aprendido de tus correcciones (" + Math.round(100 * Math.max(p, 1 - p)) + " % seguro)"; M.dec[k] = { t: Date.now(), e: nuevo, m: x.motivo, f: x.fin }; continue }
       }
       // la duda más grande de los últimos días, para preguntártela (lo que más le enseña)
       const contra = (p >= 0.5) !== (x.estado0 === "coche"), cerca = Math.abs(p - 0.5) - (contra ? 0.5 : 0)

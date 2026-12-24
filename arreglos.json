@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-24",
+"v": "163",
+"que": "Lo que la app aprendió de un trayecto ya no se pega a otro distinto que empiece a la misma hora (al recalcular un paseo partido o editado)"
+},
+{
+"fecha": "2026-12-24",
 "v": "162",
 "que": "La app aprende de tus correcciones: con 12 o más empieza a decidir sola paseo o coche en sitios nuevos, y si duda te pregunta (Más › Lo que voy aprendiendo)"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "128",
 "que": "Los paseos en directo vuelven a contar como directo: a veces la app «olvidaba» que ibas en directo y los calculaba con las reglas de sin directo (más estrictas con las carreras)."
-},
-{
-"fecha": "2026-12-19",
-"v": "127",
-"que": "Más exacto: un salto del GPS ya no cuenta como «carrera», la velocidad de «ahora» se mide en los últimos segundos (no entre dos puntos que bailan) y el texto del directo ya no queda tapado por el botón de la bici."
 }
 ]
