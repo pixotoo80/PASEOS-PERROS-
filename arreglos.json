@@ -1,5 +1,10 @@
 [
 {
+"fecha": "2026-12-24",
+"v": "157",
+"que": "Al desbloquear el móvil en mitad de un paseo en directo, la app ya no cree que se ha atascado ni hace dos recogidas a la vez"
+},
+{
 "fecha": "2026-12-23",
 "v": "156",
 "que": "El directo ya no se queda parado cuando el móvil está bloqueado y la pantalla no contesta; si algo se atasca, se suelta solo y sigue"
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "121",
 "que": "Arreglado un fallo al terminar el paseo en directo: una recogida de datos que iba a medias se quedaba colgada y daba error"
-},
-{
-"fecha": "2026-12-19",
-"v": "120",
-"que": "Avisa si un collar cuenta menos que el otro yendo juntos, si tiene muchas posiciones sin GPS o está en una zona de ahorro fuera de casa; prueba con un recorrido medido; aviso si iOS corta el directo; ahorro de batería con los perros quietos; ranking de vuestros sitios"
 }
 ]
