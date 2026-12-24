@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "159"
+const VERSION_APP = "160"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1718,7 +1718,7 @@ function versionValida(v, inicio, fin) { const suf = sufijoBici(inicio, fin); re
 // Ahora, cuando cambian las reglas (REGLAS_RECIENTES), las últimas SEMANAS_REGLAS semanas se recalculan una vez con los
 // puntos ya guardados en el iPhone (sin pedir nada a Tractive). El historial antiguo no se toca (pantalla en negro).
 // SUBE REGLAS_RECIENTES CADA VEZ QUE CAMBIE CÓMO SE DECIDE PASEO / COCHE / KM.
-const REGLAS_RECIENTES = "153"
+const REGLAS_RECIENTES = "160"
 const SEMANAS_REGLAS = 3
 function semanaReciente(inicio) { return inicio.getTime() >= lunes(new Date()).getTime() - 7 * 86400000 * (SEMANAS_REGLAS - 1) }
 async function semanaAnalizada(tok, perro, inicio) {
@@ -2473,8 +2473,11 @@ function procesarCadena(k, tramos, maxRuta) {
       else if (biciTipo === 2) estado = km > A.maxKmBici ? "largo" : "ok"
       else if (enLugar) estado = km > A.maxKmPorPaseo ? "largo" : "ok"
       else if (tirones) { estado = "coche"; motivo = "Tirones a más de " + A.velCocheSeguro + " km/h"; fuerte = 1 }
-      // v82: en el directo andando, más de 1,5 veces el máximo normal (15 km) se marca para revisar; en bici sigue el límite de bici
-      else if (enDir) estado = km > (enRangoBici ? A.maxKmBici : A.maxKmPorPaseo * 1.5) ? "largo" : "ok"
+      // v82: en el directo andando, por encima de un tope se marca para revisar; en bici sigue el límite de bici.
+      // v160: el tope pasa de 1,5 a 2 veces el máximo normal (20 km): el 24/12 los dos hicieron el mismo paseo en directo de 1 h
+      // (corriendo detrás de la furgoneta) y Moa, con 15,35 km, salió «largo» y Choco, con 14,32, «ok». Los viajes en coche
+      // dentro de un paseo ya los cortan marcarCarreteras y partirRutasCoche (también miran los largos).
+      else if (enDir) estado = km > (enRangoBici ? A.maxKmBici : A.maxKmPorPaseo * 2) ? "largo" : "ok"
       else if (biciTipo === 1) estado = km > A.maxKmBici ? "largo" : "ok"
       else if (vm > A.velMediaMaxPaseo) { estado = "coche"; motivo = "Media de " + vm.toFixed(1).replace(".", ",") + " km/h" }
       else if (km >= A.kmRectoCoche && recto / km >= A.rectitudCoche && vm >= A.velMediaRecto) { estado = "coche"; motivo = "Recto de un sitio a otro a " + vm.toFixed(1).replace(".", ",") + " km/h" }
@@ -2724,7 +2727,15 @@ function partirRutasCoche(paseos) {
       let j = i, L = 0
       while (j < seg.length && seg[j].en) { L += seg[j].d; j++ }
       const vs = x.vr.slice(i, j + 1).slice().sort((a, b) => a - b), med = vs[Math.floor(vs.length / 2)] || 0
-      if (L < 0.25 || med < 12) for (let m = i; m < j; m++) seg[m].en = false
+      // v160: como en marcarCarreteras (v153), un tramo de <2 km EN MEDIO del paseo (≥0,3 km andados antes y después) y a
+      // velocidad de perro (mediana <30 km/h) es correr detrás de la furgoneta por esa calle, no el coche: nadie sube a los
+      // perros, hace unos cientos de metros y vuelve a pasear (24/12 08:24: Choco, paseo en directo de 1 h partido en 16 trozos)
+      let kmA = 0, kmD = 0
+      if (L < 2 && med < 30) {
+        for (let m = 0; m < i; m++) if (!seg[m].en) kmA += seg[m].d
+        for (let m = j; m < seg.length; m++) if (!seg[m].en) kmD += seg[m].d
+      }
+      if (L < 0.25 || med < 12 || (kmA >= 0.3 && kmD >= 0.3)) for (let m = i; m < j; m++) seg[m].en = false
       i = j
     }
     const kmEn = seg.reduce((a, z) => a + (z.en ? z.d : 0), 0)

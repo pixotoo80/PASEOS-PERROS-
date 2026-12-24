@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-24",
+"v": "160",
+"que": "Un paseo en directo de más de 15 km ya no se queda sin contar por «largo», y correr detrás de la furgoneta por una calle que marcaste en coche ya no parte el paseo ni le quita km"
+},
+{
+"fecha": "2026-12-24",
 "v": "159",
 "que": "Al terminar un paseo en directo con Tractive cortando, ya no se suman los km de después (coche o vuelta), y el paseo terminado ya no vuelve a encenderse solo si la pantalla se recarga"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-19",
 "v": "124",
 "que": "El botón 🚩 ya indica bien la salida y el aviso de media vuelta no se repite cuando la app se cierra y se vuelve a abrir a mitad del paseo"
-},
-{
-"fecha": "2026-12-19",
-"v": "123",
-"que": "Revisión de cada paseo en directo frente a lo guardado, calendario de exactitud del mes, media de las pruebas con recorrido medido, botón para volver a la salida, aviso de media vuelta y peso con km en la ficha"
 }
 ]
