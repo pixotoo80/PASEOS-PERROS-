@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "175"
+const VERSION_APP = "176"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -924,7 +924,6 @@ async function avisarDueloMes(datos) {
   u.notif.dueloMes = clave; guardarUsr(u)
   if (!txt) return
   await avisar("duelo_mes", "🏆 El Duelo del mes", txt)
-  if (config.runsInApp && u.avisos.voz !== false) { try { Speech.speak(txt) } catch (e) {} }
 }
 // v109: aviso cuando uno bate su récord (paseo más largo o punta más alta). La primera vez solo se apuntan, sin avisar.
 // Puntas de más de 40 km/h no se celebran: a eso ya suele ser un fallo del GPS o el coche (ellos corren a 25-30).
@@ -947,7 +946,6 @@ async function avisarRecords(datos) {
   if (!msgs.length || u.avisos.records === false) return
   const txt = msgs.join(". ") + "."
   await avisar("record_" + Date.now(), "🏆 ¡Nuevo récord!", txt)
-  if (config.runsInApp && u.avisos.voz !== false) { try { Speech.speak("¡Nuevo récord! " + txt) } catch (e) {} }
 }
 // v109: cuando ya hay 10 paseos medidos con el directo, se avisa una vez para que decidas si ver los km estimados sin directo
 async function avisarMedidas() {
@@ -1127,8 +1125,7 @@ async function avisarSesgo(datos) {
   u.notif.sesgoT = Date.now(); guardarUsr(u)
   await avisar("sesgo", "👥 El collar de " + nomBonito(S.menos.nombre) + " cuenta menos", "En " + S.n + " paseos juntos de las 2 últimas semanas cuenta un " + S.pc + " % menos que el de " + nomBonito(S.mas.nombre) + ". Mira que esté bien ajustado, cargado y sin zona de ahorro donde paseáis. Sus km no se cambian.")
 }
-// v119: al volver a casa (aunque no hayas usado el directo), resumen del día en voz si la app está abierta y en una
-// notificación: km de hoy de cada uno (los suyos, sin igualar) y quién ha andado más (misma regla que el Duelo). Como mucho cada 2 h.
+// v119: al volver a casa (aunque no hayas usado el directo), resumen del día en una notificación (v176: sin voz; fuera del directo la app no habla sola): km de hoy de cada uno (los suyos, sin igualar) y quién ha andado más (misma regla que el Duelo). Como mucho cada 2 h.
 async function avisarLlegada(datos) {
   const u = leerUsr(), pend = u.notif.llegadaPend, ahora = Date.now()
   if (!pend) return
@@ -1142,7 +1139,6 @@ async function avisarLlegada(datos) {
   const nk = v => v.toFixed(1).replace(".", ",")
   let txt = "Ya estáis en casa. Hoy " + l.map(o => nomBonito(o.p.nombre) + " lleva " + nk(o.k) + " kilómetros").join(" y ") + "."
   if (l.length > 1) { const dif = l[0].k - l[1].k; txt += dif > Math.max(0.1, 0.05 * l[0].k) ? " Va ganando " + nomBonito(l[0].p.nombre) + "." : " Van igualados." }
-  if (config.runsInApp && u.avisos.voz !== false) { try { Speech.speak(txt) } catch (e) {} }
   await avisar("llegada_" + hoy, "🏠 De vuelta en casa", txt.replace("Ya estáis en casa. ", ""))
 }
 async function programarDomingo(datos) {
@@ -1233,7 +1229,6 @@ async function revisarCollares(collares, perros) {
       const n = new Notification(); n.identifier = "pp_act_" + ahora; n.title = "🐾 " + txt; n.body = "Toca para seguir el paseo en directo"
       n.sound = "default"; n.openURL = URLScheme.forRunningScript() + "?paseo=1"; await n.schedule(); anotarAviso(n.title, n.body)
     } catch (e) {}
-    if (config.runsInApp && u.avisos.voz !== false) { try { Speech.speak(txt) } catch (e) {} }
   }
   for (const c of collares || []) {
     const p = (perros || []).find(q => q.id === c.id), nombre = p ? p.nombre : "el collar"
@@ -8584,7 +8579,8 @@ function htmlLineaVida(pid) {
   return '<div class="lv">' + l.slice(0, 40).map(function (e) { return '<div class="lvE"><span>' + e.i + '</span><div><b>' + esc(e.t) + '</b><em>' + fechaLarga(e.d) + '</em>' + (e.fotos.length ? '<span class="fMinis">' + e.fotos.slice(0, 4).map(function (f) { return '<img src="' + f.th + '">'; }).join('') + '</span>' : '') + '</div></div>'; }).join('') + '</div>';
 }
 // ---------- Voz en el directo ----------
-function hablar(t, forzar) { if (((D.usr || {}).avisos || {}).voz === false) return; if (!forzar && typeof VIVO !== 'undefined' && VIVO && VIVO.activo && VIVO.pausa) return; /* v119: en pausa no se narra */ COLA.push({ tipo: 'hablar', txt: t }); }
+// v176: sin un directo en marcha la app no habla sola (ni en pausa, v119). «forzar» es solo para lo que acabas de pedir tú con un botón
+function hablar(t, forzar) { if (((D.usr || {}).avisos || {}).voz === false) return; if (!forzar && !(VIVO && VIVO.activo && !VIVO.pausa)) return; COLA.push({ tipo: 'hablar', txt: t, t: Date.now(), pide: forzar ? 1 : 0 }); }
 function nombresJuntos(l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l[0] || ''; }
 window.autoPaseo = function () { irTab('directo'); if (!VIVO || !VIVO.activo) abrirVivo(); return 'ok'; };
 // ---------- Hacia dónde está (para la voz) ----------
@@ -8823,7 +8819,7 @@ function ponerMarca(tipo) {
   if (!pos) { toast('No sé dónde estás: activa la ubicación'); return; }
   var l = marcas().concat([{ tipo: tipo, lat: +pos[0].toFixed(5), lon: +pos[1].toFixed(5), t: Date.now() }]);
   D.usr = D.usr || {}; D.usr.marcas = l; COLA.push({ tipo: 'usr', cambios: { marcas: l } });
-  pintarMarcas(); toast(ICO_MARCA[tipo] + ' Marcado: ' + TXT_MARCA[tipo]); hablar('Marcado: ' + TXT_MARCA[tipo]);
+  pintarMarcas(); toast(ICO_MARCA[tipo] + ' Marcado: ' + TXT_MARCA[tipo]); hablar('Marcado: ' + TXT_MARCA[tipo], true);
 }
 $('vMarca').onclick = function () { $('vMarcas').classList.toggle('on'); };
 // v123: dónde queda el sitio donde empezasteis (tu primera posición del directo, o la de los perros) y cuánto falta
@@ -9307,7 +9303,7 @@ window.notaDictada = function (t) {
   var quien = null; D.perros.forEach(function (p) { if (normP(t).indexOf(normP(p.nombre)) >= 0) quien = quien ? null : p.id; });
   n[hoy] = (n[hoy] || []).concat([{ perro: quien, t: Date.now(), txt: t }]);
   u.notas = n; COLA.push({ tipo: 'usr', cambios: { notas: n } });
-  hablar('Nota guardada'); toast('📝 Nota guardada: ' + t);
+  hablar('Nota guardada', true); toast('📝 Nota guardada: ' + t);
   return 'ok';
 };
 function normP(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
@@ -9906,7 +9902,7 @@ function girarFlechas() {
 function seHaEscapado(cual) {
   var ids = cual === 'todos' ? D.perros.map(function (p) { return p.id; }) : [cual];
   ids.forEach(function (id) { var cm = CMD[id] = CMD[id] || {}; ['led', 'buzzer'].forEach(function (k) { if (!cm[k]) { cm[k] = true; COLA.push({ tipo: 'cmd', id: id, cmd: k, on: true }); } }); });
-  hablar('Modo búsqueda. Luz y pitido encendidos.');
+  hablar('Modo búsqueda. Luz y pitido encendidos.', true);
   if (cual !== 'todos') { irTab('collares'); perroPerdido(cual); }
   else { irTab('directo'); if (!VIVO) abrirVivo(); }
   toast('🚨 Luz y pitido encendidos · directo en marcha');
@@ -12863,9 +12859,9 @@ function pintarAjustes() {
     sw('semanal', 'Resumen semanal en PDF', 'Cada lunes, al abrir la app, se guarda el de la semana anterior') +
     sw('mensual', 'Informe mensual en PDF', 'Al empezar cada mes se guarda el del mes anterior (actividad, sueño, peso y notas)') +
     sw('domingo', 'Resumen del domingo', 'Cada domingo a las 21:00, su semana. Si tocas el aviso, te la lee en voz alta') +
-    sw('dueloMes', 'El Duelo del mes', 'El día 1, quién ganó el Duelo el mes anterior: días, retos y su paseo más largo (y en voz alta si la app está abierta)') +
+    sw('dueloMes', 'El Duelo del mes', 'El día 1, quién ganó el Duelo el mes anterior: días, retos y su paseo más largo') +
     sw('mediaVuelta', 'Aviso de media vuelta', 'En el directo, al llegar a la mitad de lo que soléis andar (según vuestros últimos paseos), te lo dice en voz para que des la vuelta') +
-    sw('llegada', 'Resumen al llegar a casa', 'Cuando volvéis a casa (aunque no uses el directo), los km de hoy de cada uno y quién va ganando: en voz si la app está abierta y en una notificación') +
+    sw('llegada', 'Resumen al llegar a casa', 'Cuando volvéis a casa (aunque no uses el directo), una notificación con los km de hoy de cada uno y quién va ganando') +
     sw('records', 'Aviso de récords', 'Cuando uno hace su paseo más largo o va más rápido que nunca (hasta 40 km/h: más que eso suele ser un fallo del GPS)') +
     '<div class="ajSec">🌦 Tiempo</div>' +
     sw('calor', 'Aviso de calor', 'Por la mañana, si va a hacer calor, con las mejores horas para pasear') +
@@ -12874,7 +12870,7 @@ function pintarAjustes() {
     '<div class="ajHoras">' + [25, 27, 30].map(function (t) { return '<button data-calor="' + t + '"' + ((a.umbralCalor || 27) === t ? ' class="on"' : '') + '>desde ' + t + ' °C</button>'; }).join('') + '</div>' +
     '<div class="ajSec">🎧 Paseo en directo</div>' +
     sw('misKm', 'Ver mis km en el directo', 'Solo como referencia tuya. Nunca se usan para los km de los perros (en La Roda tú vas en la furgoneta y ellos corren fuera)') +
-    sw('voz', 'Voz en el directo', 'El iPhone habla al empezar, cuando se ponen en marcha o se paran, cada kilómetro (km, media y ritmo de cada uno y quién va delante), cuando uno adelanta al otro y al terminar') +
+    sw('voz', 'Voz en el directo', 'El iPhone habla al empezar, cuando se ponen en marcha o se paran, cada kilómetro (km, media y ritmo de cada uno y quién va delante), cuando uno adelanta al otro y al terminar. Fuera del directo no habla sola') +
     '<div class="ajFila"><span><b>Aviso si se alejan de ti</b><em>En el directo, el iPhone te dice a qué distancia está y hacia dónde</em></span></div><div class="ajHoras">' + [[0, 'No'], [100, '100 m'], [150, '150 m'], [250, '250 m'], [400, '400 m']].map(function (t) { return '<button data-dist="' + t[0] + '"' + (+a.distancia === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>' +
     '<div class="ajSec">👨‍👩 Familia y tareas</div>' +
     sw('tareas', 'Recordatorio de tareas', 'Si a su hora nadie ha marcado la comida, la pastilla o el paseo') +
@@ -15153,7 +15149,7 @@ async function principal() {
       else if (m.tipo === "compartirApp") { try { await compartirApp() } catch (e) {} }
       else if (m.tipo === "compSinc") { try { const rc = await sincCompartido(); await js("compEstado(" + JSON.stringify(rc) + ")"); if (rc.cambioLocal) await js("ponerUsr(" + JSON.stringify(leerUsr()).replace(/</g, "\u003c") + ")") } catch (e) { await js("compEstado(" + JSON.stringify({ ok: false, error: e.message }) + ")") } }
       else if (m.tipo === "aviso") { try { await avisar(m.id, m.titulo, m.texto) } catch (e) {} }
-      else if (m.tipo === "hablar") { try { Speech.speak(String(m.txt || "")) } catch (e) {} }
+      else if (m.tipo === "hablar") { if (!(m.t && Date.now() - m.t > 20000) && (m.pide || !(vivo && vivo.terminando))) { try { Speech.speak(String(m.txt || "")) } catch (e) {} } } // v176: lo que quedó en cola con la app dormida o al terminar el paseo ya no se dice tarde
       else if (m.tipo === "cmd") await comandoCollar(m)
       else if (m.tipo === "exportDia") {
         // v72: todas las posiciones de los collares de un día + cómo las ha contado la app, en un archivo para mandar

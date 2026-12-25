@@ -248,6 +248,17 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO })
     await p.evaluate(() => { try { document.getElementById('vDet').click(); VIVO = null; COLA.length = 0; irTab('hoy') } catch (e) {} })
     if (detOk !== 'ok') mal('datos del directo abiertos: ' + detOk); else bien('datos del directo abiertos: ni tapan el reloj ni se montan con los botones')
+    // v176: sin un directo en marcha la app no habla sola
+    const vozOk = await p.evaluate(() => {
+      const V0 = VIVO, n = () => COLA.filter(m => m.tipo === 'hablar').length, f = []; COLA.length = 0
+      const caso = (v, forzar, espera, nom) => { VIVO = v; COLA.length = 0; hablar('x', forzar); if (n() !== espera) f.push(nom) }
+      caso(null, false, 0, 'habla sin directo'); caso({ activo: false }, false, 0, 'habla con el paseo terminado'); caso({ activo: true, pausa: 1 }, false, 0, 'habla en pausa')
+      caso({ activo: true }, false, 1, 'calla en el directo'); caso(null, true, 1, 'calla lo que pide un botón')
+      COLA.length = 0; VIVO = V0; return f.join(', ') || 'ok'
+    })
+    if (vozOk !== 'ok') mal('voz: ' + vozOk); else bien('fuera del directo la app no habla sola')
+    const hablan = src.split('\n').filter(l => /Speech\.speak\(/.test(l)).length
+    if (hablan !== 3) mal('hay ' + hablan + ' sitios del script que hablan y deben ser 3 (resumen del domingo, frases del panel y final del paseo)'); else bien('ningún aviso del script habla por su cuenta')
     // v174: tocar a un perro lleva el mapa a él y le sigue; mover el mapa lo suelta; luz y pitido no lo mueven
     const verOk = await p.evaluate(async () => {
       const V0 = VIVO, cv = centroVisible, f = [], es = m => new Promise(o => setTimeout(o, m)); let r

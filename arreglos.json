@@ -1,6 +1,11 @@
 [
  {
   "fecha": "2026-12-25",
+  "v": "176",
+  "que": "La app ya no habla sola si no hay un paseo en directo en marcha: esos avisos llegan solo como notificación"
+ },
+ {
+  "fecha": "2026-12-25",
   "v": "175",
   "que": "Un paseo en directo a paso de perro ya no sale «coche» por ir por una calle por donde suele pasar el coche"
  },
@@ -193,10 +198,5 @@
   "fecha": "2026-12-21",
   "v": "143",
   "que": "Si se corta la conexión mientras hablas con Claude en el chat, la app lo vuelve a intentar sola"
- },
- {
-  "fecha": "2026-12-21",
-  "v": "142",
-  "que": "El Claude del chat ya lo hace todo: contesta cualquier pregunta sobre la app leyendo su código y la programa él mismo (prepara el cambio, comprueba que no rompe nada y publica la versión nueva)"
  }
 ]
