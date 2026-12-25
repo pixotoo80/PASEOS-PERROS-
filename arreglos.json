@@ -1,202 +1,42 @@
 [
- {
-  "fecha": "2026-12-25",
-  "v": "180",
-  "que": "Moa ya sale con sus colores en los dibujos: blanca, con el hocico, el pecho y las patas canela"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "179",
-  "que": "Si uno de los perros va con otra persona, tócalo en Directo y la voz deja de avisarte de que está lejos"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "179",
-  "que": "Botón «Ver a todos» en Directo: cuando vais separados, el mapa os enseña a los dos perros y a ti a la vez"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "179",
-  "que": "Álbum en Postales: los días que hacen al menos lo que suelen, ganáis el sitio y el animal de ese día"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "178",
-  "que": "El dibujo de Hoy cambia cada día: 13 paisajes, 11 animales, flores y cielos distintos, y sorpresas en Navidad, Reyes, San Juan y los cumpleaños de Choco y Moa"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "178",
-  "que": "Postales: la escena de cada día queda guardada con sus km; tócala para verla en grande, pasar de un día a otro o compartirla sin mapa"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "178",
-  "que": "Si llevan un día (o dos) muy por encima de lo normal, el plan de Hoy te dice que mañana toca paseo suave"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "177",
-  "que": "El botón de «se ha escapado» vuelve a decir en voz «Modo búsqueda» aunque las órdenes a los collares tarden"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "176",
-  "que": "La app ya no habla sola si no hay un paseo en directo en marcha: esos avisos llegan solo como notificación"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "175",
-  "que": "Un paseo en directo a paso de perro ya no sale «coche» por ir por una calle por donde suele pasar el coche"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "174",
-  "que": "Toca a Choco o a Moa en Directo y el mapa va a donde está y le sigue a él, aunque el otro vaya contigo"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "173",
-  "que": "Marcar «Fue en coche» en un trozo de un paseo largo ya no convierte en coche el paseo entero ni el del otro perro"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "172",
-  "que": "Cuando el collar manda posiciones de tarde en tarde, los perros andando ya no salen como «Quieto» a 0 km/h"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "171",
-  "que": "Al volver a abrir la app con un paseo a medias, lo primero que sale es dónde está cada perro"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "170",
-  "que": "Con los perros parados ya no salen velocidades: el baile del GPS estando quietos marca 0"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "169",
-  "que": "«Ver todos los datos» ya no tapa el reloj ni se monta con los botones, y un collar que no envía ya no sale con señal «Excelente»"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "169",
-  "que": "Al empezar un paseo lo primero que se pide es dónde está cada perro, y la pantalla dice si falta la respuesta de Tractive o la del collar"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "168",
-  "que": "La app guarda el historial de consultas a Tractive y lo manda en su informe, para que Claude afine cada cuántos segundos preguntar"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "167",
-  "que": "Durante el paseo ves cuántas consultas lleva la app a Tractive y cada cuántos segundos (toca «Ver todos los datos»)"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "166",
-  "que": "El paseo en directo ya no se queda a cero: la app pregunta a Tractive por un perro y luego por el otro, nunca a la vez, que era lo que provocaba los cortes"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "166",
-  "que": "La app aprende sola cuántas preguntas aguanta Tractive y se queda justo ahí; en Más ves la cifra que ha aprendido"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "165",
-  "que": "Diseño nuevo de toda la app: Choco y Moa andan por la costa según sus km, con el cielo, la luna y la lluvia de ahora; tarjetas lisas y listas plegadas"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "165",
-  "que": "La app aprende sola vuestros horarios y cuánto andarán, te propone la hora (y otra si llueve) y te cuenta lo que descubre; en Más ves cuánto acierta"
- },
- {
-  "fecha": "2026-12-25",
-  "v": "165",
-  "que": "La cabecera ya no se monta con la X, la bici ya no tapa botones, «Hoy / Tiempo» marca cuál está elegida y el chat de Claude se lee sin asteriscos"
- },
- {
-  "fecha": "2026-12-24",
-  "v": "164",
-  "que": "«Hoy han andado» ya no enseña los km de todo el historial al terminar la copia de iCloud"
- },
- {
-  "fecha": "2026-12-24",
-  "v": "163",
-  "que": "Lo que la app aprendió de un trayecto ya no se pega a otro distinto que empiece a la misma hora (al recalcular un paseo partido o editado)"
- },
- {
-  "fecha": "2026-12-24",
-  "v": "162",
-  "que": "La app aprende de tus correcciones: con 12 o más empieza a decidir sola paseo o coche en sitios nuevos, y si duda te pregunta (Más › Lo que voy aprendiendo)"
- },
- {
-  "fecha": "2026-12-24",
-  "v": "162",
-  "que": "El Claude de la app ya recuerda lo que le cuentas de una conversación a otra, y puedes ver y borrar lo que recuerda"
- },
- {
-  "fecha": "2026-12-24",
-  "v": "161",
-  "que": "A Strava ya no se suben viajes en coche ni ratos corriendo detrás de la furgoneta, y en Más › Strava salen los que ya se subieron por error para borrarlos"
- },
- {
-  "fecha": "2026-12-24",
-  "v": "161",
-  "que": "La copia en iCloud ya se apunta bien, guarda primero lo importante (cartilla, ajustes y correcciones) y, si falla, dice por qué"
- },
- {
-  "fecha": "2026-12-24",
-  "v": "160",
-  "que": "Un paseo en directo de más de 15 km ya no se queda sin contar por «largo», y correr detrás de la furgoneta por una calle que marcaste en coche ya no parte el paseo ni le quita km"
- },
- {
-  "fecha": "2026-12-24",
-  "v": "159",
-  "que": "Al terminar un paseo en directo con Tractive cortando, ya no se suman los km de después (coche o vuelta), y el paseo terminado ya no vuelve a encenderse solo si la pantalla se recarga"
- },
- {
-  "fecha": "2026-12-24",
-  "v": "158",
-  "que": "El directo ya no se queda a cero al llevar el móvil bloqueado: los datos se recogen aparte de la pantalla y, si el iPhone duerme la app, al volver se recupera todo solo, sin cerrar y abrir"
- },
- {
-  "fecha": "2026-12-24",
-  "v": "157",
-  "que": "Al desbloquear el móvil en mitad de un paseo en directo, la app ya no cree que se ha atascado ni hace dos recogidas a la vez"
- },
- {
-  "fecha": "2026-12-23",
-  "v": "156",
-  "que": "El directo ya no se queda parado cuando el móvil está bloqueado y la pantalla no contesta; si algo se atasca, se suelta solo y sigue"
- },
- {
-  "fecha": "2026-12-23",
-  "v": "155",
-  "que": "Si un paseo en directo lleva 10 minutos y sigue a cero, la app manda sola el motivo para poder arreglarlo, sin que tengas que pasar capturas"
- },
- {
-  "fecha": "2026-12-23",
-  "v": "154",
-  "que": "Si el iPhone cierra la app a mitad de paseo, al volver ya no se pierden los km ni el recorrido, y si falla la conexión con Tractive lo dice y lo reintenta en vez de poner 0,00 km"
- },
- {
-  "fecha": "2026-12-22",
-  "v": "153",
-  "que": "Si en mitad de un paseo los perros corren un rato por un camino junto a una carretera, esos metros ya cuentan como paseo y no como coche"
- },
- {
-  "fecha": "2026-12-22",
-  "v": "152",
-  "que": "En la cartilla, el botón «+ Dada» de las desparasitaciones ya funciona siempre (antes podía no hacer nada si habías dejado a medias el cambio de tareas en Hoy)"
- },
- {
-  "fecha": "2026-12-22",
-  "v": "151",
-  "que": "El Histórico de Salud y «Últimos avisos» de Más ya no se pliegan a la vez: cada uno se abre y se cierra por su cuenta"
- }
+  {"fecha": "2026-12-25", "v": "181", "que": "Interfaz nueva: teclas redondas con su dibujo y su cifra, hojas que suben desde abajo y un collar que se llena con los km de cada perro"},
+  {"fecha": "2026-12-25", "v": "181", "que": "El botón «Llévame» de Llamar salía como un cuadro gris: arreglado"},
+  {"fecha": "2026-12-25", "v": "180", "que": "Moa ya sale con sus colores en los dibujos: blanca, con el hocico, el pecho y las patas canela"},
+  {"fecha": "2026-12-25", "v": "179", "que": "Si uno de los perros va con otra persona, tócalo en Directo y la voz deja de avisarte de que está lejos"},
+  {"fecha": "2026-12-25", "v": "179", "que": "Botón «Ver a todos» en Directo: cuando vais separados, el mapa os enseña a los dos perros y a ti a la vez"},
+  {"fecha": "2026-12-25", "v": "179", "que": "Álbum en Postales: los días que hacen al menos lo que suelen, ganáis el sitio y el animal de ese día"},
+  {"fecha": "2026-12-25", "v": "178", "que": "El dibujo de Hoy cambia cada día: 13 paisajes, 11 animales, flores y cielos distintos, y sorpresas en Navidad, Reyes, San Juan y los cumpleaños de Choco y Moa"},
+  {"fecha": "2026-12-25", "v": "178", "que": "Postales: la escena de cada día queda guardada con sus km; tócala para verla en grande, pasar de un día a otro o compartirla sin mapa"},
+  {"fecha": "2026-12-25", "v": "178", "que": "Si llevan un día (o dos) muy por encima de lo normal, el plan de Hoy te dice que mañana toca paseo suave"},
+  {"fecha": "2026-12-25", "v": "177", "que": "El botón de «se ha escapado» vuelve a decir en voz «Modo búsqueda» aunque las órdenes a los collares tarden"},
+  {"fecha": "2026-12-25", "v": "176", "que": "La app ya no habla sola si no hay un paseo en directo en marcha: esos avisos llegan solo como notificación"},
+  {"fecha": "2026-12-25", "v": "175", "que": "Un paseo en directo a paso de perro ya no sale «coche» por ir por una calle por donde suele pasar el coche"},
+  {"fecha": "2026-12-25", "v": "174", "que": "Toca a Choco o a Moa en Directo y el mapa va a donde está y le sigue a él, aunque el otro vaya contigo"},
+  {"fecha": "2026-12-25", "v": "173", "que": "Marcar «Fue en coche» en un trozo de un paseo largo ya no convierte en coche el paseo entero ni el del otro perro"},
+  {"fecha": "2026-12-25", "v": "172", "que": "Cuando el collar manda posiciones de tarde en tarde, los perros andando ya no salen como «Quieto» a 0 km/h"},
+  {"fecha": "2026-12-25", "v": "171", "que": "Al volver a abrir la app con un paseo a medias, lo primero que sale es dónde está cada perro"},
+  {"fecha": "2026-12-25", "v": "170", "que": "Con los perros parados ya no salen velocidades: el baile del GPS estando quietos marca 0"},
+  {"fecha": "2026-12-25", "v": "169", "que": "«Ver todos los datos» ya no tapa el reloj ni se monta con los botones, y un collar que no envía ya no sale con señal «Excelente»"},
+  {"fecha": "2026-12-25", "v": "169", "que": "Al empezar un paseo lo primero que se pide es dónde está cada perro, y la pantalla dice si falta la respuesta de Tractive o la del collar"},
+  {"fecha": "2026-12-25", "v": "168", "que": "La app guarda el historial de consultas a Tractive y lo manda en su informe, para que Claude afine cada cuántos segundos preguntar"},
+  {"fecha": "2026-12-25", "v": "167", "que": "Durante el paseo ves cuántas consultas lleva la app a Tractive y cada cuántos segundos (toca «Ver todos los datos»)"},
+  {"fecha": "2026-12-25", "v": "166", "que": "El paseo en directo ya no se queda a cero: la app pregunta a Tractive por un perro y luego por el otro, nunca a la vez, que era lo que provocaba los cortes"},
+  {"fecha": "2026-12-25", "v": "166", "que": "La app aprende sola cuántas preguntas aguanta Tractive y se queda justo ahí; en Más ves la cifra que ha aprendido"},
+  {"fecha": "2026-12-25", "v": "165", "que": "Diseño nuevo de toda la app: Choco y Moa andan por la costa según sus km, con el cielo, la luna y la lluvia de ahora; tarjetas lisas y listas plegadas"},
+  {"fecha": "2026-12-25", "v": "165", "que": "La app aprende sola vuestros horarios y cuánto andarán, te propone la hora (y otra si llueve) y te cuenta lo que descubre; en Más ves cuánto acierta"},
+  {"fecha": "2026-12-25", "v": "165", "que": "La cabecera ya no se monta con la X, la bici ya no tapa botones, «Hoy / Tiempo» marca cuál está elegida y el chat de Claude se lee sin asteriscos"},
+  {"fecha": "2026-12-24", "v": "164", "que": "«Hoy han andado» ya no enseña los km de todo el historial al terminar la copia de iCloud"},
+  {"fecha": "2026-12-24", "v": "163", "que": "Lo que la app aprendió de un trayecto ya no se pega a otro distinto que empiece a la misma hora (al recalcular un paseo partido o editado)"},
+  {"fecha": "2026-12-24", "v": "162", "que": "La app aprende de tus correcciones: con 12 o más empieza a decidir sola paseo o coche en sitios nuevos, y si duda te pregunta (Más › Lo que voy aprendiendo)"},
+  {"fecha": "2026-12-24", "v": "162", "que": "El Claude de la app ya recuerda lo que le cuentas de una conversación a otra, y puedes ver y borrar lo que recuerda"},
+  {"fecha": "2026-12-24", "v": "161", "que": "A Strava ya no se suben viajes en coche ni ratos corriendo detrás de la furgoneta, y en Más › Strava salen los que ya se subieron por error para borrarlos"},
+  {"fecha": "2026-12-24", "v": "161", "que": "La copia en iCloud ya se apunta bien, guarda primero lo importante (cartilla, ajustes y correcciones) y, si falla, dice por qué"},
+  {"fecha": "2026-12-24", "v": "160", "que": "Un paseo en directo de más de 15 km ya no se queda sin contar por «largo», y correr detrás de la furgoneta por una calle que marcaste en coche ya no parte el paseo ni le quita km"},
+  {"fecha": "2026-12-24", "v": "159", "que": "Al terminar un paseo en directo con Tractive cortando, ya no se suman los km de después (coche o vuelta), y el paseo terminado ya no vuelve a encenderse solo si la pantalla se recarga"},
+  {"fecha": "2026-12-24", "v": "158", "que": "El directo ya no se queda a cero al llevar el móvil bloqueado: los datos se recogen aparte de la pantalla y, si el iPhone duerme la app, al volver se recupera todo solo, sin cerrar y abrir"},
+  {"fecha": "2026-12-24", "v": "157", "que": "Al desbloquear el móvil en mitad de un paseo en directo, la app ya no cree que se ha atascado ni hace dos recogidas a la vez"},
+  {"fecha": "2026-12-23", "v": "156", "que": "El directo ya no se queda parado cuando el móvil está bloqueado y la pantalla no contesta; si algo se atasca, se suelta solo y sigue"},
+  {"fecha": "2026-12-23", "v": "155", "que": "Si un paseo en directo lleva 10 minutos y sigue a cero, la app manda sola el motivo para poder arreglarlo, sin que tengas que pasar capturas"},
+  {"fecha": "2026-12-23", "v": "154", "que": "Si el iPhone cierra la app a mitad de paseo, al volver ya no se pierden los km ni el recorrido, y si falla la conexión con Tractive lo dice y lo reintenta en vez de poner 0,00 km"},
+  {"fecha": "2026-12-22", "v": "153", "que": "Si en mitad de un paseo los perros corren un rato por un camino junto a una carretera, esos metros ya cuentan como paseo y no como coche"}
 ]

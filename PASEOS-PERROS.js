@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "180"
+const VERSION_APP = "181"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5214,6 +5214,127 @@ button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-vi
 @media (prefers-reduced-motion:reduce){.escP.va{transition:none}.ptA,.ptB,.lluvia,.haz,.nube,.aspa,.barca,.alas,.nieve,.luces,.cohete,.llama,.perroPin:after{animation:none!important}.haz{opacity:.12}}
 @media (max-width:350px){.hoyHero.esc .big{font-size:54px}.pd .v{font-size:31px}.card>h2{font-size:19px}}
 `
+const CSS_TECLAS = `/* ===== v181: cuadro de mandos ===== Va el último y manda. Tres piezas: la tecla (.tk), la hoja que sube (.enHoja) y el collar (.collar).
+   Todo lo que se pulsa es redondo y se hunde al tocarlo; todo lo que solo se lee es liso. */
+:root{--rad:28px;--tit:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",-apple-system,"Helvetica Neue",sans-serif;--tkA:color-mix(in srgb,var(--card2) 88%,#fff);--tkB:var(--card);--dock:76px}
+body.t-claro{--tkA:#fff;--tkB:#EDF1F4}
+body.f-recto{--rad:8px}
+body{padding-bottom:calc(env(safe-area-inset-bottom) + 122px)}
+button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+/* el cuerpo de una tecla */
+.tk,.refresh,.acciones .biciFab,.nav button,.lzB,.lnzB,.vmini,.vcB,.lugBtn,.fix,.emBtns button,.ajHoras button,.temaS button,.mdPie button,.mdDiaCab button,.edBtns button,.fvB button,.cBtn2,.emMapa,.kdB button,.vcentrar,.vact,.mas,.vMarcas button{background:linear-gradient(180deg,var(--tkA),var(--tkB))!important;border:0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 2px 0 rgba(0,0,0,.28),0 6px 14px -6px rgba(0,0,0,.5)!important;color:var(--txt);transition:transform .09s,box-shadow .09s}
+body.t-claro .tk,body.t-claro .refresh,body.t-claro .nav button,body.t-claro .lzB,body.t-claro .lnzB,body.t-claro .lugBtn,body.t-claro .fix,body.t-claro .acciones .biciFab,body.t-claro .ajHoras button,body.t-claro .emBtns button,body.t-claro .mdPie button{box-shadow:inset 0 1px 0 #fff,0 1px 0 rgba(20,40,60,.16),0 5px 12px -6px rgba(20,40,60,.28)!important}
+.tk:active,.refresh:active,.biciFab:active,.nav button:active,.lzB:active,.lnzB:active,.vmini:active,.vcB:active,.lugBtn:active,.fix:active,.emBtns button:active,.ajHoras button:active,.mdPie button:active,.vivoBtn:active,.diGo:active{transform:translateY(2px) scale(.975);box-shadow:inset 0 2px 5px rgba(0,0,0,.35)!important}
+.conI{display:inline-flex;align-items:center;gap:7px;white-space:inherit}.conI .i{width:1.25em;height:1.25em;flex:none}
+/* ----- teclas ----- */
+.teclas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px;margin:6px 0 20px}
+.tk{position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;height:92px;padding:14px 13px 12px;border-radius:26px;text-align:left;font-family:inherit;min-width:0}
+.tk .i{width:27px;height:27px;color:var(--acc)}
+.tk b{font-family:var(--tit);font-size:14.5px;font-weight:600;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk em{position:absolute;right:13px;top:15px;font-style:normal;font-family:var(--tit);font-weight:700;font-size:17px;line-height:1.4;font-variant-numeric:tabular-nums}
+.tk em.v,.tk em.a,.tk em.r{font-size:13px;line-height:1.7;padding-left:13px}.tk em.v:before,.tk em.a:before,.tk em.r:before{content:"";position:absolute;left:0;top:7px;width:8px;height:8px;border-radius:50%;background:#3DD68C}.tk em.a:before{background:#F2B33D}.tk em.r:before{background:#FF6A5C}
+.tk[data-tk=emCard] .i{color:#FF7A6B}
+body.f-recto .tk,body.f-recto .refresh,body.f-recto .acciones .biciFab,body.f-recto .lzB,body.f-recto .lnzB{border-radius:8px!important}
+body.personaliza .teclas{display:none}
+body.personaliza .card.pleg>.cOjo{display:block!important;margin:10px 0 0}body.personaliza .card.pleg{display:flex;flex-direction:column-reverse}.cOjo{border-radius:999px}
+body.tab-paseos #persBtn{width:44px!important;height:44px!important;min-width:44px!important}
+.teclas:not(.todas) .tk.extra{display:none}.teclas.todas .tkMas .i{transform:rotate(180deg)}.tkMas .i{color:var(--sub)}
+#lugSug button{border:0;border-radius:999px;background:var(--acc);color:var(--accTxt);min-height:40px;padding:0 16px;font-weight:700}#lugSug button+button{background:var(--card2);color:var(--txt)}#lugSug>div{border-radius:22px!important}
+/* la tarjeta plegada sigue en la página (sin sitio) y es la que luego sube como hoja */
+body:not(.personaliza) .card.pleg{position:absolute!important;width:1px;height:0;margin:0!important;padding:0!important;border:0;overflow:hidden;visibility:hidden;pointer-events:none}
+.secAv{display:none}
+/* ----- hoja ----- */
+#hojaF,.hojaF{position:fixed;inset:0;z-index:2690;background:rgba(3,12,16,.62);animation:hjF .25s}.hojaF.va{opacity:0;transition:opacity .22s}
+@keyframes hjF{from{opacity:0}}@keyframes hjS{from{transform:translateY(70vh)}}
+.card.enHoja{position:fixed!important;left:0;right:0;bottom:0;z-index:2700;margin:0!important;max-height:calc(100vh - var(--alto) - 6px);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:36px 36px 0 0!important;padding:68px 18px calc(env(safe-area-inset-bottom) + 26px)!important;background:var(--card);animation:hjS .3s cubic-bezier(.2,.85,.25,1)}
+#hojaT,.hojaT{position:fixed;left:0;right:0;z-index:2701;height:60px;display:flex;align-items:center;gap:8px;padding:9px 14px 0 18px;border-radius:36px 36px 0 0;background:var(--card);touch-action:none;animation:hjS .3s cubic-bezier(.2,.85,.25,1)}
+#hojaT .asa,.hojaT .asa{position:absolute;left:50%;top:7px;width:38px;height:4px;margin-left:-19px;border-radius:4px;background:var(--dim);opacity:.6}
+#hojaT .hI,.hojaT .hI{color:var(--acc);display:flex}#hojaT .hI .i,.hojaT .hI .i{width:24px;height:24px}
+#hojaT b,.hojaT b{flex:1;min-width:0;font-family:var(--tit);font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hojaT button,.hojaT button,.bExp{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:var(--card2);color:var(--txt);display:flex;align-items:center;justify-content:center;padding:0}
+#hojaT button .i,.hojaT button .i,.bExp .i{width:19px;height:19px}#hojaT button.on,.bExp.on{background:var(--acc);color:var(--accTxt)}
+.enHoja>h2{font-size:0!important;margin:0 0 8px!important;line-height:0}.enHoja>h2>*{line-height:1.4}.enHoja>h2:after,.enHoja .bExp{display:none!important}.enHoja>h2>span[id]:not(.sub){font-size:0}
+/* ----- explicaciones: detrás de la «i» ----- */
+.hayExp:not(.verExp) .expl{display:none!important}
+.hayExp.verExp .expl{background:var(--card2);border-radius:18px;padding:12px 14px!important;margin:4px 0 12px!important;color:var(--txt)}
+.bExp{width:34px;height:34px;margin:-6px 0 -6px auto;order:1}.card[id].hayExp>h2:after{margin-left:6px;order:2}
+/* ----- tarjetas a la vista ----- */
+.card{padding:20px 18px;margin-bottom:12px}.card.pleg+.card:not(.pleg){margin-top:0}
+.hero{border-radius:32px;padding:20px 20px 18px}.kpi{border-radius:24px;padding:14px}
+.rec,.md,.hc,.dcBig div,.gt,.vc,.reto,.sk div,.cf2 label,.ajObj label,.bruj,.evP,.errF,.notaF textarea{border-radius:20px}
+.fix,.lugBtn,.cbtn,.mas,.emMapa,.infBtn,.ajSug button,.tNueva button,.apuB button,.cBtn2,.fvB button,.edBtns button,.ajHoras button,.kdB button,.dudaB button,.pvB button,.cAdd button,.mdDiaCab button,.mdPie button,.ajGuardar,.stBtn,.repGo,#repYa{border-radius:999px!important}
+.infBtn{border-radius:26px!important}
+.emBtns button,.temaS button{border-radius:24px!important}
+.cf2 input,.cAdd input,.cNotas,.ajObj input,.stIn,.infFechas input,.expDia input,.lugForm input,#chatCard textarea,.tyBusca input{border-radius:18px!important;padding-left:14px!important}
+.lugForm,.hojaCaja,.pdfCaja,.navHoja,.pvC{border-radius:32px!important}.hojaCaja,#navSel .navHoja{border-radius:36px 36px 0 0!important}#navSel button{border-radius:22px}
+.chip{border-radius:999px;padding:10px 16px}
+.seg{border-radius:999px;padding:4px;background:color-mix(in srgb,var(--card) 80%,#000 0%)}.seg button{border-radius:999px;min-height:40px}.seg button.on{box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#subSeg button,#saludSeg button{display:flex;align-items:center;justify-content:center;gap:7px}#subSeg .i,#saludSeg .i{width:19px;height:19px}
+.nav button{width:48px;height:48px;border-radius:50%}
+.toast{border-radius:999px;padding-left:20px;padding-right:20px}
+#chatCard .chatM{border-radius:22px}#chatCard #chatEnv{border-radius:999px!important;align-self:center;min-height:46px;padding:0 20px}
+#mdCal,#mdMapaW,.mdDia{border-radius:32px!important}#mdMapa{border-radius:32px}.mdBtns button{border-radius:50%!important}
+.mapaWrap,.mapaWrap #mapa,#tyRadar{border-radius:28px}
+/* ----- cabecera ----- */
+.acciones{gap:9px;align-items:center}
+.refresh,#persBtn,.acciones .biciFab{width:48px!important;height:48px!important;min-width:48px!important;border-radius:50%!important;padding:0!important}#persBtn .i,.refresh .i{width:21px;height:21px}.acciones .biciFab .i{width:25px;height:25px}
+.acciones .biciFab.on{background:#2FA35A!important}
+.acciones .vivoBtn{min-height:54px;border-radius:999px;font-family:var(--tit);font-size:18px;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 86%,#fff),var(--acc))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 0 rgba(0,0,0,.3),0 8px 18px -8px rgba(var(--accRGB),.6)!important}
+body:not(.tab-hoy) .acciones .vivoBtn{display:none!important}
+.acciones .seg{flex:1 1 0;margin:0!important;min-width:0}.acciones .seg button{font-size:14.5px;min-height:42px}.acciones #subSeg:empty{display:none}
+body.tab-collares .acciones>button,body.tab-collares #persBtn{flex:1 1 0;width:auto!important;border-radius:999px!important}
+.acciones .seg button{flex:0 0 48px}.acciones .seg button.on{flex:1 1 auto}.acciones .seg button:not(.on) span{display:none}
+.biciFab b .conI{display:flex;gap:0}.biciFab b .i{width:26px;height:26px}
+.cab>.seg{margin:12px 0 4px}
+/* ----- barra de abajo ----- */
+.tabbar{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom)*.55 + 10px);height:var(--dock);padding:0 6px!important;border:0!important;border-radius:38px;align-items:center;background:var(--bar)!important;box-shadow:0 0 0 1px var(--line2),0 14px 30px rgba(0,0,0,.5)!important}
+body:not(.tab-directo):not(.mapaGrande):not(.lienzo):after{content:"";position:fixed;left:0;right:0;bottom:0;z-index:1390;height:calc(env(safe-area-inset-bottom)*.55 + 58px);background:linear-gradient(transparent,var(--bg) 55%);pointer-events:none}
+.tabbar button{height:62px;border-radius:30px;padding:0!important;justify-content:center;gap:4px;font-size:11px!important}.tabbar button .i{width:24px!important;height:24px!important}
+.tabbar button.on{background:var(--card2);color:var(--txt)}.tabbar button.on .i{color:var(--acc)}.tabbar button.on:before{display:none}
+.tabbar button.tabDir{flex:0 0 68px;height:68px;margin:-26px 4px 0;border-radius:50%;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 82%,#fff),var(--acc));color:var(--accTxt);box-shadow:0 0 0 6px var(--bg),inset 0 1px 0 rgba(255,255,255,.55),0 10px 20px -4px rgba(0,0,0,.5);font-size:10px!important;gap:1px}
+.tabbar button.tabDir .i,.tabbar button.tabDir.on .i{color:inherit;width:27px!important;height:27px!important}
+.tabbar button.tabDir.vivoOn{background:#E5484D;color:#fff}body.tab-directo .tabbar button.tabDir{box-shadow:0 0 0 4px var(--bar),0 0 0 6px var(--acc)}
+body.t-claro .tabDir{color:#fff!important}
+#persBanner{bottom:calc(env(safe-area-inset-bottom)*.55 + 104px)!important;border-radius:999px}
+/* ----- Hoy ----- */
+.hoyHero.esc{margin:6px 0 12px;border-radius:36px;height:min(72vw,310px);isolation:isolate}.escT{left:22px;top:18px}.escN{left:22px;bottom:16px}
+.hoyHero.esc .big{font-weight:700;letter-spacing:-2px}
+.pdg{gap:10px;margin:0;padding:0;background:none}
+.pd,.pd+.pd{background:var(--card)!important;border:0!important;border-radius:32px;padding:14px 14px 16px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.pd .n{width:100%;font-family:var(--tit);font-size:19px;margin:0 0 8px;display:flex;align-items:center}
+.pd .n .fi{margin-left:auto;width:32px;height:32px;padding:0;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--txt)}.pd .n .fi .i{width:16px;height:16px}
+.collar{position:relative;width:100%;max-width:146px;margin:0 auto 10px}.collar svg{display:block;width:100%;height:auto;overflow:visible}
+.collar circle{fill:none}.cP{stroke:var(--card2);stroke-width:14}.cH{stroke:var(--card);stroke-width:4;stroke-linecap:round;stroke-dasharray:0 13.09}.cL{stroke-width:14;stroke-linecap:round}.collar .cT{fill:#fff}
+.cIn{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.pd .v{font-size:32px;letter-spacing:-.5px;line-height:1}.pd .v small{display:block;font-size:13px;margin:2px 0 0;color:var(--sub);letter-spacing:0}
+.pd .z{justify-content:center;font-size:13px}.pd .pdF b{color:var(--txt);font-size:15px;font-family:var(--tit)}.pd .d{font-size:13px}
+.pd .spk{width:100%;height:34px;padding-top:10px}.pd .spk i{border-radius:4px}.pd .spkL{width:100%}
+.escPie{margin:10px 0 14px;padding:0;background:none;border:0;display:flex;flex-wrap:wrap;gap:8px}
+.escPie>div{margin:0!important;padding:9px 14px!important;border-radius:999px;background:var(--card)!important;display:flex!important;align-items:center;gap:7px;line-height:1.3}.escPie .hBat.mal{border-radius:22px;background:color-mix(in srgb,#FF6A5C 16%,var(--card))!important}.escPie .hEst{border-radius:22px}.escPie .i{width:17px;height:17px;flex:none}
+#saludoCard{padding:0 6px 2px;margin-bottom:12px}
+.planT{font-size:24px}.ln{border-radius:999px;height:34px}.lnS,.lnH{border-radius:999px}
+#dudaCard{border-left:0;box-shadow:inset 0 0 0 2px var(--acc)}
+/* ----- Llamar ----- */
+.lzFila3{gap:10px!important}.lzB,.lnzB{border-radius:26px!important;min-height:86px;font-family:var(--tit)!important;font-size:14.5px!important;font-weight:600!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:7px}
+.lnzB{flex:1;min-width:0}.lnzB:disabled{opacity:.4}.lzB .conI,.lnzB .conI{gap:0}.lzB .i,.lnzB .i{width:30px!important;height:30px!important}.lzB .i{color:#FFD65A}.lzB.pit .i{color:var(--txt)}.lzB.on{background:var(--acc)!important;color:var(--accTxt)!important}.lzB.on .i{color:inherit}
+/* ----- Directo ----- */
+body.tab-directo #vivo{bottom:0}
+.dirInicio{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom)*.55 + 106px)!important;border-radius:36px;padding:20px 18px 16px}
+body.tab-directo .vAbajo{bottom:calc(env(safe-area-inset-bottom)*.55 + 106px)}
+#rutasTab{bottom:calc(env(safe-area-inset-bottom)*.55 + 92px)}body.lienzo #rutasTab{bottom:0}
+.vHoja{border-radius:34px}.vTop{border-radius:30px}
+.diGo{border-radius:999px;min-height:60px;font-family:var(--tit);font-size:19px}.diEsc{border-radius:999px;min-height:50px}.diEsc .i{width:20px;height:20px}
+.vmini,.vcB{border-radius:50%!important;display:inline-flex;align-items:center;justify-content:center}.vmini{width:48px!important;height:48px!important;padding:0}.vmini .i{width:22px;height:22px}.vcB{width:40px!important;height:40px!important}.vcB .i{width:21px;height:21px}.vcB.on{background:var(--acc)!important;color:var(--accTxt)!important}
+.vmini .conI,.vcB .conI{gap:0}
+#vStop,#vPausa,#vivo .vHoja>button:not(.vAsa):not(.vDet){border-radius:999px!important}
+.vBotones{justify-content:space-between;align-items:center}.vmini,.vBotones .vact{flex:0 0 48px!important}
+.vBotones .vact{width:48px!important;min-width:48px;height:48px!important;border-radius:50%!important;padding:0!important;font-size:0!important;gap:0!important;justify-content:center;color:var(--acc)!important}.vBotones .vact .i{width:23px;height:23px;margin:0}
+body.tab-directo>.biciFab{right:14px!important;width:48px!important;min-width:48px!important;height:48px!important;padding:0!important;border-radius:50%!important;box-shadow:0 0 0 1px var(--line2),0 6px 14px rgba(0,0,0,.4)}
+.rModo,.rModo button{border-radius:999px!important}
+body.tab-paseos .acciones{gap:7px}body.tab-paseos .acciones .refresh,body.tab-paseos .acciones .biciFab{width:44px!important;height:44px!important;min-width:44px!important}body.tab-paseos .acciones .seg button{flex-basis:42px}body.tab-paseos .acciones .seg button.on{flex-basis:auto}
+body.t-claro .tabbar{box-shadow:0 0 0 1px rgba(20,40,60,.08),0 10px 24px -6px rgba(20,40,60,.28)!important}body.t-claro .acciones .vivoBtn{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 0 rgba(20,40,60,.2)!important}body.t-claro .tabbar button.tabDir{box-shadow:0 0 0 6px var(--bg),0 8px 16px -4px rgba(20,40,60,.35)}
+@media (max-width:350px){.tk{height:84px;padding:12px 11px 10px;border-radius:22px}.tk b{font-size:13px}.pd .v{font-size:26px}}
+@media (prefers-reduced-motion:reduce){.card.enHoja,#hojaT,#hojaF{animation:none}}
+`
 const CSS_FORMA = `
 /* ===== Forma y letra (valen para todos los temas) ===== */
 .temaG{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 14px}
@@ -6281,8 +6402,9 @@ function layout() {
     var e = $(id); if (!e) return;
     var i = orden.indexOf(id);
     e.style.display = i < 0 ? 'none' : '';
-    e.style.order = i < 0 ? 99 : i;
+    e.style.order = i < 0 ? 99 : i * 2;
   });
+  ordenTeclas(orden);
   if (TAB === 'hoy' && $('hoyFecha')) $('hoyFecha').textContent = mayus(HOY.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }));
 }
 
@@ -6407,9 +6529,9 @@ function pintarPerrosDia(r) {
   var pie = '', avisa = function (t, mal) { pie += '<div class="hBat' + (mal ? ' mal' : '') + '">' + t + '</div>'; };
   if (S.off === 0) { var bb = batBajas(); if (bb.length) avisa('Batería baja: ' + bb.join(' y ') + '. Cárgalo antes de salir.', true); }
   var est = kmEstimado(todos); if (est > km * 1.02 + 0.05) pie += '<div class="hEst">Con lo que el collar no ve sin directo, serían unos ' + fmt(est) + ' km.</div>';
-  try { var F0 = fiabDia(r.ia); if (F0.c !== 'n') pie += '<div class="hFiab" id="hFiab"><i class="fd ' + F0.c + '"></i>' + (F0.c === 'v' ? 'Datos fiables' : F0.c === 'a' ? 'Datos con alguna duda' : 'Datos dudosos') + ', ver por qué</div>'; } catch (e) {}
+  try { var F0 = fiabDia(r.ia); if (F0.c !== 'n') pie += '<div class="hFiab" id="hFiab"><i class="fd ' + F0.c + '"></i>' + (F0.c === 'v' ? 'Datos fiables' : F0.c === 'a' ? 'Datos con alguna duda' : 'Datos dudosos') + '</div>'; } catch (e) {}
   if (S.off === 0) { var C = textoCopia(); // v150: la copia, bien a la vista solo si algo va mal
-    if (C.err) avisa('La copia en iCloud ha fallado: mira Más.', true); else if (C.dias == null) avisa('Todavía no hay copia en iCloud.', true); else if (C.vieja) avisa('Hace ' + Math.floor(C.dias) + ' días que no se hace la copia en iCloud.', true); else avisa('Copia en iCloud al día, ' + haceTxt(C.t / 1000) + '.'); }
+    if (C.err) avisa('La copia en iCloud ha fallado: mira Más.', true); else if (C.dias == null) avisa('Todavía no hay copia en iCloud.', true); else if (C.vieja) avisa('Hace ' + Math.floor(C.dias) + ' días que no se hace la copia en iCloud.', true); else avisa(icoT('nube') + 'Copia en iCloud al día'); }
   var h = '<div class="hoyHero esc" data-mapa="todos">' + escena(ri, escHoraDe(r.ia)) + '<div class="escN">' + esc(escTitulo(parse(r.ia))) + '</div><div class="escT"><div class="l">' + et + '</div><div class="big">' + fmt(km) + '<small>km</small></div>' +
     '<div class="sub">' + (todos.length ? todos.length + (todos.length === 1 ? ' paseo, ' : ' paseos, ') + dur(sumaT(todos)) + ' en marcha' : 'Sin paseos todavía') + '</div></div></div><div class="pdg">';
   D.perros.forEach(function (p) {
@@ -6417,10 +6539,10 @@ function pintarPerrosDia(r) {
     var serie = [], mx = 0.1, d0 = parse(r.ia);
     for (var i = 6; i >= 0; i--) { var k = kmDia(p.id, iso(sumarDias(d0, -i))); serie.push(k); mx = Math.max(mx, k); }
     h += '<button class="pd' + (S.perro === p.id ? ' on' : '') + '" style="--c:' + p.color + '" data-p="' + p.id + '">' +
-      '<div class="n" data-ficha="' + p.id + '"><span class="dot" style="background:' + p.color + '"></span>' + esc(nomC(p)) + '<span class="fi">Ficha</span></div>' +
-      '<div class="v">' + fmt(sumaKm(l)) + '<small>km</small></div>' +
+      '<div class="n" data-ficha="' + p.id + '">' + esc(nomC(p)) + '<span class="fi" aria-label="Ficha">' + icoT('ficha') + '</span></div>' +
+      collarSvg(sumaKm(l) / metaPerro(p.id, r.ia), p.color, '<div class="v">' + fmt(sumaKm(l)) + '<small>km</small></div>') +
+      '<div class="z pdF">' + (function (v, o) { return v >= 2 ? '<b>' + fmt(v) + ' veces</b> ' + (o ? 'su objetivo' : 'lo normal') : '<b>' + Math.round(v * 100) + ' %</b> de ' + (o ? 'su objetivo' : 'lo normal'); })(sumaKm(l) / metaPerro(p.id, r.ia), objetivoDe(p.id)) + '</div>' +
       '<div class="d">' + (l.length ? l.length + (l.length === 1 ? ' paseo, ' : ' paseos, ') + dur(sumaT(l)) : 'Sin paseos') + '</div>' +
-      '<div class="z">' + (function (v, o) { return v >= 2 ? fmt(v) + ' veces ' + (o ? 'su objetivo' : 'lo que suele hacer') : Math.round(v * 100) + ' % de ' + (o ? 'su objetivo' : 'lo que suele hacer'); })(sumaKm(l) / metaPerro(p.id, r.ia), objetivoDe(p.id)) + '</div>' +
       (function () { try { var F = fiabDia(r.ia).p[p.id]; return F && F.c !== 'v' && F.c !== 'n' ? '<div class="z"><i class="fd ' + F.c + '"></i>' + esc(F.t[0]) + '</div>' : ''; } catch (e) { return ''; } })() +
       (function () { if (!(((D.usr || {}).avisos || {}).kmEst)) return ''; var e = kmEstimado(l), k = sumaKm(l); return e > k * 1.02 + 0.05 ? '<div class="z">≈ ' + fmt(e) + ' km estimados</div>' : ''; })() +
       (objetivoDe(p.id) ? '<div class="z">🎯 ' + fmt(Math.min(sumaKm(l), objetivoDe(p.id))) + ' de ' + fmt(objetivoDe(p.id)) + ' km' + (S.off === 0 && rachaDe(p.id) > 1 ? ' · 🔥 ' + rachaDe(p.id) + ' días seguidos' : '') + '</div>' : '') +
@@ -6433,7 +6555,7 @@ function pintarPerrosDia(r) {
   Array.prototype.forEach.call(c.querySelectorAll('.pd'), function (b) {
     b.onclick = function (ev) { if (ev && ev.target && ev.target.closest && ev.target.closest('[data-ficha]')) { abrirFicha(b.getAttribute('data-p')); return; } irMapaPerro(b.getAttribute('data-p')); };
   });
-  var hf = $('hFiab'); if (hf) hf.onclick = function (ev) { ev.stopPropagation(); var e = $('exCard'); if (e) { if (PLEG.exCard) { PLEG.exCard = false; try { localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); } catch (x) {} todo(); } e.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
+  var hf = $('hFiab'); if (hf) hf.onclick = function (ev) { ev.stopPropagation(); abreHoja('exCard'); };
 }
 
 // ---------- v110: ¿Cuadran los km? Lo fiable que es cada día, por perro ----------
@@ -6493,7 +6615,7 @@ function pintarExactitud() {
   var pr = ''; try { pr = htmlPruebaRec(); } catch (e) {}
   var rj = null, rjh = ''; try { rj = revisarJuntosHoy(); rjh = htmlRevJuntos(rj); } catch (e) {}
   c.innerHTML = rjh + sz + (h || '<div class="dim">Aún no hay paseos esta semana.</div>') + dv + cal + zs + pr +
-    '<div class="hpie" style="margin:8px 0 0">🟢 fiable · 🟡 alguna duda · 🔴 dudoso. Tractive no da sus km a otras apps: da los minutos que le ve activo, y aquí se comparan con el tiempo en marcha de los paseos. Los km nunca se cambian ni se igualan entre los dos: esto solo dice dónde mirar.</div>';
+    '<div class="hpie expl" style="margin:8px 0 0">🟢 fiable · 🟡 alguna duda · 🔴 dudoso. Tractive no da sus km a otras apps: da los minutos que le ve activo, y aquí se comparan con el tiempo en marcha de los paseos. Los km nunca se cambian ni se igualan entre los dos: esto solo dice dónde mirar.</div>';
   try { conectarZonasSug(c); } catch (e) {}
   try { conectarPruebaRec(c); } catch (e) {}
   var rb = $('exRevJ'); if (rb && rj) rb.onclick = function () {
@@ -6593,7 +6715,7 @@ function htmlPruebaRec() {
     var m = v.reduce(function (a, b) { return a + b; }, 0) / v.length, tend = v[v.length - 1] - v[0];
     return '<b>' + esc(nomC(p)) + '</b> suele contar un <b>' + Math.round(m * 100) + ' %</b> (' + v.length + ' pruebas)' + (tend <= -0.1 ? ' · ⚠️ va a peor' : tend >= 0.1 ? ' · va a mejor' : '');
   }).filter(Boolean).join('<br>') + '</div>';
-  return '<details class="dDet" id="prRec"><summary>📏 Probar con un recorrido medido</summary><div class="dim" style="font-size:12.5px;line-height:1.5">Haz un recorrido que sepas cuánto mide (por ejemplo, medido en el mapa) y escribe aquí los km de verdad. Se compara con el último paseo de cada uno.</div>' +
+  return '<details class="dDet" id="prRec"><summary>📏 Probar con un recorrido medido</summary><div class="dim expl" style="font-size:12.5px;line-height:1.5">Haz un recorrido que sepas cuánto mide (por ejemplo, medido en el mapa) y escribe aquí los km de verdad. Se compara con el último paseo de cada uno.</div>' +
     med + '<div class="ajHoras" style="margin:6px 0"><input id="prKm" type="number" inputmode="decimal" step="0.01" min="0.1" placeholder="km reales" style="width:110px"><button id="prBtn">Comparar</button></div><div id="prRes">' +
     l.map(function (x) { return '<div class="exM">' + esc(fechaCorta(x.dia)) + ' · real ' + fmt(x.real, 2) + ' km · ' + x.r.map(function (y) { var p = PERROS[y.id]; return (p ? esc(nomC(p)) : '?') + ' ' + fmt(y.km, 2) + ' (' + Math.round(y.km / x.real * 100) + ' %)'; }).join(' · ') + '</div>'; }).join('') + '</div></details>';
 }
@@ -8236,7 +8358,7 @@ function acercarAZona(mapaX, ll) {
 // Mapa de Recorridos: que llegue justo hasta la barra de abajo (antes se veía cortado)
 function ajustarAltoMapaRec() {
   var m = $('mapa'); if (!m || document.body.classList.contains('mapaGrande')) return;
-  var top = m.getBoundingClientRect().top + $('rRec').scrollTop, tb = document.querySelector('.tabbar'), abajo = tb ? tb.getBoundingClientRect().height : 70;
+  var top = m.getBoundingClientRect().top + $('rRec').scrollTop, tb = document.querySelector('.tabbar'), abajo = tb ? innerHeight - tb.getBoundingClientRect().top + 16 : 70;
   var h = Math.max(320, window.innerHeight - top - abajo - 16);
   m.style.setProperty('height', h + 'px', 'important');
   if (mapa) setTimeout(function () { mapa.invalidateSize(); }, 30);
@@ -8374,7 +8496,7 @@ function pintarLibro(r) {
   c.innerHTML = '<div class="libroTxt">📖 <b>' + mayus(parse(ayer).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })) + '.</b> ' + esc(textoDia(ayer)) + '</div>' +
     '<button class="ajGuardar" id="libroBtn" style="margin-top:12px">📕 Hacer el libro de ' + anio + ' (PDF)</button>' +
     '<button class="emMapa" id="wrapBtn2" style="margin-top:8px">🎁 Ver el resumen de ' + anio + '</button>' +
-    '<div class="hpie" style="margin:8px 0 0">Un diario de todo el año, día a día, con sus fotos, sus números y sus medallas. Para guardarlo de recuerdo.</div>';
+    '<div class="hpie expl" style="margin:8px 0 0">Un diario de todo el año, día a día, con sus fotos, sus números y sus medallas. Para guardarlo de recuerdo.</div>';
   $('wrapBtn2').onclick = function () { abrirWrap(anio); };
   $('libroBtn').onclick = function () {
     PDF_PEND = { nombre: 'Libro de Choco y Moa ' + anio + '.pdf', libro: anio };
@@ -8576,7 +8698,7 @@ function pintarDuelo(r) {
       DUELO_PRUEBAS.map(function (P, i) { var a = pg[i][0], b = pg[i][1]; return dueloFila(P[0], P[1], a, b, a > b ? 'gana' : (a === b ? 'emp' : ''), b > a ? 'gana' : (a === b ? 'emp' : '')); }).join('') + '</div>';
     if (R2.mejor[0] || R2.mejor[1]) h += '<div class="duT dim">Mejor racha (días seguidos): ' + esc(nomC(A)) + ' ' + nDias(R2.mejor[0]) + ' · ' + esc(nomC(B)) + ' ' + nDias(R2.mejor[1]) + '</div>';
   }
-  h += '<div class="hpie" style="margin:10px 0 0">Van juntos, así que menos de un 5 % de diferencia es empate: solo gana quien de verdad saca ventaja. Cuentan los paseos que suman (no el coche).</div>';
+  h += '<div class="hpie expl" style="margin:10px 0 0">Van juntos, así que menos de un 5 % de diferencia es empate: solo gana quien de verdad saca ventaja. Cuentan los paseos que suman (no el coche).</div>';
   c.innerHTML = h;
 }
 // ---------- Línea de vida (en la Cartilla) ----------
@@ -9086,7 +9208,7 @@ function pintarCarreras(r) {
       (punta ? '<div class="cmpR" style="grid-template-columns:1fr auto"><span>🚀 Velocidad punta</span><b>' + fmt(punta.velMax, 0) + ' km/h · ' + fechaCorta(punta.dia) + '</b></div>' : '') +
       (topD ? '<div class="cmpR" style="grid-template-columns:1fr auto"><span>📅 Día que más corrió</span><b>' + fechaCorta(topD) + ' · ' + fmtSeg(porDia[topD]) + '</b></div>' : '') +
       (sitios.length ? '<div class="cmpR" style="grid-template-columns:1fr auto"><span>📍 Donde más corre</span><b>' + sitios.map(esc).join(', ') + '</b></div>' : '') + '</div></div>';
-  }).join('') + '<div class="hpie" style="margin:8px 0 0">Cuenta los ratos seguidos a 15–40 km/h dentro de los paseos (sin el coche). Aproximado: depende de cada cuánto manda posición el collar.</div>';
+  }).join('') + '<div class="hpie expl" style="margin:8px 0 0">Cuenta los ratos seguidos a 15–40 km/h dentro de los paseos (sin el coche). Aproximado: depende de cada cuánto manda posición el collar.</div>';
 }
 // ---------- Carga y descanso: qué conviene hoy ----------
 function pintarCarga() {
@@ -9123,12 +9245,15 @@ document.addEventListener('click', function (e) {
   var t = e.target; if (!t || !t.closest) return;
   if (t.closest('button,input,select,a,textarea,label,.chips')) return;
   var h = t.closest('.card > h2'); if (!h) return;
-  var c = h.parentNode; if (!c || !c.id || c.id === 'mapaCard') return;
+  var c = h.parentNode; if (!c || !c.id || c.id === 'mapaCard' || HOJA === c.id) return;
   PLEG[c.id] = !PLEG[c.id]; if (!PLEG[c.id]) delete PLEG[c.id];
-  try { localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); } catch (er) {}
+  guardaPleg();
   c.classList.toggle('pleg', !!PLEG[c.id]);
   if (!PLEG[c.id] && PEND[c.id]) { var f = PEND[c.id]; delete PEND[c.id]; try { f(); } catch (er) {} }
 });
+// v181: la hoja abierta desde una tecla no cuenta como «desplegada» al guardar
+var HOJA = null;
+function guardaPleg() { try { var o = {}; Object.keys(PLEG).forEach(function (k) { if (PLEG[k]) o[k] = true; }); if (HOJA) o[HOJA] = true; localStorage.setItem('pp_pleg', JSON.stringify(o)); } catch (e) {} }
 // v107: más compacta (petición del usuario): las tarjetas secundarias empiezan plegadas (solo el título); con un toque se abren y se recuerda
 (function () { try { if (!localStorage.getItem('pp_pleg_v107')) { ['cargaCard', 'rutaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'temaCard', 'stravaCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v107', '1'); } } catch (e) {} })();
 // v149: Salud más clara (petición del usuario): arriba el resumen; el detalle (7 días, histórico, datos de los collares y las tarjetas de la cartilla) plegado
@@ -9138,6 +9263,8 @@ document.addEventListener('click', function (e) {
 // v151: el Histórico de Salud tenía el mismo id que «Últimos avisos» (Más): plegar uno plegaba el otro. Ahora histSalCard (plegado como pidió v149) y «Últimos avisos» vuelve a abrirse
 (function () { try { if (!localStorage.getItem('pp_pleg_v165')) { ['exCard', 'diaCard', 'notasCard', 'wrapCard', 'familiaCard', 'emCard', 'ajCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v165', '1'); } } catch (e) {} })();
 (function () { try { if (!localStorage.getItem('pp_pleg_v151')) { PLEG.histSalCard = true; delete PLEG.histCard; localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v151', '1'); } } catch (e) {} })();
+// v181 (petición del usuario: más teclas y menos texto): casi todo pasa a ser una tecla; lo que haya que mirar cada día sigue abierto
+(function () { try { if (!localStorage.getItem('pp_pleg_v181')) { ['tareasCard', 'dueloCard', 'postalCard', 'kmDeCard', 'exCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'wrapCard', 'ahoraCard', 'duelo2Card', 'semVsCard', 'vsCard', 'quienCard', 'habCard', 'carrCard', 'explCard', 'olfCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'recsCard', 'libroCard', 'aprCard', 'errCard', 'colCard', 'familiaCard', 'emCard', 'ajCard', 'temaCard', 'histCard', 'stravaCard', 'diagCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v181', '1'); } } catch (e) {} })();
 setTimeout(aplicarPleg, 0);
 // ---------- ¿Es de noche? (para el mapa del directo) ----------
 function esNocheP() {
@@ -9180,13 +9307,13 @@ function pintarFamilia() {
   c.innerHTML = '<div class="ajObj famF"><label><span>Tu nombre</span><input type="text" id="famYo" placeholder="David, Helenka…" value="' + esc(u.yoNombre || '') + '"><small>en este iPhone</small></label>' +
     '<label><span>Quién los pasea</span><input type="text" id="famLista" placeholder="David, Helenka" value="' + esc(fam) + '"><small>separados por comas</small></label></div>' +
     '<button class="ajGuardar" id="famGuardar">Guardar</button>' +
-    '<div class="famBloque"><b>📤 Pasarle la app a otra persona</b><div class="dim">Se abre el archivo para compartirlo (WhatsApp, AirDrop…) y las instrucciones quedan copiadas para pegarlas en el mensaje.</div><button class="emMapa" id="famApp">📤 Compartir la app</button></div>' +
+    '<div class="famBloque"><b>📤 Pasarle la app a otra persona</b><div class="dim expl">Se abre el archivo para compartirlo (WhatsApp, AirDrop…) y las instrucciones quedan copiadas para pegarlas en el mensaje.</div><button class="emMapa" id="famApp">📤 Compartir la app</button></div>' +
     '<div class="famBloque"><b>🔗 Datos en común</b><div class="dim">Cartilla, notas, gastos, fotos, marcas, rutas, tareas y quién los ha paseado. Estado: ' + est + '</div>' +
     '<ol class="famPasos"><li>En Archivos › iCloud Drive crea una carpeta (por ejemplo «Choco y Moa») y compártela con la otra persona (mantener pulsado › Compartir).</li><li>Cada uno, en Scriptable › Ajustes › <b>Marcadores de archivo</b>, añade esa carpeta con el nombre <b>Perros</b>.</li><li>Pulsa «Sincronizar ahora». Desde entonces se sincroniza solo cada vez que la app se actualiza.</li></ol>' +
     '<button class="emMapa" id="famSinc">🔄 Sincronizar ahora</button></div>' +
     '<button class="emMapa" id="famGuia" style="margin-top:12px">👋 Ver la guía de bienvenida</button>' +
     '<div class="famBloque"><b>🗣 Siri y widget de tareas</b><ol class="famPasos"><li>En Atajos crea un atajo llamado <b>Comida hecha</b> con la acción de Scriptable «Ejecutar script»: PASEOS PERROS, parámetro <b>comida hecha</b> y «Ejecutar en la app» apagado. Di «Oye Siri, comida hecha».</li><li>Otro llamado <b>Han comido</b> con el parámetro <b>¿han comido?</b>: Siri te dice si alguien las ha marcado y quién.</li><li><b>Empezar el paseo con la voz:</b> atajo llamado <b>Empieza el paseo</b> con «Ejecutar script» PASEOS PERROS, parámetro <b>paseo</b> y «Ejecutar en la app» <b>encendido</b>. Di «Oye Siri, empieza el paseo».</li><li><b>Dónde están:</b> atajo llamado <b>Dónde están los perros</b> con el parámetro <b>donde</b> y «Ejecutar en la app» apagado. Siri te dice a cuántos metros y hacia dónde está cada uno.</li><li>Sirve para cualquier tarea: «pastilla hecha», «paseo noche hecho», «tareas».</li><li>Widget: añade un widget de Scriptable (también en la pantalla de bloqueo) con este script y escribe <b>tareas</b> en «Parameter».</li></ol></div>' +
-    '<div class="hpie" style="margin:8px 0 0">Los avisos entre vosotros («Helenka ha empezado un paseo») llegan cuando la app del otro se actualiza, así que pueden tardar unos minutos.</div>';
+    '<div class="hpie expl" style="margin:8px 0 0">Los avisos entre vosotros («Helenka ha empezado un paseo») llegan cuando la app del otro se actualiza, así que pueden tardar unos minutos.</div>';
   $('famGuardar').onclick = function () {
     var yo = $('famYo').value.trim(), lista = $('famLista').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
     if (yo && lista.indexOf(yo) < 0) lista.unshift(yo);
@@ -9608,7 +9735,7 @@ var GUIA = [
   ['🧭', 'Seis pestañas', '<b>Hoy</b>: lo del día y las tareas. <b>Actividad</b>: paseos por día, semana, mes o año. <b>Directo</b>: el paseo en vivo. <b>Llamar</b>: luz, pitido y encontrarlos. <b>Salud</b>: descanso y cartilla. <b>Más</b>: collares, familia y ajustes.'],
   ['👤', '¿Quién eres?', 'Escribe tu nombre: así los paseos y las tareas se apuntan a quien los hace.<input id="guiaNom" class="guiaIn" placeholder="Tu nombre">'],
   ['🔗', 'Datos en común', 'Si compartís los perros, en Más › Familia está cómo conectar una carpeta de iCloud: la cartilla, las notas y las tareas se verán en los dos móviles.'],
-  ['✅', '¡Listo!', 'Toca el título de cualquier tarjeta para plegarla. Y si algo no va, en Más › Comprobación de datos hay una revisión a fondo de cada collar.']
+  ['✅', '¡Listo!', 'Cada tecla abre lo suyo desde abajo; con la chincheta la dejas fija en la pantalla. Y si algo no va, en Más › Comprobación de datos hay una revisión a fondo de cada collar.']
 ];
 var GI = 0;
 function abrirGuia() { GI = 0; $('guia').classList.add('on'); pintarGuia(); }
@@ -9663,7 +9790,7 @@ function pintarDiario(r) {
   });
   $('diaSub').textContent = 'sin directo';
   h = '<div class="libroTxt">📖 ' + esc(textoDia(r.ia)) + '</div>' + h;
-  c.innerHTML = h + '<div class="pie" style="text-align:left;margin-top:8px">Sale de las posiciones que mandan los collares aunque no actives el directo. Los ratos quietos de más de 10 min se apuntan con el sitio (el iPhone busca qué hay allí: un bar, una calle…).</div>';
+  c.innerHTML = h + '<div class="pie expl" style="text-align:left;margin-top:8px">Sale de las posiciones que mandan los collares aunque no actives el directo. Los ratos quietos de más de 10 min se apuntan con el sitio (el iPhone busca qué hay allí: un bar, una calle…).</div>';
   Array.prototype.forEach.call(c.querySelectorAll('[data-foto]'), function (b) { b.onclick = function (e) { e.stopPropagation(); pedirFoto(b.getAttribute('data-foto')); }; });
   Array.prototype.forEach.call(c.querySelectorAll('[data-ver]'), function (b) { b.onclick = function (e) { e.stopPropagation(); verFoto(b.getAttribute('data-clave'), b.getAttribute('data-ver')); }; });
   Array.prototype.forEach.call(c.querySelectorAll('.dDet'), function (d) { d.addEventListener('toggle', function () { DIA_AB[d.getAttribute('data-dp')] = d.open; }); });
@@ -12360,7 +12487,7 @@ function pintarStrava() {
   var e = D.strava || { con: 0 };
   if (e.con) {
     $('stravaSub').textContent = 'conectado';
-    c.innerHTML = '<div class="stOk">✅ Conectado' + (e.nombre ? ' como <b>' + esc(e.nombre) + '</b>' : '') + '</div><div class="dim" style="margin:6px 0 10px;line-height:1.45">Cada paseo que suma se sube solo como «Caminata» (o «Bici») un rato después de terminar. Si van juntos, una sola actividad con los dos.' + (e.n ? ' Llevas <b>' + e.n + '</b> subidos.' : '') + (e.err ? '<br><span style="color:#FF8A73">Último problema: ' + esc(e.err) + '</span>' : '') + '</div>'
+    c.innerHTML = '<div class="stOk">✅ Conectado' + (e.nombre ? ' como <b>' + esc(e.nombre) + '</b>' : '') + '</div><div class="dim expl" style="margin:6px 0 10px;line-height:1.45">Cada paseo que suma se sube solo como «Caminata» (o «Bici») un rato después de terminar. Si van juntos, una sola actividad con los dos.' + (e.n ? ' Llevas <b>' + e.n + '</b> subidos.' : '') + (e.err ? '<br><span style="color:#FF8A73">Último problema: ' + esc(e.err) + '</span>' : '') + '</div>'
       + '<div class="rFila"><button class="chip" id="stYa">⬆️ Subir ahora</button><button class="chip" id="stSalir">Desconectar</button></div>';
     if ((e.malos || []).length) {
       var dv = document.createElement('div'); dv.id = 'stMalos'; dv.style.cssText = 'margin-top:14px;line-height:1.45';
@@ -12518,8 +12645,8 @@ function aplicarOrdenTabs() {
 // (antes saltaba de golpe al levantar el dedo). Desde el borde (32 px) funciona también encima de un mapa.
 (function () {
   var sx = 0, sy = 0, st = 0, lx = 0, lt = 0, modo = 0, borde = false, sig = null, conts = [], ancho = 1, vel = 0;
-  var FUERA = { cab: 1, tabbar: 1, toast: 1, biciFab: 1, repaso: 1, guia: 1, wrap: 1, fotoOv: 1, pdfOv: 1, infSheet: 1, evSheet: 1, otroVivo: 1, ofrece: 1, navSel: 1, persBanner: 1, fotoIn: 1, sheet: 1 };
-  function enMenu(el) { for (var n = el; n && n !== document.body; n = n.parentNode) { if (n.id === 'navSel' || n.id === 'sheet' || n.id === 'guia' || n.id === 'wrap' || n.id === 'persBanner' || n.id === 'infSheet' || n.id === 'evSheet' || (n.classList && n.classList.contains('tabbar'))) return true; } return false; }
+  var FUERA = { cab: 1, tabbar: 1, toast: 1, biciFab: 1, repaso: 1, guia: 1, wrap: 1, fotoOv: 1, pdfOv: 1, infSheet: 1, evSheet: 1, otroVivo: 1, ofrece: 1, navSel: 1, persBanner: 1, fotoIn: 1, sheet: 1, hojaF: 1, hojaT: 1 };
+  function enMenu(el) { for (var n = el; n && n !== document.body; n = n.parentNode) { if (n.id === 'navSel' || n.id === 'hojaT' || n.id === 'hojaF' || (n.classList && n.classList.contains('enHoja')) || n.id === 'sheet' || n.id === 'guia' || n.id === 'wrap' || n.id === 'persBanner' || n.id === 'infSheet' || n.id === 'evSheet' || (n.classList && n.classList.contains('tabbar'))) return true; } return false; }
   function esMapa(el) { for (var n = el; n && n !== document.body; n = n.parentNode) if (n.classList && n.classList.contains('leaflet-container')) return true; return false; }
   function bloquea(el) {
     for (var n = el; n && n !== document.body; n = n.parentNode) {
@@ -12597,13 +12724,14 @@ function pintarSubSeg(t) {
   var c = $('subSeg');
   if (!c) { var top = document.querySelector('.cab .top'); if (!top || !top.parentNode) return; c = document.createElement('div'); c.id = 'subSeg'; c.className = 'seg'; top.parentNode.insertBefore(c, top.nextSibling); }
   var g = null; SUBSEG.forEach(function (x) { if (x.some(function (y) { return y[0] === t || (t === 'rutas' && y[0] === 'mapa'); })) g = x; });
-  if (!g || t === 'directo') { c.innerHTML = ''; return; } // el directo es el mapa a pantalla completa: ahí va el botón «¿Se ha escapado?»
-  c.innerHTML = g.map(function (y) { return '<button data-sub2="' + y[0] + '"' + (y[0] === t || (t === 'rutas' && y[0] === 'mapa') ? ' class="on"' : '') + '>' + y[1] + '</button>'; }).join('');
+  colocaSeg(t); if (!g || t === 'directo') { c.innerHTML = ''; return; } // el directo es el mapa a pantalla completa: ahí va el botón «¿Se ha escapado?»
+  c.innerHTML = g.map(function (y) { return '<button data-sub2="' + y[0] + '"' + (y[0] === t || (t === 'rutas' && y[0] === 'mapa') ? ' class="on"' : '') + '>' + icoT(y[0]) + '<span>' + y[1] + '</span></button>'; }).join('');
   Array.prototype.forEach.call(c.querySelectorAll('button'), function (b) { b.onclick = function () { irTab(b.getAttribute('data-sub2')); }; });
 }
-function colocaBici(t) { var b = $('biciFab'), a = document.querySelector('.cab .acciones'); if (!b || !a) return; if (t === 'directo') document.body.appendChild(b); else if (b.parentNode !== a) a.insertBefore(b, $('persBtn')); }
+function colocaBici(t) { var b = $('biciFab'), a = document.querySelector('.cab .acciones'); if (!b || !a) return; colocaSeg(t); if (t === 'directo') document.body.appendChild(b); else if (b.parentNode !== a) a.insertBefore(b, $('persBtn')); }
 setTimeout(function () { colocaBici(TAB); }, 0);
 function irTab(t, mantener) {
+  try { cierraHoja(true); } catch (e) {}
   if (t === 'salud') t = SALUD_SUB || 'descanso';
   if (t === 'descanso' || t === 'cartilla') SALUD_SUB = t;
   if (t === 'llamar') activarBrujula();
@@ -12933,11 +13061,11 @@ function pintarAjustes() {
     '<div class="ajFila"><span><b>Tema de la app</b><em>Colores</em></span></div><div class="ajHoras">' + [['', 'Noche'], ['bosque', 'Bosque'], ['lobo', 'Lobo'], ['atardecer', 'Atardecer']].map(function (t) { return '<button data-tema="' + t[0] + '"' + (((D.usr || {}).tema || '') === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>' +
     sw('calendario', 'Paseos en el Calendario', 'Cada paseo aparece en un calendario «Paseos perros» del iPhone') +
     '<div class="ajFila"><span><b>Tu teléfono</b><em>Sale en el cartel si se pierde un perro</em></span></div><div class="cAdd" style="margin:-4px 0 6px"><input id="ajTel" type="tel" placeholder="600 000 000" value="' + esc((D.usr || {}).telefono || '') + '"></div>' +
-    '<div class="dim" style="margin:10px 0 12px;line-height:1.45">Los avisos se comprueban cada vez que se ejecuta el script: al abrir la app, al refrescarse el widget o con la automatización de Atajos.</div>' +
+    '<div class="dim expl" style="margin:10px 0 12px;line-height:1.45">Los avisos se comprueban cada vez que se ejecuta el script: al abrir la app, al refrescarse el widget o con la automatización de Atajos.</div>' +
     '<button class="ajGuardar" id="ajGuardar">Guardar</button>' +
     '<div class="ajFila" style="margin-top:14px"><span><b>Copia de seguridad</b><em id="copiaTxt">' + ((D.copia || {}).ok ? 'Última copia: ' + haceTxt(D.copia.ok / 1000) : 'Aún no hay copia') + ' · se hace sola en iCloud Drive › Scriptable › Copia paseos al abrir la app, y además se guarda una de cada día (las de los últimos 14 días) en la carpeta «Diarias», por si algo se estropea</em></span></div>' +
     '<div class="ajHoras"><button id="cpHacer">Hacer copia ahora</button><button id="cpProbar">Comprobar copia</button><button id="cpRest">Restaurar copia</button></div>' +
-    '<div class="dim" style="line-height:1.45">Se guarda en iCloud Drive › Scriptable › Copia paseos: historial, correcciones, cartilla, lugares y ajustes. Si cambias de iPhone, instala el script y pulsa «Restaurar copia».</div>';
+    '<div class="dim expl" style="line-height:1.45">Se guarda en iCloud Drive › Scriptable › Copia paseos: historial, correcciones, cartilla, lugares y ajustes. Si cambias de iPhone, instala el script y pulsa «Restaurar copia».</div>';
   $('aj').innerHTML = h;
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-obj]'), function (i) { i.oninput = function () { var v = parseFloat(String(i.value).replace(',', '.')); if (v > 0) AJ.objetivo[i.getAttribute('data-obj')] = v; else delete AJ.objetivo[i.getAttribute('data-obj')]; }; });
   Array.prototype.forEach.call($('aj').querySelectorAll('[data-sw]'), function (b) { b.onclick = function () { var k = b.getAttribute('data-sw'); a[k] = !a[k]; pintarAjustes(); }; });
@@ -13059,7 +13187,7 @@ function pintarCartilla() {
       var e = esperado(ultP.d), dif = (ultP.kg - e) / e;
       creci += '<div class="hpie" style="margin:8px 0 0">Con ' + Math.round(meses) + ' meses lo normal sería unos <b>' + fmt(e * 0.9, 1) + '–' + fmt(e * 1.1, 1) + ' kg</b>; pesa ' + fmt(ultP.kg, 1) + ' kg ' + (Math.abs(dif) <= 0.1 ? '✅ va bien.' : (dif > 0 ? '(algo por encima).' : '(algo por debajo).')) + ' Línea discontinua: lo esperado. Es orientativo y depende de la raza; tu veterinario es quien mejor lo valora.</div>' +
         '<div class="hpie" style="margin:6px 0 0">Mientras crece (hasta los 12–18 meses), mejor paseos moderados y que corra y juegue a su ritmo, sin carreras largas forzadas ni muchos saltos.</div>';
-    } else creci += '<div class="dim" style="margin-top:6px">Pon el peso que tendrá de adulto (pregúntaselo a tu veterinario) y verás si su peso va bien para su edad.</div>';
+    } else creci += '<div class="dim expl" style="margin-top:6px">Pon el peso que tendrá de adulto (pregúntaselo a tu veterinario) y verás si su peso va bien para su edad.</div>';
   }
   var ult = ultPeso[ultPeso.length - 1];
   var perfil = fotosDe('perfil|' + CPERRO), fp = perfil[perfil.length - 1];
@@ -13089,7 +13217,7 @@ function pintarCartilla() {
     '<div class="cAdd"><input id="coN" placeholder="Pienso (marca)" value="' + esc(co.nombre || '') + '"></div>' +
     '<div class="cAdd"><input id="coG" type="number" inputmode="numeric" placeholder="gramos al día" value="' + (co.gramos || '') + '"><input id="coS" type="number" inputmode="decimal" placeholder="saco (kg)" value="' + (co.saco || '') + '"></div>' +
     '<div class="cAdd"><label class="cLbl">Saco abierto el</label><input id="coA" type="date" value="' + (co.abierto || hoyIso()) + '"><button id="coOk">Guardar</button></div>' +
-    '<div class="dim" style="margin-top:6px">Te aviso 5 días antes de que se acabe el saco. Cuando abras uno nuevo, cambia la fecha.</div></div>';
+    '<div class="dim expl" style="margin-top:6px">Te aviso 5 días antes de que se acabe el saco. Cuando abras uno nuevo, cambia la fecha.</div></div>';
   // Gastos
   var g = c.gastos || [], esteMes = hoyIso().slice(0, 7), esteAnio = hoyIso().slice(0, 4);
   var totM = g.filter(function (x) { return x.f.slice(0, 7) === esteMes; }).reduce(function (a, x) { return a + x.e; }, 0), totA = g.filter(function (x) { return x.f.slice(0, 4) === esteAnio; }).reduce(function (a, x) { return a + x.e; }, 0);
@@ -14128,7 +14256,7 @@ function pintarTema() {
   c.innerHTML = '<div class="temaL">Tema</div><div class="temaG">' + Object.keys(TEMAS).map(function (k) { var v = TEMAS[k].v; return '<button class="temaB' + (a.t === k ? ' on' : '') + '" data-tt="' + k + '"><div class="temaP" style="background:' + v.bg + '"><i style="background:' + v.card + '"></i><i style="background:' + v.card + ';width:70%"></i><em style="background:' + v.acc + '"></em></div><b>' + TEMAS[k].n + '</b></button>'; }).join('') + '</div>' +
     '<div class="temaL">Forma</div><div class="temaS">' + Object.keys(FORMAS).map(function (k) { return '<button class="' + (a.f === k ? 'on' : '') + '" data-tf="' + k + '">' + svgF[k] + FORMAS[k] + '</button>'; }).join('') + '</div>' +
     '<div class="temaL">Letra</div><div class="temaS">' + Object.keys(LETRAS).map(function (k) { return '<button class="' + (a.l === k ? 'on' : '') + '" data-tl="' + k + '"><span class="lt" style="font-family:' + fam[k] + ';font-size:22px;font-weight:800">Aa</span>' + LETRAS[k] + '</button>'; }).join('') + '</div>' +
-    '<div class="dim">Se guarda en este iPhone y se aplica cada vez que abres la app.</div>';
+    '<div class="dim expl">Se guarda en este iPhone y se aplica cada vez que abres la app.</div>';
   Array.prototype.forEach.call(c.querySelectorAll('button'), function (b) {
     b.onclick = function () {
       var n = temaActual();
@@ -14140,6 +14268,166 @@ function pintarTema() {
     };
   });
 }
+
+// ---------- v181: Cuadro de mandos: teclas, hojas, iconos y explicaciones ----------
+// Cada tarjeta plegada es una tecla con su dibujo y, si la tiene, su cifra de ahora. Al tocarla, la MISMA tarjeta sube como hoja
+// desde abajo (no se copia ni se mueve: solo cambia de clase, así todo lo que tiene dentro sigue funcionando).
+var IT = {
+  hoy: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M2.5 12h2M19.5 12h2M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  tiempo: '<path d="M7.5 18.5h9.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 7.500 18.5z"/>',
+  paseos: ICO.paw, mapa: '<path d="M9 4 3.500 6.500v13l5.500-2.500 6 2.500 5.500-2.500V4L15 6.500z"/><path d="M9 4v13M15 6.500v13"/>',
+  llamar: '<path d="M6 9.500a6 6 0 0 1 12 0c0 4 2 5 2 6.500H4c0-1.500 2-2.500 2-6.500z"/><path d="M10 19.500a2 2 0 0 0 4 0"/>',
+  directo: '<path d="M12 21s-7-6.200-7-11.500a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', abajo: '<path d="m5 9 7 7 7-7"/>', ficha: '<path d="m9 5 7 7-7 7"/>', nube: '<path d="M7.500 18.500h9.500a4 4 0 0 0 .4-8 6 6 0 0 0-11.500 1.600A3.300 3.300 0 0 0 7.500 18.500z"/><path d="m9.500 13.500 2 2 3.500-3.500"/>',
+  tareas: '<path d="m4 6.500 1.500 1.500L8 5M4 16.500 5.500 18 8 15M12 7h8M12 17h8"/>', copa: ICO.trophy, foto: '<rect x="3" y="5" width="18" height="14" rx="4"/><path d="m4 16 4.500-4.500 4 4 2.500-2.500 5 4.500"/><circle cx="15.500" cy="9.500" r="1.300"/>',
+  regla: '<rect x="2.500" y="8" width="19" height="8" rx="2.500"/><path d="M7 8v3M11 8v4M15 8v3M19 8v2"/>', escudo: '<path d="M12 3l7.500 2.800V11c0 5-3.200 8.300-7.500 10-4.300-1.700-7.500-5-7.500-10V5.800z"/><path d="m8.800 11.800 2.300 2.300 4.200-4.400"/>',
+  pila: '<rect x="3" y="7.500" width="15.500" height="9" rx="3"/><path d="M21.500 10.500v3M6.500 10.500v3M10 10.500v3"/>', reloj: ICO.clock, ruta: ICO.route, dia: '<path d="M4 12h3l2.500-7 5 14 2.500-7h3"/>',
+  nota: '<path d="M6 3.500h8.500L19 8v12.500H6a1.500 1.500 0 0 1-1.500-1.500V5A1.500 1.500 0 0 1 6 3.500z"/><path d="M8.500 12h7M8.500 16h4.500M14 3.500V8.500h5"/>', recuerdo: '<path d="M4 12a8 8 0 1 0 2.600-5.900L4 8.500"/><path d="M4 4v4.500h4.500M12 8v4.500l3 1.800"/>',
+  tend: '<path d="m3.500 16.500 6-6 4 4 7-7.500"/><path d="M15.500 7h5v5"/>', apuesta: '<circle cx="12" cy="12" r="8.500"/><path d="M9.600 9.600a2.500 2.500 0 1 1 3.400 2.500c-.8.4-1 .9-1 1.700M12 16.600h.01"/>', regalo: '<rect x="4" y="11" width="16" height="9.500" rx="2"/><path d="M3 7.500h18V11H3zM12 7.500v13M12 7.500C9 7.500 7 6.500 7 5s3.500-2.500 5 2.500C13.500 2.500 17 3.500 17 5s-2 2.500-5 2.500z"/>',
+  donde: '<path d="M12 21s-7-6.200-7-11.500a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', compara: '<path d="M8 4 4 8l4 4M4 8h12M16 12l4 4-4 4M20 16H8"/>', cal: ICO.cal, gente: '<circle cx="9" cy="8.500" r="3.200"/><path d="M3 19.500c.4-3.500 2.700-5.500 6-5.500s5.600 2 6 5.500M15.500 5.700a3 3 0 0 1 0 5.600M17.500 14.300c2 .7 3.200 2.500 3.500 5.200"/>',
+  corre: ICO.run, brujula: '<circle cx="12" cy="12" r="9"/><path d="m15.500 8.500-2 5-5 2 2-5z"/>', nariz: '<path d="M4 9.500C4 6 7.500 4.500 12 4.500S20 6 20 9.500c0 3-2.500 5-5.500 5h-5c-3 0-5.500-2-5.500-5z"/><path d="M8.500 9.500h.01M15.500 9.500h.01M12 14.500V19M8.500 19.500h7"/>',
+  medalla: '<circle cx="12" cy="15" r="5.500"/><path d="M9 10 6 3.500M15 10l3-6.500M10.500 3.500 12 7l1.500-3.500"/>', estrella: '<path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z"/>', sitio: '<path d="M4 20.500V10l8-6 8 6v10.500zM9.500 20.500v-6h5v6"/>', yo: '<circle cx="12" cy="7.500" r="3.500"/><path d="M5 20.500c.5-4.500 3-7 7-7s6.500 2.500 7 7"/>',
+  record: '<path d="M4 20V13h4.500v7M9.700 20V5h4.600v15M15.500 20v-9H20v9M3 20.500h18"/>', libro: '<path d="M12 6.500C10 5 7 4.500 3.500 5v13.500c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500V20"/>',
+  salud: '<path d="M12 20s-7.500-4.500-7.500-10.200A4.200 4.200 0 0 1 12 7.200a4.200 4.200 0 0 1 7.500 2.600C19.500 15.500 12 20 12 20z"/>', descanso: ICO.moon, cartilla: '<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4V2.800h6V4M12 9v6M9 12h6"/>', chart: '<path d="M4 20V4M4 20h16M8.500 16.500v-4M12.500 16.500V8M16.500 16.500v-6"/>',
+  vacuna: '<path d="m14 4 6 6M17 7l-8.500 8.500-3.500.500.500-3.500L14 4M5 19l-2 2M10.500 9.500l2 2"/>', pastilla: '<rect x="2.700" y="8" width="18.600" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="m9.200 9.200 5.600 5.600"/>', comida: '<path d="M3 12h18c0 4-2.500 7.500-6 7.500H9C5.500 19.500 3 16 3 12zM7.500 9c0-2 1-2.500 1-4.500M12 9c0-2 1-2.500 1-4.500M16.500 9c0-2 1-2.500 1-4.500"/>', euro: '<circle cx="12" cy="12" r="9"/><path d="M15.500 8.500A4.500 4.500 0 1 0 15.500 15.500M7.500 11h5.500M7.500 13.500h5"/>',
+  tel: '<path d="M6.500 3.500 9.500 4l1 4-2 1.500c1 2.500 3 4.500 5.500 5.500l1.500-2 4 1 .5 3c0 2-1.500 3.500-3.500 3.500C9.500 20.500 3.500 14.500 3.500 7.500c0-2 1.300-3.700 3-4z"/>', vida: '<path d="M6 3.500v17"/><circle cx="6" cy="7" r="2"/><circle cx="6" cy="16" r="2"/><path d="M11 7h9M11 16h6"/>', peso: '<rect x="4" y="4" width="16" height="16.500" rx="4.500"/><path d="M8 9.500a5.500 5.500 0 0 1 8 0l-2.500 2h-3z"/>',
+  cerebro: '<path d="M12 5a3 3 0 0 0-5.600 1.200A3.300 3.300 0 0 0 4.500 11a3.300 3.300 0 0 0 1.700 5A3.200 3.200 0 0 0 12 18zM12 5a3 3 0 0 1 5.600 1.200 3.300 3.300 0 0 1 1.900 4.800 3.300 3.300 0 0 1-1.700 5A3.200 3.200 0 0 1 12 18z"/>', chat: '<path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 4V16A2.500 2.500 0 0 1 4 13.500z"/>', llave: '<path d="M14.500 6.500a4 4 0 0 1 5-1l-3 3 1 2 2 1 2-2.500a4.500 4.500 0 0 1-6.500 5L8.500 20A2.100 2.100 0 0 1 5.500 17L12 10.500a4.500 4.500 0 0 1 2.500-4z"/>',
+  sos: '<path d="M12 3.500 21.500 20h-19zM12 10v4.500M12 17.300h.01"/>', diana: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', paleta: '<path d="M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.700-2.200-.4-1.600.5-2.800 2.300-2.800H18a3 3 0 0 0 3-3.500C20.300 7 16.500 3 12 3z"/><path d="M7.500 12h.01M9.500 7.800h.01M14.500 7.800h.01"/>', aviso: '<path d="M4 7.500A2.500 2.500 0 0 1 6.500 5h11A2.500 2.500 0 0 1 20 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 16.500zM4.500 8l7.500 5.500L19.500 8"/>', subir: '<path d="M12 16V4M7 9l5-5 5 5M4 16v2.500A1.500 1.500 0 0 0 5.500 20h13a1.500 1.500 0 0 0 1.500-1.500V16"/>',
+  bajar: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>', collar: '<path d="M8 5.200A8 8 0 1 0 16 5.200"/><circle cx="12" cy="19.500" r="2.500"/>', lupa: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>', punto: '<rect x="4" y="4" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="2"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="2"/>',
+  luz: '<path d="M9 17.500c0-2-3-3.500-3-7.500a6 6 0 0 1 12 0c0 4-3 5.500-3 7.500zM9.500 21h5"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.700h.01"/>', chincheta: '<path d="M8.500 3.500h7l-1 6 3 3.500h-11l3-3.500zM12 13v7.500"/>', lapiz: '<path d="M16.500 3.700a2.100 2.100 0 0 1 3 3L7.500 18.700l-4 1 1-4z"/>', papelera: '<path d="M4.500 7h15M9.500 7V4h5v3M6.500 7l1 13h9l1-13M10.500 11v5M13.500 11v5"/>', coche: ICO.car, tijera: '<circle cx="6" cy="6.500" r="2.500"/><circle cx="6" cy="17.500" r="2.500"/><path d="M8 8l12 9M8 16 20 7"/>', atras: ICO.undo, vuelve: '<path d="M21 12a9 9 0 1 1-2.640-6.360L21 8M21 3v5h-5"/>', camara: '<path d="M4 8h3.500L9 5.500h6L16.500 8H20a1 1 0 0 1 1 1v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.300" r="3.500"/>', play: '<path fill="currentColor" d="M8 5.500v13l10.500-6.500z"/>', pausa: '<path d="M9 5.500v13M15 5.500v13" stroke-width="3.200"/>', disco: '<path d="M5 4h11l3.500 3.500V20H5zM8.500 4v5h6V4M8.500 20v-6h7v6"/>', rayo: ICO.bolt, gota: '<path d="M12 3.500c4 5 6 7.700 6 10.500a6 6 0 0 1-12 0c0-2.800 2-5.500 6-10.500z"/>', ampliar: '<path d="M14.500 4H20v5.500M9.500 20H4v-5.500M20 4l-7 7M4 20l7-7"/>', micro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>', bandera: '<path d="M6 21V4M6 5h12l-2.500 4L18 13H6"/>', ojo: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>', llavin: '<circle cx="8" cy="15.500" r="4"/><path d="m11 12.500 8.500-8.500M16 7.500l3 3"/>', copiar: '<rect x="8.500" y="8.500" width="12" height="12" rx="3"/><path d="M15.500 5.500a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/>', fuego: '<path d="M12 3c.5 4 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2.500 1.500-3.500 2-5.500 1 .5 1.700 1.300 2 2.500C12 9 12.500 6 12 3z"/>', bici: '<circle cx="6" cy="15.500" r="4"/><circle cx="18" cy="15.500" r="4"/><path d="M6 15.500 9.500 8h6l2.500 7.500M9.500 8 12 15.500l3.500-7.500M8 8h3M15.500 8l-.7-2.500h2.700"/>'
+};
+function icoT(n) { return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IT[n] || IT.punto) + '</svg>'; }
+// id de la tarjeta → [dibujo, nombre corto]
+var TK = {
+  tareasCard: ['tareas', 'Tareas'], dueloCard: ['copa', 'Duelo'], duelo2Card: ['copa', 'Duelo'], ahoraCard: ['donde', 'Dónde están'], exCard: ['escudo', '¿Cuadran?'], kmDeCard: ['regla', 'Los km'], postalCard: ['foto', 'Postales'], diaCard: ['dia', 'El día'], notasCard: ['nota', 'Notas'], cargaCard: ['pila', 'Carga'], rutaCard: ['ruta', 'Una ruta'], apuCard: ['apuesta', 'Apuesta'], recuerdoCard: ['recuerdo', 'Recuerdo'], tendCard: ['tend', 'Tendencias'], wrapCard: ['regalo', 'Vuestro año'], raroCard: ['salud', 'Aviso'], planCard: ['cal', 'El plan'], dudaCard: ['apuesta', 'Duda'],
+  grafDiaCard: ['chart', 'Por horas'], paseosCard: ['paseos', 'Paseos'], grafCard: ['chart', 'Kilómetros'], diasCard: ['cal', 'Días'], revCard: ['lupa', 'Revisar'], vsCard: ['recuerdo', 'Hace un año'], semVsCard: ['compara', 'Semanas'], quienCard: ['gente', 'Quién sale'], habCard: ['reloj', 'Costumbres'], carrCard: ['corre', 'Carreras'], explCard: ['brujula', 'Explorado'], olfCard: ['nariz', 'Olfateo'], compCard: ['compara', 'Comparar'], medCard: ['medalla', 'Medallas'], favCard: ['estrella', 'Favoritas'], lugStatCard: ['sitio', 'Sitios'], yoCard: ['yo', 'Tú'], recsCard: ['record', 'Récords'], libroCard: ['libro', 'El libro'],
+  saludRes: ['salud', 'Cómo están'], crudoCard: ['salud', 'Constantes'], desc7Card: ['cal', '7 días'], histSalCard: ['chart', 'Histórico'],
+  cartRes: ['ojo', 'Resumen'], cartFicha: ['collar', 'Ficha'], cartVac: ['vacuna', 'Vacunas'], cartDesp: ['pastilla', 'Pastillas'], cartComida: ['comida', 'Comida'], cartGastos: ['euro', 'Gastos'], cartVet: ['tel', 'Veterinario'], cartVida: ['vida', 'Su vida'], cartPesoAct: ['peso', 'Peso'],
+  chatCard: ['chat', 'Claude'], colCard: ['collar', 'Collares'], errCard: ['llave', 'Reparar'], aprCard: ['cerebro', 'Cerebro'], emCard: ['sos', 'Emergencia'], ajCard: ['diana', 'Objetivos'], histCard: ['aviso', 'Avisos'], familiaCard: ['gente', 'Familia'], temaCard: ['paleta', 'Aspecto'], stravaCard: ['subir', 'Strava'], diagCard: ['lupa', 'Datos'],
+  tempCard: ['sos', 'Temporada'], semanaCard: ['cal', 'Mejores horas'], tiempoCard: ['tiempo', 'Tiempo'], procCard: ['sos', 'Procesionaria'], tyRadarCard: ['tiempo', 'Radar']
+};
+var TK_ORDEN = Object.keys(TK);
+// La cifra de la tecla: sale de lo que la tarjeta ya enseña en su título (o del marcador, en el Duelo)
+function lecturaT(c) {
+  if (c.id === 'dueloCard' || c.id === 'duelo2Card') { var m = c.querySelectorAll('.duM em'); return m.length === 2 ? m[0].textContent + '–' + m[1].textContent : ''; }
+  if (c.id === 'exCard') { try { var f = fiabDia(iso(HOY)); return f.c === 'n' ? '' : { txt: f.c === 'v' ? 'Bien' : f.c === 'a' ? 'Duda' : 'Mal', c: f.c }; } catch (e) { return ''; } }
+  var s = c.querySelector('h2 .sub'); if (!s) return '';
+  var t = sinEmoji(s.textContent), k = t.match(/^(\d+) de (\d+)/); if (k) return k[1] + '/' + k[2];
+  if (c.id === 'cartGastos') { k = t.match(/[\d.,]+ ?€/); return k ? k[0].replace(/,00 ?€/, ' €') : ''; }
+  k = t.match(/^(\d+)\b/); return k && !/^(wrapCard|cartFicha|kmDeCard)$/.test(c.id) && !/últim/.test(t) && k[1].length < 4 ? k[1] : '';
+}
+var CAJAS_T = { hoy: 'tabHoy', paseos: 'cuerpo', tiempo: 'tabTiempo', descanso: 'tabDescanso', cartilla: 'cart', collares: 'tabCollares' };
+var ORDEN_T = {};
+function ordenTeclas(orden) { var i = orden.indexOf(TAB === 'hoy' ? 'dudaCard' : 'resumen'); ORDEN_T[TAB] = TAB === 'tiempo' ? 97 : i < 0 ? 98 : i * 2 + 1; var d = $('tk_' + TAB); if (d) d.style.order = ORDEN_T[TAB]; }
+function pintarTeclas() {
+  var caja = $(CAJAS_T[TAB]); if (!caja) return;
+  var l = Array.prototype.filter.call(caja.children, function (c) { return c.classList && c.classList.contains('card') && c.id && c.querySelector('h2') && (c.classList.contains('pleg') || c.id === HOJA) && !c.classList.contains('cOculta') && c.style.display !== 'none' && getComputedStyle(c).display !== 'none'; });
+  l.sort(function (a, b) { var i = TK_ORDEN.indexOf(a.id), j = TK_ORDEN.indexOf(b.id); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j); });
+  var d = $('tk_' + TAB);
+  if (!l.length) { if (d) d.remove(); return; }
+  if (!d) {
+    d = document.createElement('div'); d.id = 'tk_' + TAB; d.className = 'teclas';
+    var antes = TAB === 'descanso' ? $('saludRes') : TAB === 'cartilla' ? $('cartRes') : TAB === 'collares' ? $('copiaLin') : null;
+    caja.insertBefore(d, antes && antes.parentNode === caja ? antes.nextSibling : caja.firstChild);
+    if (ORDEN_T[TAB] != null) d.style.order = ORDEN_T[TAB];
+  }
+  var corta = l.length > 9; // con muchas teclas se ven las primeras y la última abre el resto
+  var h = l.map(function (c, i) {
+    var k = TK[c.id] || ['punto', sinEmoji(tituloCarta(c)).slice(0, 16)], v = lecturaT(c), o = v && v.txt ? v : { txt: v };
+    return '<button class="tk' + (corta && i > 4 ? ' extra' : '') + '" data-tk="' + c.id + '" aria-label="' + esc(sinEmoji(tituloCarta(c))) + '">' + icoT(k[0]) + (o.txt ? '<em' + (o.c ? ' class="' + o.c + '"' : '') + '>' + esc(o.txt) + '</em>' : '') + '<b>' + esc(k[1]) + '</b></button>';
+  }).join('') + (corta ? '<button class="tk tkMas" data-tkmas="1">' + icoT('abajo') + '<em>' + (l.length - 5) + '</em><b>' + (d.classList.contains('todas') ? 'Menos' : 'Más teclas') + '</b></button>' : '');
+  if (d._h !== h) { d._h = h; d.innerHTML = h; }
+}
+document.addEventListener('click', function (e) {
+  var b = e.target && e.target.closest ? e.target.closest('[data-tk]') : null; if (b) { abreHoja(b.getAttribute('data-tk')); return; }
+  b = e.target && e.target.closest ? e.target.closest('[data-tkmas]') : null; if (b) { b.parentNode.classList.toggle('todas'); pintarTeclas(); }
+});
+// ----- la hoja -----
+var HOJA_RO = null;
+function abreHoja(id) {
+  var c = $(id); if (!c || PERS) return;
+  if (HOJA) cierraHoja(true);
+  if (!PLEG[id]) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; } // ya está fija en la pantalla
+  HOJA = id; PLEG[id] = false; c.classList.remove('pleg');
+  if (PEND[id]) { var f = PEND[id]; delete PEND[id]; try { f(); } catch (e) {} }
+  var F = document.createElement('div'); F.id = 'hojaF'; F.onclick = function () { cierraHoja(); }; F.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+  var k = TK[id] || ['punto'], T = document.createElement('div'); T.id = 'hojaT';
+  T.innerHTML = '<i class="asa"></i><span class="hI">' + icoT(k[0]) + '</span><b>' + esc(sinEmoji(tituloCarta(c))) + '</b><button data-hj="info" aria-label="Explicación">' + icoT('info') + '</button><button data-hj="fija" aria-label="Dejar fija en la pantalla">' + icoT('chincheta') + '</button><button data-hj="x" aria-label="Cerrar">' + icoT('x') + '</button>';
+  document.body.appendChild(F); document.body.appendChild(T);
+  T.querySelector('[data-hj=x]').onclick = function () { cierraHoja(); };
+  T.querySelector('[data-hj=info]').onclick = function () { var x = $(HOJA); if (x) this.classList.toggle('on', x.classList.toggle('verExp')); };
+  T.querySelector('[data-hj=fija]').onclick = function () { var i = HOJA, x = $(i); cierraHoja(true); delete PLEG[i]; guardaPleg(); aplicarPleg(); pintarTeclas(); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Fija en la pantalla. Toca su título para volver a hacerla tecla'); };
+  // bajar la hoja con el dedo desde su cabecera
+  var y0 = null, dy = 0;
+  T.addEventListener('touchstart', function (e) { y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+  T.addEventListener('touchmove', function (e) { if (y0 == null) return; e.preventDefault(); dy = Math.max(0, e.touches[0].clientY - y0); var x = $(HOJA); T.style.transform = 'translateY(' + dy + 'px)'; if (x) x.style.transform = 'translateY(' + dy + 'px)'; }, { passive: false });
+  T.addEventListener('touchend', function () { y0 = null; var x = $(HOJA); if (dy > 90) { cierraHoja(); return; } T.style.transform = ''; if (x) x.style.transform = ''; });
+  ponHoja(); document.body.classList.add('conHoja'); c.scrollTop = 0;
+  if (window.ResizeObserver) { HOJA_RO = new ResizeObserver(altoHoja); HOJA_RO.observe(c); }
+  try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+}
+function altoHoja() { var c = HOJA && $(HOJA), T = $('hojaT'); if (c && T) { T.style.bottom = Math.max(0, c.offsetHeight - 60) + 'px'; T.querySelector('[data-hj=info]').style.display = c.querySelector('.expl') ? '' : 'none'; } }
+function ponHoja() { // también tras repintar (la Cartilla crea sus tarjetas de nuevo al apuntar algo)
+  var c = HOJA && $(HOJA); if (!c) { if (HOJA) cierraHoja(true); return; }
+  if (c.style.display === 'none') { cierraHoja(true); return; }
+  if (!c.classList.contains('enHoja')) { c.classList.remove('pleg'); c.classList.add('enHoja'); if (HOJA_RO) { HOJA_RO.disconnect(); HOJA_RO.observe(c); } altoHoja(); }
+}
+function cierraHoja(ya) {
+  if (!HOJA) return; var id = HOJA, c = $(id), F = $('hojaF'), T = $('hojaT'); HOJA = null; PLEG[id] = true;
+  if (HOJA_RO) { HOJA_RO.disconnect(); HOJA_RO = null; }
+  try { if (document.activeElement && document.activeElement.blur && c && c.contains(document.activeElement)) document.activeElement.blur(); } catch (e) {}
+  document.body.classList.remove('conHoja');
+  var fin = function () { if (F) F.remove(); if (T) T.remove(); if (c) { c.classList.remove('enHoja', 'verExp'); c.style.transform = ''; c.style.transition = ''; if (HOJA !== id) c.classList.toggle('pleg', !!PLEG[id]); } pintarTeclas(); };
+  if (ya) { fin(); return; }
+  if (F) { F.id = ''; F.className = 'hojaF va'; } if (T) { T.id = ''; T.className = 'hojaT'; T.style.transition = 'transform .22s ease-in'; T.style.transform = 'translateY(110vh)'; }
+  if (c) { c.style.transition = 'transform .22s ease-in'; c.style.transform = 'translateY(105%)'; }
+  setTimeout(fin, 230);
+}
+// ----- collar de cada perro: la correa se llena con lo que lleva hoy respecto a lo normal, y la chapa marca por dónde va -----
+function collarSvg(f, color, dentro) {
+  f = isFinite(f) ? Math.max(0, f) : 0; var L = 2 * Math.PI * 50, x = Math.min(1, f), a = x * 2 * Math.PI - Math.PI / 2, px = 60 + 50 * Math.cos(a), py = 60 + 50 * Math.sin(a);
+  return '<div class="collar"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="cP" cx="60" cy="60" r="50"/><circle class="cH" cx="60" cy="60" r="50"/>' +
+    (x > 0.004 ? '<circle class="cL" cx="60" cy="60" r="50" stroke="' + color + '" stroke-dasharray="' + (x * L).toFixed(1) + ' ' + (L + 5).toFixed(1) + '" transform="rotate(-90 60 60)"/><circle class="cT" cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="4"/>' : '') + '</svg><div class="cIn">' + dentro + '</div></div>';
+}
+// ----- cabecera en una sola fila -----
+function colocaSeg(t) {
+  var a = document.querySelector('.cab .acciones'), s = $('subSeg'), top = document.querySelector('.cab .top'), sa = $('saludSeg'); if (!a || !top) return;
+  if (sa && sa.parentNode !== a) { a.insertBefore(sa, a.firstChild); Array.prototype.forEach.call(sa.children, function (b) { b.innerHTML = icoT(b.getAttribute('data-sub')) + '<span>' + sinEmoji(b.textContent) + '</span>'; }); }
+  if (!s) return;
+  if (t === 'hoy') { if (s.parentNode === a) top.parentNode.insertBefore(s, top.nextSibling); } else if (s.parentNode !== a) a.insertBefore(s, a.firstChild);
+}
+// ----- iconos del mismo trazo en vez de emojis, solo dentro de los botones -----
+var EMO = { '🗺': 'mapa', '✕': 'x', '⭐': 'estrella', '📍': 'donde', '✏': 'lapiz', '🗑': 'papelera', '📤': 'subir', '📥': 'bajar', '🚗': 'coche', '✂': 'tijera', '↩': 'atras', '↶': 'atras', '💡': 'luz', '🔔': 'llamar', '◎': 'diana', '🔎': 'lupa', '🔍': 'lupa', '↺': 'vuelve', '🔄': 'vuelve', '🔁': 'vuelve', '🧭': 'brujula', '📷': 'camara', '▶': 'play', '⏸': 'pausa', '💾': 'disco', '🚨': 'sos', '🆘': 'sos', '⚠': 'sos', '📋': 'copiar', '📄': 'nota', '🧾': 'nota', '⚡': 'rayo', '💧': 'gota', '⤢': 'ampliar', '📈': 'tend', '📊': 'chart', '🎙': 'micro', '🚩': 'bandera', '🏃': 'corre', '🏠': 'sitio', '🏥': 'cartilla', '🔥': 'fuego', '🔧': 'llave', '👀': 'ojo', '👁': 'ojo', '🔑': 'llavin', '📨': 'aviso', '📞': 'tel', '🎁': 'regalo', '🐾': 'paseos', '🚲': 'bici', '😴': 'descanso', '🩺': 'cartilla', '📐': 'regla', '📕': 'libro' };
+var EMO_RE = new RegExp('(' + Object.keys(EMO).join('|') + ')\\uFE0F?\\s*', 'gu');
+function iconosEn(b) {
+  if (b.closest('.postF,.temaG,#guia,#wrap')) return;
+  var w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT), n, l = []; while ((n = w.nextNode())) { EMO_RE.lastIndex = 0; if (EMO_RE.test(n.nodeValue)) l.push(n); }
+  l.forEach(function (n) {
+    var s = document.createElement('span'); s.className = 'conI'; EMO_RE.lastIndex = 0;
+    s.innerHTML = esc(n.nodeValue).replace(EMO_RE, function (_, e) { return icoT(EMO[e]); }); if (n.parentNode) n.parentNode.replaceChild(s, n);
+  });
+}
+function explicaciones() { // las tarjetas a la vista con explicación llevan una tecla «i» en el título
+  Array.prototype.forEach.call(document.querySelectorAll('.card .expl'), function (x) {
+    var c = x.closest('.card'), h = c && c.querySelector('h2'); if (!h || c.classList.contains('hayExp')) return; c.classList.add('hayExp');
+    var b = document.createElement('button'); b.className = 'bExp'; b.setAttribute('aria-label', 'Explicación'); b.innerHTML = icoT('info'); b.onclick = function (e) { e.stopPropagation(); b.classList.toggle('on', c.classList.toggle('verExp')); }; h.appendChild(b);
+  });
+}
+var T_REP = null;
+function repasoT() { T_REP = null; try { explicaciones(); } catch (e) {} try { pintarTeclas(); } catch (e) {} }
+function mirarNodo(n) { if (n.nodeType === 3) n = n.parentNode; if (!n || n.nodeType !== 1 || !n.closest) return; var p = n.closest('button'); if (p) iconosEn(p); else Array.prototype.forEach.call(n.querySelectorAll('button'), iconosEn); }
+new MutationObserver(function (ms) {
+  var toca = false;
+  ms.forEach(function (m) {
+    var t = m.target; if (t.closest && t.closest('.leaflet-pane,.teclas,svg')) return;
+    Array.prototype.forEach.call(m.addedNodes, function (n) { try { mirarNodo(n); } catch (e) {} });
+    if (t.closest && t.closest('.card,#cart,#cuerpo,#tabHoy')) toca = true;
+  });
+  if (HOJA) ponHoja();
+  if (toca && !T_REP) T_REP = setTimeout(repasoT, 90);
+}).observe(document.body, { childList: true, subtree: true });
+Array.prototype.forEach.call(document.querySelectorAll('button'), function (b) { try { iconosEn(b); } catch (e) {} });
+var irTabV = irTab; irTab = function (t, m) { irTabV(t, m); repasoT(); };
+setTimeout(function () { try { colocaSeg(TAB); } catch (e) {} repasoT(); }, 0);
 
 aplicarTema();
 iniciarMapa();
@@ -14246,7 +14534,7 @@ function htmlPanel(datos, libs) {
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 ${cabeceraLibs(libs)}
-<style>${CSS}</style><style id="cssClaro" media="not all">${CSS_CLARO}</style><style>${CSS_FORMA}</style><style>${CSS_SIN_CRISTAL}</style><style>${CSS_MAPADIA}</style><style>${CSS_COSTA}</style></head><body class="tab-hoy">
+<style>${CSS}</style><style id="cssClaro" media="not all">${CSS_CLARO}</style><style>${CSS_FORMA}</style><style>${CSS_SIN_CRISTAL}</style><style>${CSS_MAPADIA}</style><style>${CSS_COSTA}</style><style>${CSS_TECLAS}</style></head><body class="tab-hoy">
 <div class="cab">
 <div class="top"><div><div class="sub" id="act"></div><h1 id="titulo">Hoy</h1></div><div class="acciones"><button class="refresh" id="persBtn" aria-label="Personalizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><button class="vivoBtn" id="playBtn"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>En directo</button><button class="refresh soloPaseos" id="informeBtn" aria-label="Descargar informe"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="refresh" id="refrescar" aria-label="Actualizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg></button></div></div>
 <div class="soloHoy hoyFecha" id="hoyFecha"></div>
@@ -14276,7 +14564,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="grafCard"><h2>Kilómetros <span class="sub" id="grafSub"></span></h2><div class="chartbox"><canvas id="graf"></canvas></div><div class="hint" id="grafHint"></div></div>
 <div class="card" id="diasCard"><h2><span id="diasTit">Días</span> <span class="sub" id="diasSub"></span></h2><div id="dias"></div></div>
 <div class="card" id="recsCard"><h2>Récords del periodo</h2><div class="recs" id="recs"></div></div>
-<div class="card" id="revCard"><h2>Revisar trayectos dudosos <span class="sub" id="revSub"></span></h2><div class="dim" style="margin:-4px 0 6px;line-height:1.45">La app no está segura de estos. Confírmalos o corrígelos: así aprende y cada vez acierta más.</div><div id="rev"></div></div>
+<div class="card" id="revCard"><h2>Revisar trayectos dudosos <span class="sub" id="revSub"></span></h2><div class="dim expl" style="margin:-4px 0 6px;line-height:1.45">La app no está segura de estos. Confírmalos o corrígelos: así aprende y cada vez acierta más.</div><div id="rev"></div></div>
 <div class="card" id="compCard"><h2>Choco y Moa <span class="sub">comparados</span></h2><div id="comp"></div></div>
 <div class="card" id="yoCard" style="display:none"><div id="yo"></div></div>
 <div class="card" id="favCard"><h2>Rutas favoritas <span class="sub" id="favSub"></span></h2><div id="fav"></div></div>
@@ -14320,14 +14608,14 @@ ${cabeceraLibs(libs)}
 <div class="card" id="histSalCard"><h2>Histórico <span class="sub" id="histSub"></span></h2><div class="chips infChips" id="histRap" style="margin-bottom:12px"></div><div id="hist"></div></div>
 <div class="pie">Sueño y actividad vienen de Tractive (se guardan cada vez que abres la app o se actualiza el widget); los km y el movimiento por horas, del GPS del collar.</div></div>
 <div id="tabCartilla"><div class="chips" id="cartPerros" style="margin-top:0"></div><div id="cart"></div></div>
-<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="copiaLin" id="copiaLin"></div><div class="card" id="chatCard"><style>#chatCard .chatLista{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}#chatCard .chatM{padding:8px 11px;border-radius:14px;font-size:14px;line-height:1.4;max-width:86%;white-space:pre-wrap;word-wrap:break-word}#chatCard .yo{align-self:flex-end;background:rgba(var(--accRGB),.25)}#chatCard .claude{align-self:flex-start;background:var(--card2)}#chatCard .auto{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .hecho{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .chatFila{display:flex;gap:6px;align-items:flex-end}#chatCard textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:12px;padding:8px 10px;font:inherit;font-size:15px}#chatCard .chatSug{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}#chatCard .chatSug button{flex:0 0 auto;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:16px;padding:6px 11px;font-size:13px}#chatCard .error{align-self:flex-start;font-size:13px;color:#FF8A80;background:rgba(255,80,80,.10)}#chatCard .chatT{display:block;font-size:10px;opacity:.5;margin-top:2px}#chatCard .chatDes{margin-left:6px;border:1px solid var(--line2);background:var(--bg);color:var(--sub);border-radius:8px;padding:2px 8px;font-size:11px;font-weight:700}#chatCard .chatBots button{flex:1 1 40%}#chatCard #chatEnv{border:0;border-radius:12px;padding:10px 14px;font-weight:800;background:var(--acc);color:var(--accTxt)}</style><h2 style="margin-bottom:2px">💬 Claude <span class="sub">revisa y corrige los km</span></h2><div id="chatEstado" style="font-size:12px;font-weight:700;margin-bottom:2px">…</div><div class="dim" style="font-size:12px">Pregúntale lo que quieras de la app, cuéntale qué está mal («hoy a Choco le ha contado 300 m») o pídele cambios: lee el código, lo programa y publica la versión nueva. Si ve km raros al actualizar, los revisa solo.</div><div class="chatLista" id="chatLista"></div><div class="chatSug" id="chatSug"><button data-t="Hoy a Choco le ha contado muy poco, revísalo">Choco cuenta poco</button><button data-t="Hoy a Moa le ha contado muy poco, revísalo">Moa cuenta poco</button><button data-t="¿Cuántos km llevan hoy y cuadran entre los dos?">¿Cuadran hoy?</button><button data-t="Revisa los km de ayer de los dos">Revisar ayer</button><button data-t="Propón 3 mejoras para la app">Ideas de mejora</button><button data-t="¿Cómo decide la app si un trayecto fue en coche o un paseo?">¿Cómo decide coche/paseo?</button></div><div class="chatFila"><textarea id="chatTxt" rows="2" placeholder="Escribe a Claude…"></textarea><button id="chatEnv">Enviar</button></div><div class="ajHoras chatBots" style="margin-top:8px;flex-wrap:wrap"><button id="chatProg">📨 Al programador</button><button id="chatRev">🔎 Revisar hoy</button><button id="chatClave">🔑 Clave</button><button id="chatBorrar">Borrar</button></div><div class="dim" id="chatEst" style="font-size:12px;margin-top:2px"></div></div><div class="card" id="aprCard"><h2 style="margin-bottom:4px">🧠 Lo que voy aprendiendo</h2><div id="aprC"></div></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🤖 Arreglos automáticos</h2><div><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div><button class="emMapa" id="repYa" style="margin-top:10px;width:100%">🔧 Reparar ahora</button><div class="dim" style="font-size:12px;margin-top:4px">Manda los errores y abre Claude con la orden ya escrita: solo tienes que pulsar enviar.</div><div style="margin-top:12px"><b style="font-size:14px">✅ Arreglados</b><div id="arrLista" class="dim" style="font-size:13px;margin-top:4px">Cargando…</div></div></div><div style="margin-top:14px"><b style="font-size:14px">🧾 Registro de errores</b><div class="dim" style="font-size:12px">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
+<div id="tabCollares"><div class="verTop" id="verTop"></div><div class="copiaLin" id="copiaLin"></div><div class="card" id="chatCard"><style>#chatCard .chatLista{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}#chatCard .chatM{padding:8px 11px;border-radius:14px;font-size:14px;line-height:1.4;max-width:86%;white-space:pre-wrap;word-wrap:break-word}#chatCard .yo{align-self:flex-end;background:rgba(var(--accRGB),.25)}#chatCard .claude{align-self:flex-start;background:var(--card2)}#chatCard .auto{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .hecho{align-self:flex-start;font-size:12px;color:var(--sub);background:none;padding:2px 4px}#chatCard .chatFila{display:flex;gap:6px;align-items:flex-end}#chatCard textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:12px;padding:8px 10px;font:inherit;font-size:15px}#chatCard .chatSug{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}#chatCard .chatSug button{flex:0 0 auto;border:1px solid var(--line2);background:var(--bg);color:var(--txt);border-radius:16px;padding:6px 11px;font-size:13px}#chatCard .error{align-self:flex-start;font-size:13px;color:#FF8A80;background:rgba(255,80,80,.10)}#chatCard .chatT{display:block;font-size:10px;opacity:.5;margin-top:2px}#chatCard .chatDes{margin-left:6px;border:1px solid var(--line2);background:var(--bg);color:var(--sub);border-radius:8px;padding:2px 8px;font-size:11px;font-weight:700}#chatCard .chatBots button{flex:1 1 40%}#chatCard #chatEnv{border:0;border-radius:12px;padding:10px 14px;font-weight:800;background:var(--acc);color:var(--accTxt)}</style><h2 style="margin-bottom:2px">💬 Claude <span class="sub">revisa y corrige los km</span></h2><div id="chatEstado" style="font-size:12px;font-weight:700;margin-bottom:2px">…</div><div class="dim expl" style="font-size:12px">Pregúntale lo que quieras de la app, cuéntale qué está mal («hoy a Choco le ha contado 300 m») o pídele cambios: lee el código, lo programa y publica la versión nueva. Si ve km raros al actualizar, los revisa solo.</div><div class="chatLista" id="chatLista"></div><div class="chatSug" id="chatSug"><button data-t="Hoy a Choco le ha contado muy poco, revísalo">Choco cuenta poco</button><button data-t="Hoy a Moa le ha contado muy poco, revísalo">Moa cuenta poco</button><button data-t="¿Cuántos km llevan hoy y cuadran entre los dos?">¿Cuadran hoy?</button><button data-t="Revisa los km de ayer de los dos">Revisar ayer</button><button data-t="Propón 3 mejoras para la app">Ideas de mejora</button><button data-t="¿Cómo decide la app si un trayecto fue en coche o un paseo?">¿Cómo decide coche/paseo?</button></div><div class="chatFila"><textarea id="chatTxt" rows="2" placeholder="Escribe a Claude…"></textarea><button id="chatEnv">Enviar</button></div><div class="ajHoras chatBots" style="margin-top:8px;flex-wrap:wrap"><button id="chatProg">📨 Al programador</button><button id="chatRev">🔎 Revisar hoy</button><button id="chatClave">🔑 Clave</button><button id="chatBorrar">Borrar</button></div><div class="dim" id="chatEst" style="font-size:12px;margin-top:2px"></div></div><div class="card" id="aprCard"><h2 style="margin-bottom:4px">🧠 Lo que voy aprendiendo</h2><div id="aprC"></div></div><div class="card" id="errCard"><h2 style="margin-bottom:4px">🤖 Arreglos automáticos</h2><div><div class="dim" id="ghTxt" style="font-size:12px;margin:2px 0 6px">Los errores se mandan solos a GitHub y Claude los corrige cada noche.</div><div class="ajHoras"><button id="ghBtn">Activar</button><button id="ghOff" style="display:none">Desactivar</button></div><button class="emMapa" id="repYa" style="margin-top:10px;width:100%">🔧 Reparar ahora</button><div class="dim expl" style="font-size:12px;margin-top:4px">Manda los errores y abre Claude con la orden ya escrita: solo tienes que pulsar enviar.</div><div style="margin-top:12px"><b style="font-size:14px">✅ Arreglados</b><div id="arrLista" class="dim" style="font-size:13px;margin-top:4px">Cargando…</div></div></div><div style="margin-top:14px"><b style="font-size:14px">🧾 Registro de errores</b><div class="dim" style="font-size:12px">Si algo falla, la app lo apunta. Cópialo y pégalo en el chat para arreglarlo.</div><div class="ajHoras" style="margin-top:8px"><button id="errVer">👀 Ver errores</button><button id="errCopiar">📋 Copiar informe de errores</button><button id="errBorrar">Vaciar</button></div></div></div><div class="card" id="stravaCard"><h2>🟧 Strava <span class="sub" id="stravaSub"></span></h2><div id="stravaC"></div></div><div class="card" id="temaCard"><h2>🎨 Aspecto <span class="sub">tema, forma y letra</span></h2><div id="temaC"></div></div><div class="card" id="emCard"><h2>Emergencias y cerca de ti</h2>
 <div class="emBtns"><button id="emPerdido" class="emRojo">🆘 Perro perdido</button><button id="emVet">🏥 Veterinarios cerca</button><button id="emSitios">💧 Fuentes y parques</button></div>
 <div id="emPerros"></div><div id="cercaLista"></div></div>
 <div class="card" id="ajCard"><h2>Objetivos y avisos <span class="sub">en este móvil</span></h2><div id="aj"></div></div>
-<div class="card ahora"><h2>Collares <span class="sub" id="ahoraSub2"></span></h2><div id="ahora2"><div class="dim">Preguntando a los collares…</div></div><div class="hint">Toca uno para verlo en el mapa</div></div>
-<div class="card"><h2>Comprobación de datos <span class="sub">últimos 30 días</span></h2><div id="diag"></div><button class="emMapa" id="revBtn2" style="margin-top:10px">🔍 Revisar a fondo cada collar</button><div class="expDia"><input type="date" id="expFecha"><button class="emMapa" id="expBtn">📤 Datos de ese día para revisar</button></div><div class="dim" style="font-size:12px;margin-top:4px">Guarda en un archivo todas las posiciones de los collares de ese día y cómo las ha contado la app. Mándamelo y veo por qué un km sale mal.</div><div id="revRes"></div><div id="acierto"></div>
+<div class="card ahora" id="colCard"><h2>Collares <span class="sub" id="ahoraSub2"></span></h2><div id="ahora2"><div class="dim">Preguntando a los collares…</div></div><div class="hint">Toca uno para verlo en el mapa</div></div>
+<div class="card" id="diagCard"><h2>Comprobación de datos <span class="sub">últimos 30 días</span></h2><div id="diag"></div><button class="emMapa" id="revBtn2" style="margin-top:10px">🔍 Revisar a fondo cada collar</button><div class="expDia"><input type="date" id="expFecha"><button class="emMapa" id="expBtn">📤 Datos de ese día para revisar</button></div><div class="dim expl" style="font-size:12px;margin-top:4px">Guarda en un archivo todas las posiciones de los collares de ese día y cómo las ha contado la app. Mándamelo y veo por qué un km sale mal.</div><div id="revRes"></div><div id="acierto"></div>
 </div>
-<div class="card" id="crudoCard"><h2>Salud <span class="sub">según los collares</span></h2><div class="dim" style="margin:-4px 0 12px;line-height:1.45">Lo que miden los collares además de los paseos. Si una medida sale «sin datos», es que el collar todavía no la ha enviado hoy o tu modelo de collar no la mide.</div><div id="crudo"></div>
+<div class="card" id="crudoCard"><h2>Salud <span class="sub">según los collares</span></h2><div class="dim expl" style="margin:-4px 0 12px;line-height:1.45">Lo que miden los collares además de los paseos. Si una medida sale «sin datos», es que el collar todavía no la ha enviado hoy o tu modelo de collar no la mide.</div><div id="crudo"></div>
 <details class="tecnico"><summary>Datos técnicos <span class="sub">›</span></summary><div class="dim" style="margin:6px 0 8px">Lo que manda Tractive tal cual. Solo hace falta para revisar fallos.</div><div id="crudoTec"></div></details></div></div>
 <nav class="tabbar">
 <button data-tab="hoy" class="on"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Hoy</button>

@@ -254,6 +254,7 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       for (let i = 0; i < 2860; i++) { const E = escDia(new Date(2026, 11, 25 + i, 12)), k = [E.sitio, E.animal, E.flor, E.cielo].join('|'); if (vistos.has(k)) { f.push('se repite a los ' + i + ' días'); break } vistos.add(k) }
       for (let i = 0; i < 400; i++) { const d = new Date(2026, 11, 25 + i, (i * 5) % 24, 20), s = lim(escena(l, d, true)); if (/undefined|NaN|null/.test(s)) { f.push('valor roto el ' + iso(d)); break } if (s === ant) f.push('dos días iguales'); ant = s; if (s !== lim(escena(l, d, true))) { f.push('no sale igual dos veces'); break } if (new DOMParser().parseFromString(s, 'image/svg+xml').querySelector('parsererror')) { f.push('dibujo mal escrito ' + iso(d)); break } }
       irTab('hoy'); todo(); await new Promise(r => setTimeout(r, 300))
+      abreHoja('postalCard') // v181: Postales es una tecla y se calcula al abrirla
       if (document.querySelectorAll('#postales [data-post]').length !== 8) f.push('postales')
       verPostal(1); if (!document.querySelector('#postVer.on svg')) f.push('postal en grande'); document.querySelector('#postVer [data-pv=x]').click(); if (document.querySelector('#postVer.on')) f.push('la postal no se cierra')
       COLA.length = 0; compartirPostal(0); for (let i = 0; i < 40 && !COLA.some(m => m.tipo === 'postal'); i++) await new Promise(r => setTimeout(r, 100))
@@ -371,6 +372,27 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       if (/<img/.test(mdChat('<img src=x>'))) f.push('chat sin escapar'); return f.join(', ') || 'ok'
     })
     if (nuevo !== 'ok') mal('v165: ' + nuevo); else bien('escena, plan del día, bici, cabecera y chat (v165)')
+    // v181: cada tarjeta plegada es una tecla; al tocarla sube como hoja, y al cerrar vuelve a ser tecla (sin quedarse abierta al guardar)
+    const teclasOk = await p.evaluate(async () => {
+      const f = [], esp = ms => new Promise(r => setTimeout(r, ms))
+      for (const t of ['hoy', 'paseos', 'descanso', 'cartilla', 'collares']) {
+        irTab(t); if (t === 'paseos') { S.tipo = 'semana'; todo() } await esp(400)
+        const caja = document.getElementById('tk_' + t); if (!caja) { f.push(t + ': sin teclas'); continue }
+        for (const id of [...caja.querySelectorAll('[data-tk]')].map(b => b.getAttribute('data-tk'))) {
+          const b = caja.isConnected ? document.querySelector('#tk_' + t + ' [data-tk="' + id + '"]') : document.querySelector('[data-tk="' + id + '"]')
+          if (!b) { f.push(id + ': la tecla desaparece'); continue }
+          b.click(); await esp(60); const c = document.getElementById(id), T = document.getElementById('hojaT')
+          if (!c || !c.classList.contains('enHoja') || !T || c.offsetHeight < 80) f.push(id + ': no se abre')
+          else if (c.scrollWidth > c.clientWidth + 1) f.push(id + ': se sale ' + (c.scrollWidth - c.clientWidth) + ' px')
+          if (HOJA && !JSON.parse(localStorage.getItem('pp_pleg'))[id]) f.push(id + ': se guarda abierta')
+          cierraHoja(true); if (HOJA || document.getElementById('hojaT') || (document.getElementById(id) && !document.getElementById(id).classList.contains('pleg'))) f.push(id + ': no se cierra')
+        }
+      }
+      irTab('cartilla'); await esp(200); abreHoja('cartVac'); pintarCartilla(); await esp(50); if (!document.querySelector('#cartVac.enHoja')) f.push('la hoja se pierde al apuntar algo en la Cartilla'); cierraHoja(true)
+      const mudo = [...document.querySelectorAll('.tk,.refresh,.vmini,.biciFab')].filter(b => !b.querySelector('svg')); if (mudo.length) f.push(mudo.length + ' teclas sin dibujo')
+      irTab('hoy'); return f.join(', ') || 'ok'
+    })
+    if (teclasOk !== 'ok') mal('teclas y hojas: ' + teclasOk); else bien('teclas y hojas: todas se abren, caben y se cierran (v181)')
     // v150: cuánto tarda en pintarse cada pestaña (solo informativo)
     const tiempos = await p.evaluate(() => ['hoy', 'paseos', 'descanso', 'cartilla'].map(t => { const t0 = performance.now(); irTab(t); return t + ' ' + Math.round(performance.now() - t0) + ' ms' }).join(' · '))
     bien('tiempo en pintar: ' + tiempos)
