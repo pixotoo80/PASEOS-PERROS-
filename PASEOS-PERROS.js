@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "182"
+const VERSION_APP = "183"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -541,7 +541,7 @@ function aplicarEdic(datos, lista) {
 function leerUsr() {
   const u = leerJSON(F_USR, {}) || {}
   u.objetivo = u.objetivo || {}; u.cartilla = u.cartilla || {}; u.notif = u.notif || {}; u.yo = u.yo || {}
-  u.avisos = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, lluvia: true, caza: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true, antesPaseo: true, exactitud: true, llegada: true, mediaVuelta: true }, u.avisos || {})
+  u.avisos = Object.assign({ objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, lluvia: true, caza: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true, antesPaseo: true, exactitud: true, llegada: true, mediaVuelta: true, zonaVoz: true, peligroZona: true }, u.avisos || {})
   return u
 }
 // v128: los ratos del directo (u.directos) se perdían si otra tarea (avisos, collares, calendario…) había leído los ajustes
@@ -1327,6 +1327,55 @@ function prediccionBateria(l) {
 }
 
 // ------------------------- TIEMPO Y CALOR (Open-Meteo, gratis y sin clave) -------------------------
+// ---------- v183: peligros de la zona donde estás: lobos (GBIF, datos abiertos) y prensa de la región ----------
+// Nada de esto pregunta a Tractive. Lobos: registros de los últimos 6 años a menos de 15 km (se guardan 30 días por cuadrícula). Prensa: canales RSS públicos, cada 12 h;
+// solo se guardan titulares que hablan de un peligro para los perros y, si nombran un sitio conocido, con su posición para ordenarlos por cercanía.
+const F_PELIGROS = fm.joinPath(DIR, "peligros.json")
+const DIARIOS = { asturias: [["elDiario.es", "https://www.eldiario.es/rss/asturias/"]], cantabria: [["elDiario.es", "https://www.eldiario.es/rss/cantabria/"]] }
+const PUEBLOS = "Tapia de Casariego,43.57,-6.94;Castropol,43.53,-7.03;Figueras,43.54,-7.02;Vegadeo,43.47,-7.05;El Franco,43.55,-6.84;La Caridad,43.55,-6.83;Coaña,43.51,-6.75;Navia,43.54,-6.72;Boal,43.43,-6.82;Villayón,43.45,-6.71;Valdés,43.54,-6.54;Luarca,43.54,-6.54;San Tirso de Abres,43.41,-7.14;Taramundi,43.36,-7.11;Oscos,43.28,-6.99;Illano,43.33,-6.86;Pesoz,43.26,-6.87;Grandas de Salime,43.22,-6.88;Allande,43.27,-6.61;Tineo,43.34,-6.41;Cangas del Narcea,43.18,-6.55;Ibias,43.03,-6.87;Degaña,42.94,-6.57;Cudillero,43.56,-6.15;Salas,43.41,-6.26;Pravia,43.49,-6.11;Grado,43.39,-6.07;Belmonte de Miranda,43.28,-6.22;Somiedo,43.10,-6.25;Teverga,43.16,-6.10;Quirós,43.15,-5.97;Proaza,43.25,-6.02;Avilés,43.56,-5.92;Castrillón,43.56,-5.97;Gozón,43.61,-5.79;Luanco,43.61,-5.79;Carreño,43.59,-5.76;Candás,43.59,-5.76;Gijón,43.54,-5.66;Oviedo,43.36,-5.85;Siero,43.39,-5.66;Llanera,43.43,-5.85;Langreo,43.30,-5.69;Mieres,43.25,-5.77;Lena,43.16,-5.83;Aller,43.16,-5.62;Laviana,43.25,-5.56;Caso,43.18,-5.34;Sobrescobio,43.23,-5.45;Nava,43.36,-5.51;Piloña,43.35,-5.36;Villaviciosa,43.48,-5.43;Colunga,43.49,-5.27;Caravia,43.46,-5.19;Ribadesella,43.46,-5.06;Parres,43.39,-5.19;Arriondas,43.39,-5.19;Cangas de Onís,43.35,-5.13;Ponga,43.19,-5.16;Amieva,43.24,-5.07;Cabrales,43.30,-4.82;Llanes,43.42,-4.75;Peñamellera,43.32,-4.60;Ribadedeva,43.38,-4.53;Morcín,43.27,-5.88;Riosa,43.24,-5.87;Ribadeo,43.53,-7.04;Santander,43.46,-3.81;Castro Urdiales,43.38,-3.22;Laredo,43.41,-3.41;Santoña,43.44,-3.46;Torrelavega,43.35,-4.05;Camargo,43.41,-3.88;Piélagos,43.37,-3.97;Reinosa,43.00,-4.14;Potes,43.15,-4.62;Liébana,43.15,-4.62;Cabuérniga,43.22,-4.30;Soba,43.20,-3.53;Ramales de la Victoria,43.26,-3.46;Ampuero,43.34,-3.42;Guriezo,43.36,-3.33;Limpias,43.36,-3.42;Rasines,43.30,-3.43;Arredondo,43.27,-3.60;San Vicente de la Barquera,43.38,-4.40;Cabezón de la Sal,43.31,-4.23;Comillas,43.39,-4.29;Suances,43.43,-4.04;Santillana del Mar,43.39,-4.11;Vega de Pas,43.16,-3.78;Selaya,43.22,-3.80;Villacarriedo,43.23,-3.80;Campoo,43.00,-4.20;Polaciones,43.10,-4.42;Tudanca,43.15,-4.37;Valderredible,42.80,-4.00;Noja,43.48,-3.52".split(";").map(x => { const q = x.split(","); return [q[0], +q[1], +q[2]] })
+const RE_PELIGRO = /(^|[^\p{L}])(lobos?|Lobos|manadas?|mastín|mastines|veneno|envenenad\p{L}*|cebos?|procesionaria|jabal[ií](es)?|os[oa]s? pardos?|garrapatas?|leishmania\p{L}*|moquillo|parvovirus|batidas?)(?=$|[^\p{L}])|perr[oa]s? (sueltos?|suelta|asilvestrad|salvaj|agresiv|peligros|de presa)|(ataca|ataque|muerd|mordis|mata|hier|herid|muert)[^.]{0,45}perr[oa]|perr[oa][^.]{0,45}(ataca|ataque|muerd|mordi|mata|hier|herid|muert|envenen)/iu
+function limpiaTxt(s) { return String(s || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/<[^>]*>/g, " ").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, " ").replace(/&#(\d+);/g, (_, n) => { try { return String.fromCodePoint(+n) } catch (e) { return " " } }).replace(/&amp;/g, "&").replace(/\s+/g, " ").trim() }
+function sitiosEn(txt) {
+  return PUEBLOS.filter(p => { let i = -1; while ((i = txt.indexOf(p[0], i + 1)) >= 0) { const a = txt[i - 1] || " ", b = txt[i + p[0].length] || " "; if (/\p{L}/u.test(a) || /\p{L}/u.test(b)) continue; if (/^(Caso|Grado|Salas|Nava|Lena|Soba|Aller)$/.test(p[0]) && !/(en|de|a|y|entre)\s$/i.test(txt.slice(Math.max(0, i - 7), i))) continue; return true } return false }).slice(0, 4)
+}
+function leerRSS(xml, fuente, ahora) {
+  const l = [], tag = (s, t) => { const m = s.match(new RegExp("<" + t + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + t + ">", "i")); return m ? m[1] : "" }
+  for (const b of String(xml || "").split(/<(?:item|entry)[\s>]/i).slice(1)) {
+    const ti = limpiaTxt(tag(b, "title")); if (!ti || !RE_PELIGRO.test(ti.replace(/\p{Lu}\p{Ll}+ Lobos?(?!\p{L})/gu, ""))) continue // «Juan Lobo» es una persona
+    const t = Date.parse(limpiaTxt(tag(b, "pubDate") || tag(b, "published") || tag(b, "updated") || tag(b, "dc:date"))); if (!(t > ahora - 45 * 86400000 && t < ahora + 86400000)) continue
+    let url = limpiaTxt(tag(b, "link")); if (!url) { const m = b.match(/<link[^>]*href="([^"]+)"/i); url = m ? limpiaTxt(m[1]) : "" }
+    if (!/^https?:\/\//.test(url)) url = ""
+    l.push({ id: url || ti, t, ti: ti.slice(0, 180), url, src: fuente, pl: sitiosEn(ti + ". " + limpiaTxt(tag(b, "description")).slice(0, 500)) })
+  }
+  return l
+}
+let peligrosEnCurso = false
+async function peligrosDe(lat, lon, region, forzar) {
+  if (peligrosEnCurso) return null
+  peligrosEnCurso = true
+  try {
+    const P = leerJSON(F_PELIGROS, null) || {}, ahora = Date.now(), pedir = async (u, txt) => { const r = new Request(u); r.timeoutInterval = 25; const x = txt ? await r.loadString() : await r.loadJSON(); if (r.response && r.response.statusCode >= 400) throw new Error("HTTP " + r.response.statusCode); return x }
+    P.lobos = P.lobos || {}; P.prensa = P.prensa || {}
+    const la = Math.round(lat * 20) / 20, lo = Math.round(lon * 20) / 20, k = la.toFixed(2) + "," + lo.toFixed(2)
+    if (!P.lobos[k] || ahora - P.lobos[k].t > 30 * 86400000) try {
+      const an = new Date().getFullYear(), j = await pedir("https://api.gbif.org/v1/occurrence/search?taxonKey=5219173&occurrenceStatus=PRESENT&limit=300&year=" + (an - 6) + "," + an + "&decimalLatitude=" + (la - 0.17).toFixed(2) + "," + (la + 0.17).toFixed(2) + "&decimalLongitude=" + (lo - 0.23).toFixed(2) + "," + (lo + 0.23).toFixed(2))
+      if (j && Array.isArray(j.results)) {
+        const v = {}, l = [] // un registro por sitio y día; los que tienen la posición borrada a propósito (más de 5 km de error) no valen
+        for (const q of j.results) { if (q.decimalLatitude == null || (q.coordinateUncertaintyInMeters || 0) > 5000) continue; const d = String(q.eventDate || q.year || "").slice(0, 10), c = [+q.decimalLatitude.toFixed(3), +q.decimalLongitude.toFixed(3), d], h = c.join("|"); if (!v[h]) { v[h] = 1; l.push(c) } }
+        P.lobos[k] = { t: ahora, l }
+        const ks = Object.keys(P.lobos); if (ks.length > 40) ks.sort((a, b) => P.lobos[a].t - P.lobos[b].t).slice(0, ks.length - 40).forEach(x => delete P.lobos[x])
+      }
+    } catch (e) {}
+    const reg = /astur/i.test(region || "") ? "asturias" : /cantabr/i.test(region || "") ? "cantabria" : "", fuentes = (DIARIOS[reg] || []).concat((leerUsr().diarios || []).map(u => [(String(u).match(/^https?:\/\/(?:www\.)?([^/]+)/) || [])[1] || "Prensa", u]))
+    for (const [nom, u] of fuentes) {
+      const g = P.prensa[u]; if (g && ahora - g.t < (forzar ? 1800000 : g.mal ? 3600000 : 43200000)) continue
+      try { const x = await pedir(u, true); if (!/<(rss|feed|rdf)/i.test(x.slice(0, 1500))) throw new Error("no es un canal de noticias"); const l = leerRSS(x, nom, ahora), ids = {}; P.prensa[u] = { t: ahora, l: l.concat((g && g.l) || []).filter(n => n.t > ahora - 45 * 86400000 && !ids[n.id] && (ids[n.id] = 1)).slice(0, 40) } }
+      catch (e) { P.prensa[u] = { t: ahora, l: (g && g.l) || [], mal: String(e.message || e).slice(0, 80) } }
+    }
+    guardarJSON(F_PELIGROS, P)
+    return { t: ahora, k, lobos: (P.lobos[k] || {}).l || null, region: reg, noticias: [].concat(...fuentes.map(f => (P.prensa[f[1]] || {}).l || [])), fuentes: fuentes.map(f => ({ n: f[0], u: f[1], mal: (P.prensa[f[1]] || {}).mal || "" })) }
+  } finally { peligrosEnCurso = false }
+}
 async function tiempoEn(lat, lon) {
   const T = leerJSON(F_TIEMPO, null)
   if (T && Date.now() - T.t < 3600000 && distanciaKm([T.lat, T.lon], [lat, lon]) < 10) return T
@@ -5343,6 +5392,12 @@ body.tab-hoy #act{color:var(--txt);opacity:.92}
 body.tab-hoy #astur{display:block;position:absolute;left:calc(50% - 102px);bottom:calc(1px + max(0px,var(--alto) - 108px));width:38px;height:46px;padding:0;border:0;background:none;pointer-events:auto}#astur svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,25,45,.45))}
 body.mapaGrande #astur{display:none!important}
 @media (prefers-reduced-motion:reduce){body.tab-hoy .cab:before,body.tab-hoy .cab .top>div:first-child{animation:none}}
+/* v183: zona en el directo y tarjeta «Por la zona» */
+.vTopL{flex:1 1 auto;cursor:pointer}#vTit{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pzF{display:flex;gap:12px;align-items:flex-start;padding:11px 0}.pzF[data-pzu]{cursor:pointer}.pzI{flex:none;width:40px;height:40px;border-radius:50%;background:var(--card2);color:var(--acc);display:flex;align-items:center;justify-content:center}.pzI .i{width:21px;height:21px}
+.pzF b{display:block;font-size:15.5px;line-height:1.3}.pzF em{display:block;font-style:normal;color:var(--sub);font-size:13px;line-height:1.35;margin-top:2px}.pzT{font-family:var(--tit);font-weight:700;font-size:17px;margin:12px 0 2px}
+.pzD,.pzA{display:flex;gap:8px;align-items:center;margin-top:10px}.pzD span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--sub)}.pzD button{width:36px;height:36px;border-radius:50%;border:0;background:var(--card2);color:var(--txt)}.pzD .i{width:16px;height:16px}
+.pzA input{flex:1;min-width:0;height:46px;border-radius:999px;border:0;background:var(--bg);color:var(--txt);padding:0 16px;font-size:16px}.pzA button{height:46px;border-radius:999px;border:0;padding:0 18px;background:var(--acc);color:var(--accTxt);font-weight:700}
 @media (max-width:350px){.tk{height:84px;padding:12px 11px 10px;border-radius:22px}.tk b{font-size:13px}.pd .v{font-size:26px}}
 @media (prefers-reduced-motion:reduce){.card.enHoja,#hojaT,#hojaF{animation:none}}
 `
@@ -6401,7 +6456,7 @@ function paseosEn(r, ok, perro) {
 // El tiempo y todo lo que depende de él (calor, mejores horas, temporada de procesionaria y garrapatas) va en su pestaña
 var CARTAS_TIEMPO = ['tiempoCard', 'semanaCard', 'tempCard', 'procCard'];
 // v106: el Duelo, justo debajo de los km de cada uno (petición del usuario: más arriba, más visible)
-var CARTAS_HOY = ['perrosDia', 'saludoCard', 'dudaCard', 'planCard', 'tareasCard', 'dueloCard', 'raroCard', 'postalCard', 'kmDeCard', 'exCard', 'raroCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'wrapCard', 'ahoraCard'];
+var CARTAS_HOY = ['perrosDia', 'saludoCard', 'dudaCard', 'planCard', 'tareasCard', 'dueloCard', 'zonaCard', 'raroCard', 'postalCard', 'kmDeCard', 'exCard', 'raroCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'wrapCard', 'ahoraCard'];
 function layout() {
   var dia = S.tipo === 'dia';
   document.body.classList.toggle('dia', dia);
@@ -6409,7 +6464,7 @@ function layout() {
     : dia ? ['revCard', 'resumen', 'grafDiaCard', 'paseosCard', 'descCard']
     : (S.tipo === 'semana' || S.tipo === 'mes') ? ['revCard', 'resumen', 'duelo2Card', 'semVsCard', 'vsCard', 'grafCard', 'quienCard', 'habCard', 'carrCard', 'explCard', 'olfCard', 'diasCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard', 'descCard']
     : ['resumen', 'duelo2Card', 'vsCard', 'libroCard', 'grafCard', 'quienCard', 'habCard', 'carrCard', 'explCard', 'olfCard', 'medCard', 'compCard', 'diasCard', 'recsCard', 'favCard', 'lugStatCard', 'yoCard', 'descCard'];
-  ['resumen', 'dudaCard', 'planCard', 'vsCard', 'semVsCard', 'habCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'postalCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'duelo2Card', 'exCard', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
+  ['resumen', 'dudaCard', 'planCard', 'vsCard', 'semVsCard', 'habCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'zonaCard', 'tareasCard', 'postalCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'duelo2Card', 'exCard', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
     var e = $(id); if (!e) return;
     var i = orden.indexOf(id);
     e.style.display = i < 0 ? 'none' : '';
@@ -9275,7 +9330,7 @@ function guardaPleg() { try { var o = {}; Object.keys(PLEG).forEach(function (k)
 (function () { try { if (!localStorage.getItem('pp_pleg_v165')) { ['exCard', 'diaCard', 'notasCard', 'wrapCard', 'familiaCard', 'emCard', 'ajCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v165', '1'); } } catch (e) {} })();
 (function () { try { if (!localStorage.getItem('pp_pleg_v151')) { PLEG.histSalCard = true; delete PLEG.histCard; localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v151', '1'); } } catch (e) {} })();
 // v181 (petición del usuario: más teclas y menos texto): casi todo pasa a ser una tecla; lo que haya que mirar cada día sigue abierto
-(function () { try { if (!localStorage.getItem('pp_pleg_v181')) { ['tareasCard', 'dueloCard', 'postalCard', 'kmDeCard', 'exCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'wrapCard', 'ahoraCard', 'duelo2Card', 'semVsCard', 'vsCard', 'quienCard', 'habCard', 'carrCard', 'explCard', 'olfCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'recsCard', 'libroCard', 'aprCard', 'errCard', 'colCard', 'familiaCard', 'emCard', 'ajCard', 'temaCard', 'histCard', 'stravaCard', 'diagCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v181', '1'); } } catch (e) {} })();
+(function () { try { if (!localStorage.getItem('pp_pleg_v183')) { PLEG.zonaCard = true; localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v183', '1'); } } catch (e) {} try { if (!localStorage.getItem('pp_pleg_v181')) { ['tareasCard', 'dueloCard', 'postalCard', 'kmDeCard', 'exCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'wrapCard', 'ahoraCard', 'duelo2Card', 'semVsCard', 'vsCard', 'quienCard', 'habCard', 'carrCard', 'explCard', 'olfCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'recsCard', 'libroCard', 'aprCard', 'errCard', 'colCard', 'familiaCard', 'emCard', 'ajCard', 'temaCard', 'histCard', 'stravaCard', 'diagCard'].forEach(function (id) { PLEG[id] = true; }); localStorage.setItem('pp_pleg', JSON.stringify(PLEG)); localStorage.setItem('pp_pleg_v181', '1'); } } catch (e) {} })();
 setTimeout(aplicarPleg, 0);
 // ---------- ¿Es de noche? (para el mapa del directo) ----------
 function esNocheP() {
@@ -10129,7 +10184,7 @@ function pintarVivo() {
   try { pintarResumenVivo(d); } catch (e) {}
   pintarCompacto(d);
   pintarTiempoVivo();
-  $('vTit').textContent = VIVO.activo ? 'Paseo en directo' : 'Paseo terminado';
+  pintarZona();
   $('vLive').className = 'live' + (VIVO.activo ? '' : ' fin');
   $('vLive').innerHTML = '<i></i>' + (VIVO.activo ? 'EN DIRECTO' : 'TERMINADO');
   var b = $('vStop');
@@ -10415,7 +10470,9 @@ function ponerYoDesde(d) {
   }
   if (TAB === 'directo' && !VIVO && Date.now() - (DIR_T || 0) > 8000) { DIR_T = Date.now(); setTimeout(pintarDirInicio, 0); }
   pintarMarcadores(); if (AHORA) pintarAhora(); if (VIVO) pintarVivo();
+  try { zonaPaso(); peligroPaso(); if (TAB === 'hoy' && Date.now() - (PZ_T || 0) > 30000) { PZ_T = Date.now(); pintarPorZona(); } } catch (e) {}
 }
+var PZ_T = 0;
 var GPS_ALTA = true, ULT_TOQUE = Date.now();
 document.addEventListener('touchstart', function () { ULT_TOQUE = Date.now(); if (VIVO && VIVO.activo && !WAKE && !document.hidden) pedirPantalla(); }, { passive: true });
 function ajustarGps(alta) {
@@ -11869,6 +11926,7 @@ function todo() {
     if (vez !== PINTA_VEZ) return;
     try { pintarPlan(); } catch (e) { if (window.console) console.error(e); }
     try { pintarPostales(); } catch (e) { if (window.console) console.error(e); }
+    try { pintarPorZona(); } catch (e) { if (window.console) console.error(e); }
     try { pintarRaro(); pintarProc(); pintarRutaTiempo(); pintarRecuerdo(); pintarWrapCard(); } catch (e) {}
     setTimeout(function () { if (vez !== PINTA_VEZ) return; try { pintarExplorado(r); pintarOlfateo(r); pintarCarreras(r); pintarQuien(r); pintarVsAnio(r); } catch (e) {} try { pintarSemVs(r); pintarHabitos(); } catch (e) {} }, 30);
   }, 30);
@@ -13007,7 +13065,7 @@ setInterval(function () { try { pintarBiciFab(); } catch (e) {} }, 60000);
 // ---------- Objetivos y avisos ----------
 var AJ = null;
 function pintarAjustes() {
-  var u = D.usr || {}, av = Object.assign({ resumenAvisos: true, horaResumen: 20, parado: true, paradoMin: 40, objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true, antesPaseo: true, exactitud: true, llegada: true, mediaVuelta: true }, u.avisos || {});
+  var u = D.usr || {}, av = Object.assign({ resumenAvisos: true, horaResumen: 20, parado: true, paradoMin: 40, objetivo: true, horaObjetivo: 19, bateria: 20, zonas: true, cartilla: true, semanal: true, calor: true, umbralCalor: 27, tendencias: true, voz: true, actividad: true, mensual: true, tareas: true, familia: true, raro: true, cargar: true, domingo: true, distancia: 150, objAuto: false, luzAuto: true, calendario: false, records: true, dueloMes: true, kmEst: false, separados: true, collarFalla: true, antesPaseo: true, exactitud: true, llegada: true, mediaVuelta: true, zonaVoz: true, peligroZona: true }, u.avisos || {});
   if (!AJ) AJ = { objetivo: Object.assign({}, u.objetivo || {}), avisos: av };
   var a = AJ.avisos;
   var sw = function (k, t, sub) { return '<button class="ajSw' + (a[k] ? ' on' : '') + '" data-sw="' + k + '"><span><b>' + t + '</b><em>' + sub + '</em></span><i></i></button>'; };
@@ -13052,6 +13110,8 @@ function pintarAjustes() {
     sw('mensual', 'Informe mensual en PDF', 'Al empezar cada mes se guarda el del mes anterior (actividad, sueño, peso y notas)') +
     sw('domingo', 'Resumen del domingo', 'Cada domingo a las 21:00, su semana. Si tocas el aviso, te la lee en voz alta') +
     sw('dueloMes', 'El Duelo del mes', 'El día 1, quién ganó el Duelo el mes anterior: días, retos y su paseo más largo') +
+    sw('zonaVoz', 'Decir por qué zona vas', 'En el directo, al empezar y al cambiar de zona: vuestros lugares con su nombre o, si no, el pueblo o el paraje') +
+    sw('peligroZona', 'Peligros de la zona', 'En el directo te dice si es zona de lobo o si la prensa cuenta algo cerca (perros sueltos, ataques, veneno…)') +
     sw('mediaVuelta', 'Aviso de media vuelta', 'En el directo, al llegar a la mitad de lo que soléis andar (según vuestros últimos paseos), te lo dice en voz para que des la vuelta') +
     sw('llegada', 'Resumen al llegar a casa', 'Cuando volvéis a casa (aunque no uses el directo), una notificación con los km de hoy de cada uno y quién va ganando') +
     sw('records', 'Aviso de récords', 'Cuando uno hace su paseo más largo o va más rápido que nunca (hasta 40 km/h: más que eso suele ser un fallo del GPS)') +
@@ -14280,6 +14340,97 @@ function pintarTema() {
   });
 }
 
+// ---------- v183 (petición del usuario): en el directo la voz dice por qué zona vas ----------
+// Primero vuestros nombres (Lugares y Zonas guardadas) y, si no hay, el parque, la playa, el barrio o el pueblo que da el iPhone (nada de Tractive).
+// Dice la zona al empezar y cuando cambias de verdad: 25 s seguidos en la nueva, 2 min entre frases y sin repetir una ya dicha en 15 min (ir y venir por un límite).
+var ZGEO = null; // último sitio que ha dado el iPhone: { lat, lon, aoi, sub, loc }
+window.zonaVivo = function (g) { ZGEO = g; try { zonaPaso(); } catch (e) {} return 'ok'; };
+function zonaAhora() {
+  if (!YO || YO.lat == null || Date.now() - (YO.t || 0) > 180000 || (YO.prec != null && YO.prec > 120)) return null;
+  var ll = [YO.lat, YO.lon], g = ZGEO && distM([ZGEO.lat, ZGEO.lon], ll) < 700 ? ZGEO : null, pueblo = g ? g.loc || '' : '', n = '', soso = /^(zona|lugar|sitio)? ?\d*$/i, tam = Infinity;
+  LUG.forEach(function (l) { // si hay varios, el más pequeño: es el más concreto
+    if (l.tipo === 'no' || !l.nombre || soso.test(l.nombre.trim())) return;
+    var d = l.poly && l.poly.length >= 3 ? (enPoliP(ll, l.poly) ? distM([l.lat, l.lon], ll) : Infinity) : distM([l.lat, l.lon], ll), r = l.poly && l.poly.length >= 3 ? 400 : l.r || 100;
+    if (d === Infinity || (!(l.poly && l.poly.length >= 3) && d > r) || r >= tam) return; tam = r; n = l.nombre.trim(); if (l.tipo === 'casa') n = '*casa';
+  });
+  if (n === '*casa') return { k: 'casa', n: 'Casa', casa: true };
+  if (!n) zonas().forEach(function (z) { if (!n && z.nombre && !soso.test(z.nombre.trim()) && z.poly && z.poly.length >= 3 && enPoliP(ll, z.poly)) n = z.nombre.trim(); });
+  if (!n && g) n = g.aoi || g.sub || g.loc || '';
+  if (!n) return null;
+  return { k: n.toLowerCase(), n: n, pueblo: pueblo && n.toLowerCase().indexOf(pueblo.toLowerCase()) < 0 ? pueblo : '' };
+}
+function zonaFrase(z) { return z.casa ? 'estás en casa' : 'estás por la zona ' + (/^el /i.test(z.n) ? 'del ' + z.n.slice(3) : 'de ' + z.n) + (z.pueblo ? ', en ' + z.pueblo : ''); }
+function zonaPaso() {
+  if (!VIVO || !VIVO.activo || VIVO.pausa) return;
+  var z = zonaAhora(), V = VIVO.zona = VIVO.zona || { dichas: {}, t: 0 }, a = Date.now(); if (!z) return;
+  if (V.k === z.k) { V.cand = null; V.z = z; pintarZona(); return; }
+  if (V.cand !== z.k) { V.cand = z.k; V.tC = a; }
+  if (a - V.tC < (V.k ? 25000 : 8000)) return;
+  var ya = V.dichas[z.k] && a - V.dichas[z.k] < 900000, calla = z.casa || ya || ((D.usr || {}).avisos || {}).zonaVoz === false;
+  if (!calla && a - V.t < 120000) { V.z = z; pintarZona(); return; } // aún es pronto: se dirá si sigues ahí
+  if (!calla) { var f = zonaFrase(z); hablar(V.k ? 'Ahora ' + f + '.' : f.charAt(0).toUpperCase() + f.slice(1) + '.'); V.t = V.dichas[z.k] = a; }
+  V.k = z.k; V.z = z; V.cand = null; pintarZona();
+}
+function pintarZona() { var e = $('vTit'); if (!e || !VIVO) return; var z = VIVO.activo && VIVO.zona && VIVO.zona.z, t = VIVO.activo ? (z ? z.n : 'Paseo en directo') : 'Paseo terminado'; if (e.textContent !== t) e.textContent = t; }
+// tocar el nombre de la zona: te lo dice en el momento, con lo que lleváis
+(function () {
+  var b = document.querySelector('#vTop .vTopL'); if (!b) return; b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'Decir dónde estoy');
+  b.addEventListener('click', function () {
+    if (!VIVO || !VIVO.activo) return; if (((D.usr || {}).avisos || {}).voz === false) { toast('La voz está apagada en Más, Objetivos'); return; }
+    var z = zonaAhora(), l = ((VIVO.datos || {}).perros || []).filter(function (x) { return PERROS[x.id] && x.km > 0; }), f = z ? zonaFrase(z) : 'todavía no sé en qué zona estás';
+    hablar(f.charAt(0).toUpperCase() + f.slice(1) + '.' + (l.length ? ' ' + l.map(function (x) { return nomC(PERROS[x.id]) + ' lleva ' + nVoz(x.km) + (nVoz(x.km) === '1' ? ' kilómetro' : ' kilómetros'); }).join(' y ') + '.' : ''), true); toast(z ? z.n : 'Buscando la zona');
+  });
+})();
+// ---------- v183 (petición del usuario): peligros de la zona: lobos, prensa y vuestras marcas, lo más cercano primero ----------
+var PZ = null;
+window.ponerPeligros = function (o) { PZ = o; try { pintarPorZona(); peligroPaso(); } catch (e) {} return 'ok'; };
+function kmTxt(km, voz) { return km < 1 ? 'menos de un kilómetro' : Math.round(km) + (voz ? (Math.round(km) === 1 ? ' kilómetro' : ' kilómetros') : ' km'); }
+function lobosCerca() {
+  if (!PZ || !PZ.lobos || !YO) return null; var ll = [YO.lat, YO.lon], l = PZ.lobos.map(function (q) { return { km: distM(ll, [q[0], q[1]]) / 1000, d: q[2] }; }).filter(function (q) { return q.km <= 15; });
+  if (!l.length) return { n: 0 }; var f = l.map(function (q) { return q.d; }).sort(), u = f[f.length - 1];
+  return { n: l.length, km: Math.min.apply(null, l.map(function (q) { return q.km; })), ult: /^\d{4}-\d\d/.test(u) ? ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][+u.slice(5, 7) - 1] + ' de ' + u.slice(0, 4) : u.slice(0, 4) };
+}
+function noticiasZona() { // cada noticia con el sitio más cercano que nombra; las que no nombran ninguno, al final
+  if (!PZ || !YO) return []; var ll = [YO.lat, YO.lon], v = {};
+  return (PZ.noticias || []).filter(function (n) { if (v[n.id] || Date.now() - n.t > 45 * 86400000) return false; v[n.id] = 1; return true; }).map(function (n) {
+    var c = null; (n.pl || []).forEach(function (p) { var k = distM(ll, [p[1], p[2]]) / 1000; if (!c || k < c.km) c = { km: k, n: p[0] }; }); return { x: n, c: c };
+  }).filter(function (q) { return !q.c || q.c.km <= 80; }).sort(function (a, b) { return a.c && b.c ? a.c.km - b.c.km || b.x.t - a.x.t : a.c ? -1 : b.c ? 1 : b.x.t - a.x.t; });
+}
+function marcasZona() { if (!YO) return []; return marcas().filter(peligroActivo).map(function (m) { return { m: m, km: distM([YO.lat, YO.lon], [m.lat, m.lon]) / 1000 }; }).filter(function (q) { return q.km <= 5; }).sort(function (a, b) { return a.km - b.km; }); }
+function dichoZ(k, dias) { var o = {}; try { o = JSON.parse(localStorage.getItem('pp_peligros') || '{}'); } catch (e) {} if (dias == null) return o; if (o[k] && Date.now() - o[k] < dias * 86400000) return true; o[k] = Date.now(); Object.keys(o).forEach(function (q) { if (Date.now() - o[q] > 60 * 86400000) delete o[q]; }); try { localStorage.setItem('pp_peligros', JSON.stringify(o)); } catch (e) {} return false; }
+// En el directo: uno cada vez, con un minuto entre ellos y nunca encima de la frase de la zona. Los lobos, una vez por semana en cada zona; cada noticia, una sola vez
+function peligroPaso() {
+  if (!VIVO || !VIVO.activo || VIVO.pausa || !PZ || !YO || Date.now() - VIVO.inicio < 25000) return; var A = (D.usr || {}).avisos || {}, a = Date.now(), V = VIVO.zona = VIVO.zona || { dichas: {}, t: 0 };
+  if (A.peligroZona === false || A.voz === false || a - (V.tP || 0) < 60000 || a - V.t < 12000 || (V.z && V.z.casa)) return;
+  var W = lobosCerca();
+  if (W && W.n && W.km <= 12 && !dichoZ('lobo|' + (Math.round(YO.lat * 10) / 10) + ',' + (Math.round(YO.lon * 10) / 10), 7)) {
+    V.tP = a; hablar('Ojo, estás en zona de lobo. Hay registros a ' + kmTxt(W.km, true) + ', el último de ' + W.ult + '. Lleva cerca a ' + nombresJuntos(D.perros.map(nomC)) + '.'); toast('Zona de lobo'); return;
+  }
+  var N = noticiasZona().filter(function (q) { return q.c && q.c.km <= 25 && a - q.x.t < 10 * 86400000 && !dichoZ()[q.x.id]; })[0];
+  if (N) { dichoZ(N.x.id, 60); V.tP = a; hablar('Aviso de la prensa, en ' + N.c.n + ', a ' + kmTxt(N.c.km, true) + ': ' + N.x.ti + '. Lo cuenta ' + N.x.src + '.'); toast('Noticia cerca: ' + N.c.n); }
+}
+function pintarPorZona() {
+  var c = $('porZona'); if (!c) return; if (TAB !== 'hoy') return;
+  var W = lobosCerca(), N = noticiasZona(), M = marcasZona(), z = zonaAhora(), av = (W && W.n && W.km <= 12 ? 1 : 0) + M.length + N.filter(function (q) { return q.c && q.c.km <= 25; }).length;
+  $('porZonaSub').textContent = av ? av + (av === 1 ? ' aviso cerca' : ' avisos cerca') : '';
+  if (diferir('zonaCard', pintarPorZona)) return;
+  var fila = function (i, t, s, x) { return '<div class="pzF"' + (x || '') + '><span class="pzI">' + icoT(i) + '</span><div><b>' + t + '</b>' + (s ? '<em>' + s + '</em>' : '') + '</div></div>'; }, h = '';
+  h += fila('donde', z ? esc(z.n) : YO ? 'Buscando la zona' : 'No sé dónde estás', z && z.pueblo ? esc(z.pueblo) : YO ? '' : 'Activa la ubicación de Scriptable');
+  if (W) h += W.n ? fila('paseos', 'Zona de lobo', W.n + (W.n === 1 ? ' registro' : ' registros') + ' a menos de 15 km. El más cercano, a ' + kmTxt(W.km) + '; el último, de ' + W.ult) : fila('paseos', 'Sin registros de lobo cerca', 'En 15 km y los últimos 6 años. No asegura que no haya');
+  M.forEach(function (q) { h += fila('sos', TXT_MARCA[q.m.tipo] + (q.m.nota ? ': ' + esc(q.m.nota) : ''), 'Marcado por vosotros, a ' + (q.km < 1 ? Math.round(q.km * 100) * 10 + ' m' : fmt(q.km) + ' km')); });
+  h += '<div class="pzT">En la prensa</div>';
+  N.slice(0, 8).forEach(function (q) { h += fila('nota', esc(q.x.ti), (q.c ? esc(q.c.n) + ', a ' + kmTxt(q.c.km) : 'De la región') + '. ' + esc(q.x.src) + ', ' + fechaCorta(iso(new Date(q.x.t))), q.x.url ? ' data-pzu="' + esc(q.x.url) + '"' : ''); });
+  if (!N.length) h += '<div class="dim">' + (PZ ? 'Ninguna noticia de peligro para los perros en los últimos 45 días.' : 'Se cargan al saber dónde estás.') + '</div>';
+  (PZ && PZ.fuentes || []).forEach(function (f) { if (f.mal) h += '<div class="dim">' + esc(f.n) + ' no contesta: ' + esc(f.mal) + '</div>'; });
+  var mios = (D.usr || {}).diarios || [];
+  h += mios.map(function (u, i) { return '<div class="pzD"><span>' + esc(u.replace(/^https?:\/\/(www\.)?/, '')) + '</span><button data-pzq="' + i + '" aria-label="Quitar">' + icoT('x') + '</button></div>'; }).join('') + '<div class="pzA"><input id="pzNuevo" type="url" autocapitalize="off" placeholder="Dirección RSS de otro diario"><button id="pzAdd">Añadir</button></div>' +
+    '<div class="hpie expl">Los lobos salen de GBIF (cámaras y avistamientos registrados, datos abiertos). La prensa, de los canales públicos de cada diario: solo titulares sobre lobos, perros sueltos, ataques, veneno, procesionaria, jabalíes y parecidos, y primero lo más cercano. En el directo te lo dice en voz.</div>';
+  c.innerHTML = h;
+  Array.prototype.forEach.call(c.querySelectorAll('[data-pzu]'), function (e) { e.onclick = function () { abrirUrl(e.getAttribute('data-pzu')); }; });
+  var guarda = function (l) { D.usr = D.usr || {}; D.usr.diarios = l; COLA.push({ tipo: 'usr', cambios: { diarios: l } }); COLA.push({ tipo: 'peligros' }); pintarPorZona(); };
+  Array.prototype.forEach.call(c.querySelectorAll('[data-pzq]'), function (e) { e.onclick = function () { guarda(mios.filter(function (_, i) { return i !== +e.getAttribute('data-pzq'); })); }; });
+  $('pzAdd').onclick = function () { var u = $('pzNuevo').value.trim(); if (!/^https:\/\/[^\s"'<>]+\.[^\s"'<>]+$/.test(u)) { toast('Pega una dirección que empiece por https://'); return; } if (mios.indexOf(u) < 0) guarda(mios.concat([u])); toast('Diario añadido'); };
+}
 // ---------- v181: Cuadro de mandos: teclas, hojas, iconos y explicaciones ----------
 // Cada tarjeta plegada es una tecla con su dibujo y, si la tiene, su cifra de ahora. Al tocarla, la MISMA tarjeta sube como hoja
 // desde abajo (no se copia ni se mueve: solo cambia de clase, así todo lo que tiene dentro sigue funcionando).
@@ -14309,7 +14460,7 @@ var IT = {
 function icoT(n) { return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IT[n] || IT.punto) + '</svg>'; }
 // id de la tarjeta → [dibujo, nombre corto]
 var TK = {
-  tareasCard: ['tareas', 'Tareas'], dueloCard: ['copa', 'Duelo'], duelo2Card: ['copa', 'Duelo'], ahoraCard: ['donde', 'Dónde están'], exCard: ['escudo', '¿Cuadran?'], kmDeCard: ['regla', 'Los km'], postalCard: ['foto', 'Postales'], diaCard: ['dia', 'El día'], notasCard: ['nota', 'Notas'], cargaCard: ['pila', 'Carga'], rutaCard: ['ruta', 'Una ruta'], apuCard: ['apuesta', 'Apuesta'], recuerdoCard: ['recuerdo', 'Recuerdo'], tendCard: ['tend', 'Tendencias'], wrapCard: ['regalo', 'Vuestro año'], raroCard: ['salud', 'Aviso'], planCard: ['cal', 'El plan'], dudaCard: ['apuesta', 'Duda'],
+  tareasCard: ['tareas', 'Tareas'], dueloCard: ['copa', 'Duelo'], zonaCard: ['brujula', 'Por la zona'], duelo2Card: ['copa', 'Duelo'], ahoraCard: ['donde', 'Dónde están'], exCard: ['escudo', '¿Cuadran?'], kmDeCard: ['regla', 'Los km'], postalCard: ['foto', 'Postales'], diaCard: ['dia', 'El día'], notasCard: ['nota', 'Notas'], cargaCard: ['pila', 'Carga'], rutaCard: ['ruta', 'Una ruta'], apuCard: ['apuesta', 'Apuesta'], recuerdoCard: ['recuerdo', 'Recuerdo'], tendCard: ['tend', 'Tendencias'], wrapCard: ['regalo', 'Vuestro año'], raroCard: ['salud', 'Aviso'], planCard: ['cal', 'El plan'], dudaCard: ['apuesta', 'Duda'],
   grafDiaCard: ['chart', 'Por horas'], paseosCard: ['paseos', 'Paseos'], grafCard: ['chart', 'Kilómetros'], diasCard: ['cal', 'Días'], revCard: ['lupa', 'Revisar'], vsCard: ['recuerdo', 'Hace un año'], semVsCard: ['compara', 'Semanas'], quienCard: ['gente', 'Quién sale'], habCard: ['reloj', 'Costumbres'], carrCard: ['corre', 'Carreras'], explCard: ['brujula', 'Explorado'], olfCard: ['nariz', 'Olfateo'], compCard: ['compara', 'Comparar'], medCard: ['medalla', 'Medallas'], favCard: ['estrella', 'Favoritas'], lugStatCard: ['sitio', 'Sitios'], yoCard: ['yo', 'Tú'], recsCard: ['record', 'Récords'], libroCard: ['libro', 'El libro'],
   saludRes: ['salud', 'Cómo están'], crudoCard: ['salud', 'Constantes'], desc7Card: ['cal', '7 días'], histSalCard: ['chart', 'Histórico'],
   cartRes: ['ojo', 'Resumen'], cartFicha: ['collar', 'Ficha'], cartVac: ['vacuna', 'Vacunas'], cartDesp: ['pastilla', 'Pastillas'], cartComida: ['comida', 'Comida'], cartGastos: ['euro', 'Gastos'], cartVet: ['tel', 'Veterinario'], cartVida: ['vida', 'Su vida'], cartPesoAct: ['peso', 'Peso'],
@@ -14596,6 +14747,7 @@ ${cabeceraLibs(libs)}
 <div id="cuerpo" class="soloPaseos">
 <div id="resumen"><div class="hero fade" id="hero"></div><div class="kpis" id="kpis"></div></div>
 <div class="perros" id="perrosDia"></div>
+<div class="card" id="zonaCard" style="display:none"><h2>Por la zona <span class="sub" id="porZonaSub"></span></h2><div id="porZona"></div></div>
 <div class="card" id="kmDeCard" style="display:none"><h2>¿De dónde salen los km? <span class="sub" id="kmDeSub"></span></h2><div id="kmDe"></div></div>
 <div class="card" id="tendCard"><h2>Fíjate en esto <span class="sub">tendencias</span></h2><div id="tend"></div></div>
 <div class="card" id="tiempoCard"><h2>Tiempo para pasear <span class="sub" id="tiempoSub"></span></h2><div id="tiempo"></div></div>
@@ -14796,7 +14948,7 @@ function sistemaChat() {
   let arr = ""
   try { arr = (leerJSON(fm.joinPath(DIR, "arreglos.json"), []) || []).slice(0, 12).map(x => "v" + x.v + ": " + x.que).join("\n") } catch (e) {}
   return "Eres Claude dentro de la app de iPhone PASEOS PERROS (versión " + VERSION_APP + ") de David. La app cuenta los km que andan sus perros Choco (bodeguero andaluz, macho) y Moa (podenca, hembra) con los collares GPS Tractive. Respondes en español, corto y claro (se lee en el móvil), sin tecnicismos.\n\n" +
-    "La app tiene 5 pestañas: Hoy (escena con los dos perros andando hacia lo que suelen hacer: cada día otro paisaje y otro animal, con días señalados; postales de los días anteriores para compartir y un álbum de sitios y animales que se ganan andando; el plan del día que aprende sola de sus horarios, tareas, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
+    "En el directo la voz dice por qué zona va (sus lugares o el pueblo) y avisa de peligros cercanos: zona de lobo (GBIF), prensa de la región y sus marcas; se ve en Hoy, tecla «Por la zona». La app tiene 5 pestañas: Hoy (escena con los dos perros andando hacia lo que suelen hacer: cada día otro paisaje y otro animal, con días señalados; postales de los días anteriores para compartir y un álbum de sitios y animales que se ganan andando; el plan del día que aprende sola de sus horarios, tareas, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
     "Puedes hacer de todo con la app. Primero decide qué pide David:\n\n" +
     "A) PREGUNTAS SOBRE LA APP (cómo funciona algo, por qué hace algo, qué hace un botón): mira el código con leer_codigo (busca por palabras de la pantalla o nombres de funciones) y contesta claro, sin tecnicismos ni trozos de código salvo que los pida.\n\n" +
     "A2) MEJORAR O CAMBIAR LA APP: lo programas tú. Lee antes el código implicado con leer_codigo y, si toca cómo se cuentan los km o qué es coche/paseo, busca el tema en APRENDIZAJES.md. Haz cambios pequeños y exactos con cambiar_codigo, sigue el estilo del código (la pantalla, JS_PANEL, es JavaScript antiguo: var y function, sin «=>» ni comillas invertidas ni «${»). Si David pidió ese cambio concreto, publícalo con publicar_version; si es idea tuya, dile en una o dos frases qué cambiarías y pregunta antes. Si es vago («mejora la app»), propón 3 mejoras concretas que aún no tenga y pregunta cuáles. Reglas fijas: el repositorio es público, nunca escribas coordenadas, direcciones ni datos personales; no toques el inicio de sesión de Tractive, las claves ni autoActualizar; nunca cambies VERSION_ANALISIS (recalcula todo el historial y deja la pantalla en negro); si cambias cómo se decide paseo/coche/km, sube también REGLAS_RECIENTES. Si el cambio es muy grande (más de unos 10 cambios) o toca el directo o la recogida de datos de Tractive, mejor pásalo con avisar_programador para la revisión automática (cada 2 horas, con pruebas en un iPhone simulado). Al terminar dile qué ha cambiado y que cierre y abra la app.\n\n" +
@@ -15598,6 +15750,7 @@ async function principal() {
     let lista = null, refrescar = false, lugares = null
     if (autoPaseo && hayPanel) { autoPaseo = false; await js("autoPaseo()") }
     if (leerResumen && hayPanel) { leerResumen = false; const tx = textoSemana(guardado); if (tx) { try { Speech.speak(tx) } catch (e) {} } }
+    let pelPedir = false
     for (const m of cola) {
       if (m.tipo === "corr") lista = m.lista
       else if (m.tipo === "refrescar") { refrescar = true; ultEstado = 0; borrarCacheAbierta() }
@@ -15780,6 +15933,7 @@ async function principal() {
       else if (m.tipo === "exportar") await exportarInforme(m)
       else if (m.tipo === "medalla") { for (const x of (m.lista || []).slice(0, 5)) await avisar("med_" + Date.now() + Math.random(), "🏅 " + x.titulo, x.texto) }
       else if (m.tipo === "foto") await guardarFoto(m)
+      else if (m.tipo === "peligros") pelPedir = true
       else if (m.tipo === "abrir") { try { Safari.open(m.url) } catch (e) {} }
       else if (m.tipo === "cerca") {
         try { const l = await buscarCerca(m.que, m.lat, m.lon); await js("ponerCerca(" + JSON.stringify({ que: m.que, lista: l }) + ")") }
@@ -15844,6 +15998,7 @@ async function principal() {
         ultVivo = 0; ultRapido = 0 // la siguiente vuelta pide todo: posición de los collares, recorrido y tu ubicación
       }
     }
+    if (pelPedir) mirarPeligros(true).catch(() => {})
     let todoHist = false
     if (lugares) {
       guardarJSON(F_LUGARES, lugares)
@@ -16111,7 +16266,14 @@ async function principal() {
 
   // Tu ubicación del iPhone: SOLO para verte en el mapa respecto a los perros. No entra en ningún dato de los collares.
   let ultYo = null, ultDirectoEscrito = 0, ultDirectoLeido = 0
-  let lugarYo = null
+  let lugarYo = null, pelPaso = null
+  // v183: va por su cuenta (no espera nadie a la prensa ni a GBIF)
+  async function mirarPeligros(forzar) {
+    if (!lugarYo) return
+    pelPaso = { t: Date.now(), lat: lugarYo.lat, lon: lugarYo.lon }
+    const o = await peligrosDe(lugarYo.lat, lugarYo.lon, lugarYo.reg, forzar)
+    if (o && abierto && hayPanel) await jsT("typeof ponerPeligros==='function'&&ponerPeligros(" + JSON.stringify(o).replace(/\u2028|\u2029/g, " ") + ")")
+  }
   async function tuUbicacion(precisa) {
     try {
       if (precisa) Location.setAccuracyToBest(); else Location.setAccuracyToTenMeters()
@@ -16126,10 +16288,11 @@ async function principal() {
       }
       if (abierto && hayPanel && l) await jsT("ponerYo(" + JSON.stringify({ lat: l.latitude, lon: l.longitude, prec: l.horizontalAccuracy, t: Date.now() }) + ")")
       // v53: nombre del sitio donde estás (para la pestaña Tiempo); se busca como mucho cada 10 min o si te has movido
-      if (l && abierto && hayPanel && (!lugarYo || Date.now() - lugarYo.t > 600000 || distanciaKm([lugarYo.lat, lugarYo.lon], [l.latitude, l.longitude]) > 2)) {
-        try { const g = await Promise.race([Location.reverseGeocode(l.latitude, l.longitude, "es_ES"), esperar(5000).then(() => null)]), q = g && g[0]; if (q) { lugarYo = { lat: l.latitude, lon: l.longitude, t: Date.now(), n: [q.locality || q.subLocality || q.name, q.administrativeArea].filter(Boolean).join(", ") } } } catch (e) {}
+      if (l && abierto && hayPanel && (!lugarYo || Date.now() - lugarYo.t > 600000 || distanciaKm([lugarYo.lat, lugarYo.lon], [l.latitude, l.longitude]) > 2 || (vivo && Date.now() - lugarYo.t > 40000 && distanciaKm([lugarYo.lat, lugarYo.lon], [l.latitude, l.longitude]) > 0.15))) { // v183: en el directo, cada 150 m y 40 s como mucho, para decir la zona
+        try { const g = await Promise.race([Location.reverseGeocode(l.latitude, l.longitude, "es_ES"), esperar(5000).then(() => null)]), q = g && g[0]; if (q) { lugarYo = { lat: l.latitude, lon: l.longitude, t: Date.now(), n: [q.locality || q.subLocality || q.name, q.administrativeArea].filter(Boolean).join(", "), reg: q.administrativeArea || "", z: { lat: l.latitude, lon: l.longitude, aoi: (q.areasOfInterest && q.areasOfInterest[0]) || "", sub: q.subLocality || "", loc: q.locality || "" } } } } catch (e) {}
       }
       if (lugarYo && abierto && hayPanel) await jsT("typeof ponerYoLugar==='function'&&ponerYoLugar(" + JSON.stringify(lugarYo.n) + ")")
+      if (lugarYo && lugarYo.z && abierto && hayPanel) { await jsT("typeof zonaVivo==='function'&&zonaVivo(" + JSON.stringify(lugarYo.z) + ")"); if (!pelPaso || Date.now() - pelPaso.t > 3600000 || distanciaKm([pelPaso.lat, pelPaso.lon], [lugarYo.lat, lugarYo.lon]) > 3) mirarPeligros(false).catch(() => {}) }
     } catch (e) { if (abierto && hayPanel) await jsT("yoError(" + JSON.stringify("No puedo ver dónde estás. Ajustes › Privacidad › Localización › Scriptable: «Al usar la app» y «Ubicación exacta».") + ")") }
   }
 

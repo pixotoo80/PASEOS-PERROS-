@@ -28,6 +28,15 @@ function sintaxis(nombre, codigo) {
   catch (e) { mal('sintaxis ' + nombre + ': ' + String(e.stderr || e.message).split('\n').slice(0, 5).join(' ')) }
 }
 sintaxis('script.mjs', src)
+// v183: lector de prensa y sitios
+try {
+  const z = src.slice(src.indexOf('const PUEBLOS ='), src.indexOf('let peligrosEnCurso'))
+  const { leerRSS } = new Function(z + ';return { leerRSS }')(), h = new Date('2026-12-25T12:00:00Z'), it = (t, d, f) => '<item><title><![CDATA[' + t + ']]></title><link>https://x.es/' + encodeURIComponent(t).slice(0, 20) + '</link><description><![CDATA[<p>' + (d || '') + '</p>]]></description><pubDate>' + (f || 'Thu, 24 Dec 2026 10:00:00 +0000') + '</pubDate></item>'
+  const l = leerRSS('<rss><channel><title>Lobos</title>' + it('Una manada de lobos mata 3 ovejas en Navia') + it('Juan Lobo dimite en Gijón') + it('Dos mastines matan al perro de unos senderistas', 'Fue en Caso, junto a Laviana') + it('En todo caso, jabalíes en la playa') + it('Lobos viejos', '', 'Mon, 22 Sep 2025 10:00:00 +0000') + it('El alcalde inaugura un parque') + it('Hallan cebos con veneno en Santander &amp; Camargo') + '</channel></rss>', 'X', +h)
+  const v = l.map(n => n.pl.map(p => p[0]).join('+')).join(',')
+  if (l.length !== 4 || v !== 'Navia,Laviana+Caso,,Santander+Camargo') mal('prensa: ' + l.length + ' ' + v); else bien('prensa: solo peligros recientes, con su sitio')
+} catch (e) { mal('prensa: ' + e.message) }
+
 const iP = src.indexOf('JS_PANEL'), jP = src.indexOf('String.raw`', iP) + 'String.raw`'.length, kP = src.indexOf('`', jP)
 if (iP < 0 || jP < 11 || kP < 0) mal('no encuentro JS_PANEL'); else sintaxis('panel.js', src.slice(jP, kP))
 if (!/Script\.complete\(\)\s*$/.test(src.trim() + '\n')) mal('no acaba en Script.complete()'); else bien('acaba en Script.complete()')
@@ -400,6 +409,26 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       t.innerHTML = v; if (/NaN|undefined/.test(a.innerHTML)) f.push('dibujo roto'); irTab('salud'); if (a.offsetWidth) f.push('sale fuera de Hoy'); irTab('hoy'); return f.join(', ') || 'ok'
     })
     if (astOk !== 'ok') mal('bandera de Asturias: ' + astOk); else bien('la bandera de Asturias está en la cabecera de Hoy, sin pisar nada')
+    // v183: la voz dice la zona y los peligros cercanos, sin repetirse; tarjeta «Por la zona» ordenada por cercanía
+    const zonOk = await p.evaluate(async () => {
+      const f = [], V0 = VIVO, Y0 = YO, L0 = LUG, N0 = Date.now, U0 = D.usr, dichas = []; let av = 0; localStorage.removeItem('pp_peligros')
+      const saca = () => { COLA.filter(m => m.tipo === 'hablar').forEach(m => dichas.push(m.txt)); COLA.length = 0 }
+      try {
+        Date.now = () => N0() + av; D.usr = Object.assign({}, D.usr, { zonas: [] }); LUG = [{ nombre: 'La Roda', lat: 40, lon: -3, r: 300, tipo: 'si' }, { nombre: 'Casa', lat: 40.1, lon: -3, r: 100, tipo: 'casa' }]; ZGEO = null
+        VIVO = { activo: true, inicio: Date.now(), ult: {}, trazo: {}, vel: {}, rumbo: {}, yoTrazo: [] }
+        const paso = (lat, n, g) => { for (let i = 0; i < n; i++) { av += 10000; YO = { lat, lon: -3, t: Date.now(), prec: 10 }; if (g) ZGEO = { lat, lon: -3, aoi: '', sub: g[0], loc: g[1] }; zonaPaso(); peligroPaso(); saca() } }
+        PZ = { lobos: [[40.05, -3, '2025-05-03']], noticias: [{ id: 'lejos', t: Date.now(), ti: 'Lobos lejos', src: 'X', url: '', pl: [['Lejos', 40.9, -3]] }, { id: 'sin', t: Date.now(), ti: 'Lobos en la región', src: 'X', url: '', pl: [] }, { id: 'cerca', t: Date.now(), ti: 'Perros sueltos <b>', src: 'X', url: 'https://x.es/a', pl: [['Lejos', 40.9, -3], ['Aquí', 40.03, -3]] }], fuentes: [] }
+        paso(40, 40, ['', 'Tapia']); paso(40.02, 40, ['Serantes', 'Tapia']); paso(40, 20, ['', 'Tapia']); paso(40.02, 10, ['Serantes', 'Tapia'])
+        const d = dichas.join(' | '), n = re => dichas.filter(t => re.test(t)).length
+        if (n(/^Estás por la zona de La Roda, en Tapia\.$/) !== 1) f.push('no dice la primera zona'); if (n(/^Ahora estás por la zona de Serantes, en Tapia\.$/) !== 1) f.push('no dice el cambio')
+        if (n(/zona de lobo.*mayo de 2025/) !== 1) f.push('lobos ' + n(/zona de lobo/)); if (n(/prensa/) !== 1 || n(/en Aquí, a 3 kilómetros/) !== 1) f.push('prensa'); if (dichas.length > 6) f.push('habla demasiado')
+        if (f.length) f.push(d); dichas.length = 0; paso(40.1, 30, ['X', 'Y']); if (dichas.some(t => /casa/i.test(t))) f.push('dice casa'); VIVO.pausa = 1; dichas.length = 0; paso(40.02, 200, ['Otra', 'Tapia']); if (dichas.length) f.push('habla en pausa')
+        VIVO = null; irTab('hoy'); YO = { lat: 40, lon: -3, t: Date.now(), prec: 10 }; pintarPorZona(); abreHoja('zonaCard'); const T = [...document.querySelectorAll('#porZona .pzF b')].map(b => b.textContent)
+        if (T.indexOf('Perros sueltos <b>') < 0 || T.indexOf('Perros sueltos <b>') > T.indexOf('Lobos en la región') || T.indexOf('Lobos lejos') >= 0) f.push('orden: ' + T.join('/')); if (document.getElementById('zonaCard').scrollWidth > innerWidth) f.push('se sale'); cierraHoja(true)
+      } catch (e) { f.push(e.message) }
+      Date.now = N0; VIVO = V0; YO = Y0; LUG = L0; D.usr = U0; PZ = null; ZGEO = null; COLA.length = 0; localStorage.removeItem('pp_peligros'); pintarPorZona(); return f.join(', ') || 'ok'
+    })
+    if (zonOk !== 'ok') mal('zona y peligros: ' + zonOk); else bien('la voz dice la zona y los peligros cercanos, sin repetirse (v183)')
     // v150: cuánto tarda en pintarse cada pestaña (solo informativo)
     const tiempos = await p.evaluate(() => ['hoy', 'paseos', 'descanso', 'cartilla'].map(t => { const t0 = performance.now(); irTab(t); return t + ' ' + Math.round(performance.now() - t0) + ' ms' }).join(' · '))
     bien('tiempo en pintar: ' + tiempos)
