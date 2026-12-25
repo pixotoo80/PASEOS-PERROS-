@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "168"
+const VERSION_APP = "169"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -240,8 +240,17 @@ const F_PETT = () => fm.joinPath(DIR, "consultas_ultimas.json")
 let petLeidas = false
 function leerPetT() { if (petLeidas) return; petLeidas = true; try { const a = (leerJSON(F_PETT(), []) || []).filter(t => typeof t === "number" && t <= Date.now() && t > Date.now() - 62000); if (a.length && !PET_T.length) { PET_T.push(...a); ultPet = a[a.length - 1]; proxPet = Math.max(proxPet, ultPet + limites().sep) } } catch (e) {} }
 function apuntarPet(t) { PET_T.push(t); guardarJSON(F_PETT(), PET_T.slice(-30)) }
-async function hueco(ya) {
+async function hueco(ya, fondo) {
   leerPetT()
+  // v169: la actualización de fondo no reserva sitio en la fila: espera a que esté libre y, si empieza un paseo, se aparta al momento.
+  // Además deja siempre 5 consultas libres del tope por minuto, para que el paseo arranque sin esperar.
+  if (fondo) for (;;) {
+    if (CANCELADO) throw new Error("cancelado")
+    pausaSiDirecto()
+    const L = limites(), m = Date.now() - 60000; while (PET_T.length && PET_T[0] < m) PET_T.shift()
+    if (Date.now() >= Math.max(proxPet, cortePet) && !(L.topeMalo && PET_T.length >= Math.max(3, L.tope - 5))) { proxPet = Date.now() + L.sep; ultPet = Date.now(); apuntarPet(ultPet); return }
+    await esperar(500)
+  }
   if (ya) { const t = Math.max(Date.now(), ultPet + 1000); ultPet = t; apuntarPet(t); proxPet = Math.max(proxPet, t + limites().sep); if (t > Date.now()) await esperar(t - Date.now()); return }
   for (;;) {
     const L = limites(), m = Date.now() - 60000; while (PET_T.length && PET_T[0] < m) PET_T.shift()
@@ -274,8 +283,7 @@ async function turno(prio, ya) {
   const t = Math.max(Date.now(), proximoTurno)
   proximoTurno = t + pausa
   if (t > Date.now()) await esperar(t - Date.now())
-  pausaSiDirecto()
-  await hueco()
+  await hueco(false, true)
 }
 function errorLimite(req) {
   cortePet = Date.now() + 8000 // lo que estuviera en la fila también espera
@@ -3123,7 +3131,7 @@ async function estadoCollares(tok, lista) {
 const LIVE_T = {} // v166: cuándo recibió cada collar la orden del modo en vivo
 function estVivo(id) { const c = ((leerJSON(F_ESTC, {}) || {})[id] || {}).h; return { live: Date.now() - (LIVE_T[id] || 0) < 300000, ahorro: !!(c && c.power_saving_zone_id), bateria: c ? c.battery_level : undefined } }
 // v166: de uno en uno (antes los dos a la vez, con 4 preguntas de golpe). Si Tractive corta a medias, el que ya lo tiene no se repite: solo se pide el que falta.
-async function vivoComando(tok, lista, on, soloFaltan) {
+async function vivoComando(tok, lista, on, soloFaltan, conBateria) {
   const est = {}
   for (const p of lista) {
     const e = est[p.id] = estVivo(p.id)
@@ -3132,7 +3140,7 @@ async function vivoComando(tok, lista, on, soloFaltan) {
     try { const t0 = Date.now(), o = await get("/tracker/" + p.id + "/command/live_tracking/" + (on ? "on" : "off"), tok, true); if (o == null && SIN_RESP >= t0) throw new Error("Tractive no contesta"); e.live = true; LIVE_T[p.id] = on ? Date.now() : 0 } /* v156: sin respuesta, el modo en vivo NO está puesto */ catch (er) { if (er.auth || er.limite) throw er; e.error = er.message }
   }
   // La batería y la zona de ahorro no corren prisa: solo si lo guardado tiene más de 10 min y Tractive no está cortando
-  if (on && !tractiveTenso()) for (const p of lista) {
+  if (on && conBateria && !tractiveTenso()) for (const p of lista) {
     const EC = leerJSON(F_ESTC, {}) || {}, ec = EC[p.id]
     if (ec && Date.now() - ec.t < 600000) continue
     try { const h = await get("/device_hw_report/" + p.id, tok, true); if (h) { est[p.id].ahorro = !!h.power_saving_zone_id; est[p.id].bateria = h.battery_level; EC[p.id] = { t: Date.now(), d: ec ? ec.d : null, h: { battery_level: h.battery_level, battery_state: h.battery_state, time: h.time, power_saving_zone_id: h.power_saving_zone_id || null } }; guardarJSON(F_ESTC, EC) } } catch (er) { break }
@@ -4435,7 +4443,8 @@ body.letraG .vHoja{zoom:1.08}body.letraMG .vHoja{zoom:1.16}
 .vcN b .sg{margin-left:4px}
 .card > h2{gap:8px}.card > h2 > .sub{white-space:normal;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-width:0;flex:0 1 auto;max-width:52%;text-align:right}
 #vivo.det .vgrid{grid-template-columns:1fr!important}
-#vivo.det .vHoja{max-height:70vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#vivo.det .vBotones,#vivo.det .vMarcas,body.vdet.tab-directo #biciFab{display:none!important}/* v169: con los datos abiertos la hoja llega justo hasta el cronómetro y nada la tapa */
+#vivo.det .vHoja{max-height:var(--detMax,60vh)!important;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .parIco{width:20px;height:20px;border-radius:50%;background:#fff;color:#333;font-size:10px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(16,24,40,0.12)}.ritBar{display:flex;height:7px;border-radius:4px;overflow:hidden;margin:6px 0 2px}.ritBar i{display:block}.ritTx{font-size:11px;opacity:.8}
 .calTop{width:26px;height:26px;border-radius:50%;background:#fff;color:#D7191C;font-weight:900;font-size:14px;display:grid;place-items:center;border:3px solid #D7191C;box-shadow:0 2px 8px rgba(16,24,40,0.16)}
 .calLey{display:inline-flex;align-items:center;gap:3px;margin-left:4px}.calLey i{display:inline-block;width:14px;height:8px;border-radius:2px}
@@ -5638,7 +5647,8 @@ body.letraG .vHoja{zoom:1.08}body.letraMG .vHoja{zoom:1.16}
 .vcN b .sg{margin-left:4px}
 .card > h2{gap:8px}.card > h2 > .sub{white-space:normal;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-width:0;flex:0 1 auto;max-width:52%;text-align:right}
 #vivo.det .vgrid{grid-template-columns:1fr!important}
-#vivo.det .vHoja{max-height:70vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#vivo.det .vBotones,#vivo.det .vMarcas,body.vdet.tab-directo #biciFab{display:none!important}/* v169: con los datos abiertos la hoja llega justo hasta el cronómetro y nada la tapa */
+#vivo.det .vHoja{max-height:var(--detMax,60vh)!important;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .parIco{width:20px;height:20px;border-radius:50%;background:#fff;color:#333;font-size:10px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.35)}.ritBar{display:flex;height:7px;border-radius:4px;overflow:hidden;margin:6px 0 2px}.ritBar i{display:block}.ritTx{font-size:11px;opacity:.8}
 .calTop{width:26px;height:26px;border-radius:50%;background:#fff;color:#D7191C;font-weight:900;font-size:14px;display:grid;place-items:center;border:3px solid #D7191C;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .calLey{display:inline-flex;align-items:center;gap:3px;margin-left:4px}.calLey i{display:inline-block;width:14px;height:8px;border-radius:2px}
@@ -8902,7 +8912,7 @@ function statsPerro(p, x) {
     celda('Ritmo', ritmoDe(x && x.velMedia), 'min/km', ' vsx') +
     celda('En marcha', x && x.mov ? dur(x.mov) : '–', '', ' vsx') +
     celda('Altitud', u && u.alt != null ? Math.round(u.alt) : '–', 'm' + (A ? ' · ↑' + Math.round(A.sube) + ' ↓' + Math.round(A.baja) : ''), ' vsx') +
-    '</div>' + (u ? '<div class="vRumbo vsx">Señal de posición: ' + htmlSenal(u.prec, u.sensor) + '</div>' : '');
+    '</div>' + (u ? (Date.now() / 1000 - u.t > 180 ? '<div class="vRumbo vsx">Señal de ahora: <b style="color:#F2B33D">ninguna</b> · su collar no envía desde ' + haceTxt(u.t) + '</div>' /* v169: la calidad de una posición vieja no es la de ahora (Moa salía «Excelente» sin mandar nada) */ : '<div class="vRumbo vsx">Señal de posición: ' + htmlSenal(u.prec, u.sensor) + '</div>') : '');
   var dir = rb != null && v != null && v >= 1 ? '<span class="vFle" style="transform:rotate(' + Math.round(rb) + 'deg)">▲</span>Va hacia el ' + PUNTOS_C[Math.round(rb / 45) % 8] : (v != null && v < 1 ? 'Quieto' : 'Sin rumbo todavía');
   h += '<div class="vRumbo vsx">' + dir + (u && u.alt != null && A ? ' · entre ' + Math.round(A.min) + ' y ' + Math.round(A.max) + ' m' : '') + '</div>' + sparkVel(p.id, p.color);
   return h;
@@ -8963,8 +8973,8 @@ function motivoVivo(id, u, sinSenal) {
   if (e && e.ahorro && (!u || Date.now() / 1000 - u.t > 60)) return 'en casa (ahorro)';
   if (e && !e.live && (!u || Date.now() / 1000 - u.t > 60)) return 'falta encender su modo en vivo';
   if (VIVO.diag && VIVO.diag.sinRed) return 'tu móvil no llega a Tractive';
-  if (!u) return VIVO.inicio && Date.now() - (VIVO.abierto || VIVO.inicio) > 120000 ? 'sin datos del collar' : 'esperando…';
-  if (u.t * 1000 < VIVO.inicio - 30000) { var mn = Math.round((Date.now() / 1000 - u.t) / 60); return 'esperando · última de hace ' + (mn < 60 ? mn + ' min' : Math.round(mn / 60) + ' h'); }
+  if (!u) return VIVO.inicio && Date.now() - (VIVO.abierto || VIVO.inicio) > 120000 ? 'sin datos del collar' : 'preguntando a Tractive…';
+  if (u.t * 1000 < VIVO.inicio - 30000) { var mn = Math.round((Date.now() / 1000 - u.t) / 60); return 'esperando a su collar · última de hace ' + (mn < 60 ? mn + ' min' : Math.round(mn / 60) + ' h'); }
   if (sinSenal) return 'sin señal';
   return YO ? aTi(u.lat, u.lon).replace(/ al .*/, '') : '';
 }
@@ -9823,7 +9833,7 @@ function pintarLuz() {
       '<div class="llDir"><span class="llFle" data-rb="' + (rb == null ? '' : rb) + '" style="transform:rotate(' + Math.round(giro) + 'deg);' + (rb == null ? 'opacity:.25' : '') + '">▲</span><div>' +
       (dist != null ? '<b>' + (dist < 1000 ? Math.round(dist / 5) * 5 + ' m' : fmt(dist / 1000, 1) + ' km') + '</b><em>' + (HEAD_TEL != null ? 'La flecha apunta hacia ' + esc(nomC(p)) + ' desde donde miras' : 'Hacia el ' + PUNTOS_C[Math.round(rb / 45) % 8] + ' (gira el móvil para afinar la flecha)') + '</em>'
         : '<b class="llSin">' + (pos ? 'Sin tu ubicación' : 'Sin posición') + '</b><em>' + (YO ? '' : 'Activa la ubicación del iPhone para ver la distancia') + '</em>') +
-      (hace != null ? '<em>Posición del collar ' + (hace < 2 ? 'de ahora mismo' : 'de hace ' + (hace < 60 ? hace + ' min' : Math.round(hace / 60) + ' h')) + '</em>' : '') + (pos ? '<em>Señal: ' + htmlSenal(pos.prec, pos.sensor) + '</em>' : '') + '</div></div>' +
+      (hace != null ? '<em>Posición del collar ' + (hace < 2 ? 'de ahora mismo' : 'de hace ' + (hace < 60 ? hace + ' min' : Math.round(hace / 60) + ' h')) + '</em>' : '') + (pos ? '<em>' + (hace != null && hace > 3 ? 'Señal de esa posición: ' : 'Señal: ') + htmlSenal(pos.prec, pos.sensor) + '</em>' : '') + '</div></div>' +
       '<div class="lzFila3"><button class="lzB' + (cm.led ? ' on' : '') + '" data-cmd="led" data-id="' + p.id + '"><span>💡</span>' + (cm.led ? 'Apagar' : 'Luz') + '</button>' +
       '<button class="lzB pit' + (cm.buzzer ? ' on' : '') + '" data-cmd="buzzer" data-id="' + p.id + '"><span>🔔</span>' + (cm.buzzer ? 'Parar' : 'Pitido') + '</button>' +
       '<button class="lnzB" data-ir="' + p.id + '"' + (pos ? '' : ' disabled') + '><span>🧭</span>Llévame</button></div>' +
@@ -10388,8 +10398,18 @@ window.vivoRespaldo = function (o) {
   } catch (x) {}
   return 'ok';
 };
+// v169: alto de los datos abiertos = del cronómetro al borde de abajo (antes 70 % de la pantalla: tapaba el reloj y se montaba con los botones y la X)
+function ajustaDet() {
+  try {
+    var v = $('vivo'), on = v.classList.contains('det'); document.body.classList.toggle('vdet', on); if (!on) return;
+    var h = v.querySelector('.vHoja'), t = $('vTop').getBoundingClientRect(), b = $('vAbajo').getBoundingClientRect(), z = +getComputedStyle(h).zoom || 1, a = (b.bottom - t.bottom - 10) / z;
+    if (t.height && a > 180) v.style.setProperty('--detMax', Math.round(a) + 'px');
+  } catch (e) {}
+}
+window.addEventListener('resize', ajustaDet);
 window.vivoDiag = function (g) {
   if (!VIVO) return 'ok';
+  ajustaDet();
   VIVO.diag = g;
   var ahora = Date.now(), seg = function (t) { if (!t) return 'nunca'; var x = Math.round((ahora - t) / 1000); return x < 90 ? 'hace ' + x + ' s' : 'hace ' + Math.round(x / 60) + ' min'; };
   var lin = D.perros.map(function (p) {
@@ -10463,7 +10483,7 @@ $('vAsa').onclick = function () { alternarDet(); };
 $('vDet').onclick = function () { alternarDet(); };
 function alternarDet() {
   var v = $('vivo'), on = !v.classList.contains('det');
-  v.classList.toggle('det', on); v.classList.remove('mini');
+  v.classList.toggle('det', on); v.classList.remove('mini'); ajustaDet();
   $('vDet').textContent = on ? 'Ocultar datos ▴' : 'Ver todos los datos ▾';
   try { localStorage.setItem('pp_det', on ? '1' : ''); } catch (e) {}
   if (VIVO && seguirV) setTimeout(pintarMapaVivo, 50);
@@ -14042,7 +14062,7 @@ body.mapaGrande .biciFab{display:none}
 <div class="vBotones"><button id="vAct" class="vact"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>Actualizar ubicación</button><button id="vCapa" class="vmini">🗺</button><button id="vNota" class="vmini">🎙</button><button id="vFoto" class="vmini">📷</button><button id="vMarca" class="vmini">📍</button><button id="vSalida" class="vmini">🚩</button><button id="vCentrar" class="vcentrar" style="display:none">◎ Seguir</button></div>
 <div class="vMarcas" id="vMarcas"><button data-mk="agua">💧 Agua</button><button data-mk="peligro">⚠️ Peligro</button><button data-mk="bonito">⭐ Bonito</button><button data-mk="perros">🐕 Perro suelto</button><button data-mk="veneno">☠️ Veneno</button><button data-mk="procesionaria">🐛 Procesionaria</button><button data-mk="cazadores">🦺 Cazadores</button></div>
 <div class="vHoja"><button class="vAsa" id="vAsa" aria-label="Plegar o desplegar los datos"></button>
-<div class="vTiempo" id="vTiempo"></div><div class="vResumen" id="vResumen" style="display:none"></div><div class="vCompacto" id="vCompacto"></div><button class="vDet" id="vDet">Ver todos los datos ▾</button><div class="vgrid" id="vGrid"></div>
+<div class="vTiempo" id="vTiempo"></div><div class="vResumen" id="vResumen" style="display:none"></div><div class="vCompacto" id="vCompacto"></div><button class="vDet" id="vDet">Ver todos los datos ▾</button><div class="vDiag" id="vDiag"></div><div class="vgrid" id="vGrid"></div>
 <div class="gps">
 <div class="gt"><span>Velocidad</span><b id="gVel">–</b><small>km/h</small></div>
 <div class="gt"><span>Media</span><b id="gMed">–</b><small>km/h</small></div>
@@ -14058,7 +14078,7 @@ body.mapaGrande .biciFab{display:none}
 </g><path d="M50 34l7 20-7-4-7 4z" fill="#fff"/></svg><div class="brT" id="gRumbo">–</div></div>
 </div>
 <div class="vsub" id="vSub">Activando el seguimiento en vivo de los collares…</div>
-<div class="vsub" id="vYo" style="color:var(--dim)"></div><div class="vDiag" id="vDiag"></div>
+<div class="vsub" id="vYo" style="color:var(--dim)"></div>
 <button class="vbtn pausa" id="vPausa">⏸ Pausa</button><button class="vbtn stop" id="vStop"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Terminar paseo</button><button class="vbtn cerrar" id="vComp" style="display:none;margin-top:6px">📤 Compartir el paseo</button></div></div></div>
 ${scriptDatos}
 <script>${JS_PANEL}</script>
@@ -15626,6 +15646,8 @@ async function principal() {
       for (const i of orden) { // v166: uno detrás de otro
         try { qs[i] = await get("/device_pos_report/" + lista[i].id, tk, true) } catch (e) { if (e.auth) throw e; if (e.limite) { corte = e; break } diagV.err = "Posición de " + lista[i].nombre + ": " + e.message }
         if (vivo !== V || G !== genVivo) return
+        const q1 = qs[i]
+        if (abierto && !diagV.pos[lista[i].id] && q1 && Array.isArray(q1.latlong) && q1.time) await js("ponerPos(" + JSON.stringify([{ id: lista[i].id, lat: q1.latlong[0], lon: q1.latlong[1], t: q1.time, prec: q1.pos_uncertainty, sensor: q1.sensor_used || null, alt: altDe(q1), rumbo: null }]) + ")") // v169: la primera de cada perro sale en cuanto llega
       }
       if (vivo !== V || G !== genVivo) return
       for (let ip = 0; ip < lista.length; ip++) {
@@ -15676,7 +15698,7 @@ async function principal() {
     // Tractive apaga el modo en vivo pasado un rato: se le vuelve a pedir cada 4 min mientras dure el paseo
     if (!vivo.tras429 && Date.now() - (vivo.liveOn || 0) > 240000) {
       try {
-        const tk = await login(); const ev = await vivoComando(tk, await perrosCache(tk), true, true); if (abierto) await js("vivoEstado(" + JSON.stringify(ev) + ")")
+        const tk = await login(); const ev = await vivoComando(tk, await perrosCache(tk), true, true, Date.now() - V.inicio > 120000); if (abierto) await js("vivoEstado(" + JSON.stringify(ev) + ")")
         V.liveOn = Date.now() - (Object.keys(ev).some(k => !ev[k].live) ? 210000 : 0) // v156: si algún collar no recibió la orden, otra vez a los 30 s (antes, 4 min)
       } catch (e) {
         if (e.limite) { await limiteVivo(e); if (G === genVivo) vivoEnCurso = false; return }
@@ -15803,7 +15825,7 @@ async function principal() {
     if (!on) { if (vivo) { vivo.terminando = true; vivo.finT = vivo.finT || Date.now(); FIN_VIVOS.add(vivo.inicio) } cerrarMarcaVivo(); try { marcarDirecto(false) } catch (e) {} borrarCacheAbierta(); quitarAvisos(["guardiaVivo"]).catch(() => {}) } // v121: desde ya no empieza ninguna recogida nueva (las que van a medias se esperan)
     // v130: el rato del directo se cierra ya al tocar «terminar» (antes, solo tras la última recogida: si cerrabas la app justo después, quedaba abierto 6 h y los viajes de después se calculaban con las reglas del directo)
     try {
-      if (on && !vivo) { vivo = vivoNuevo(inicio); diagV.pos = {}; diagV.n = {}; diagV.err = ""; diagV.tPos = 0; diagV.tDatos = 0; diagV.sinRed = 0; VIVO_ON = true; ultRapido = 0; ultVivo = Date.now() - 10000 }
+      if (on && !vivo) { vivo = vivoNuevo(inicio); if (!vivo.reabierto) vivo.ultPedido = Date.now() - 15000 /* v169: recién empezado no hay recorrido que bajar: primero la posición de cada uno */; diagV.pos = {}; diagV.n = {}; diagV.err = ""; diagV.tPos = 0; diagV.tDatos = 0; diagV.sinRed = 0; VIVO_ON = true; ultRapido = 0; ultVivo = Date.now() - 10000 }
       const tk = await login(), lista = await perrosCache(tk)
       if (on) {
         if (!inicio || Date.now() - inicio < 120000) { try { const u0 = leerUsr(); if (u0.yoNombre) sincCompartido([{ t: Date.now(), por: u0.yoNombre, txt: u0.yoNombre + " ha empezado un paseo con " + lista.map(p => p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase()).join(" y "), det: "Está en directo ahora mismo" }]).catch(() => {}) } catch (e) {} }

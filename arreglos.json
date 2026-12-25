@@ -1,6 +1,16 @@
 [
 {
 "fecha": "2026-12-25",
+"v": "169",
+"que": "«Ver todos los datos» ya no tapa el reloj ni se monta con los botones, y un collar que no envía ya no sale con señal «Excelente»"
+},
+{
+"fecha": "2026-12-25",
+"v": "169",
+"que": "Al empezar un paseo lo primero que se pide es dónde está cada perro, y la pantalla dice si falta la respuesta de Tractive o la del collar"
+},
+{
+"fecha": "2026-12-25",
 "v": "168",
 "que": "La app guarda el historial de consultas a Tractive y lo manda en su informe, para que Claude afine cada cuántos segundos preguntar"
 },
@@ -188,15 +198,5 @@
 "fecha": "2026-12-21",
 "v": "138",
 "que": "Nuevo chat con Claude en Más: le dices qué está mal y corrige los trayectos él mismo; si ve km raros al actualizar, los revisa solo"
-},
-{
-"fecha": "2026-12-21",
-"v": "137",
-"que": "El resumen diario espera a que la versión nueva haya actualizado los paseos: ya no manda datos viejos de la versión anterior"
-},
-{
-"fecha": "2026-12-21",
-"v": "136",
-"que": "Un paseo que ya no es coche deja de decir «va por una ruta que marcaste en coche»: la explicación vuelve a ser la buena"
 }
 ]

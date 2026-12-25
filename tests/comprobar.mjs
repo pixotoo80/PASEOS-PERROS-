@@ -229,6 +229,25 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       VIVO = V0; PETS_V = null; return r
     })
     if (petOk !== 'ok') mal('consultas a Tractive: ' + petOk); else bien('consultas a Tractive y límite aprendido, en vivo en el directo y en Más')
+    // v169: con los datos del directo abiertos nada se monta
+    const detOk = await p.evaluate(async () => {
+      const V0 = VIVO, v = document.getElementById('vivo'), T0 = TAB; let r = 'ok'
+      try {
+        irTab('directo'); abrirVivo(Date.now() - 110000); if (!v.classList.contains('det')) document.getElementById('vDet').click()
+        vivoDiag({ pos: {}, n: {}, err: '', tDatos: 0, tPos: 0, pets: { n: 321, cortes: 3, min: 7, lim: { sep: 4500, tope: 24, bien: 45 } } })
+        await new Promise(o => setTimeout(o, 300)); ajustaDet()
+        const id = D.perros[1].id, u0 = VIVO.ult[id]; ponerPos([{ id, lat: 10, lon: 10, t: Date.now() / 1000 - 660, prec: 1, sensor: 'GPS' }]); await new Promise(o => setTimeout(o, 200)); pintarVivo()
+        const vg = document.getElementById('vGrid').textContent
+        if (/Excelente/.test(vg) || !/ninguna · su collar no envía desde hace 11 min/.test(vg)) return 'un collar mudo sale con señal: ' + vg.slice(0, 300)
+        const c = q => document.querySelector(q).getBoundingClientRect(), t = c('#vTop'), h = c('#vivo .vHoja')
+        if (!t.height || !h.height) r = 'no se ve'; else if (h.top < t.bottom) r = 'tapa el cronómetro (' + Math.round(t.bottom - h.top) + ' px)'
+        if (c('#vivo .vBotones').height || c('#biciFab').height) r += ' · botones a la vista'
+      } catch (e) { r = e.message }
+      return r
+    })
+    if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO })
+    await p.evaluate(() => { try { document.getElementById('vDet').click(); VIVO = null; COLA.length = 0; irTab('hoy') } catch (e) {} })
+    if (detOk !== 'ok') mal('datos del directo abiertos: ' + detOk); else bien('datos del directo abiertos: ni tapan el reloj ni se montan con los botones')
     // v148: resumen al terminar el directo, con los km de cada uno (sin igualar) y compartir sin mapa
     const resOk = await p.evaluate(() => {
       const V0 = VIVO; VIVO = { activo: false, inicio: Date.now() - 40 * 60000, fin: Date.now(), trazo: {}, ult: {}, vel: {}, alt2: {}, datos: { perros: [{ id: D.perros[0].id, km: 2.4, mov: 1800, velMax: 20, velMedia: 4.8 }, { id: D.perros[1].id, km: 2.1, mov: 1750, velMax: 18, velMedia: 4.3 }] } }
