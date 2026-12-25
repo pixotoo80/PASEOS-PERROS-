@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "166"
+const VERSION_APP = "167"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -273,7 +273,7 @@ function contarPeticion(corte) {
     if (corte || PETS.n % 10 === 0) guardarJSON(F_PETS, PETS)
   } catch (e) {}
 }
-function petsHoy() { try { const hoy = isoDia(new Date()); const p = PETS && PETS.dia === hoy ? PETS : leerJSON(F_PETS, null); return p && p.dia === hoy ? { n: p.n, cortes: p.cortes, ayer: p.ayer || null, lim: limites() } : { n: 0, cortes: 0 } } catch (e) { return null } }
+function petsHoy() { try { const hoy = isoDia(new Date()); const p = PETS && PETS.dia === hoy ? PETS : leerJSON(F_PETS, null); return p && p.dia === hoy ? { n: p.n, cortes: p.cortes, ayer: p.ayer || null, lim: limites(), min: PET_T.filter(t => t > Date.now() - 60000).length } : { n: 0, cortes: 0 } } catch (e) { return null } }
 async function get(ruta, tok, prio) {
   // Solo va por el carril rápido lo que lo pide (directo, botones, login). Antes, con el directo puesto, también se colaba
   // la descarga del historial (todas las «positions») y le quitaba los turnos al directo
@@ -6083,7 +6083,7 @@ function encuadrar(marco, pad, maxZ, intento) {
 }
 var mapa = null, capaRutas = null, capaSel = null, capaLug = null, capasBase = {}, grafica = null;
 var LUG = (D.lugares || []).slice(), modoLugar = false, nuevoLugar = null;
-var AHORA = null, YO = null, capaAhora = null;
+var PETS_V = null, AHORA = null, YO = null, capaAhora = null;
 var VIVO = null, mapaV = null, capaV = null, tReloj = null, vEncuadre = false;
 var VIVO_V = 0, VIVO_PREV = null; // v113/v114: Hoy en vivo con el directo (y con lo último guardado si la app se cerró)
 var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -6306,7 +6306,7 @@ function textoCopia() {
   var dias = (Date.now() - t) / 86400000;
   return { txt: '💾 Copia en iCloud: <b>' + haceTxt(t / 1000) + '</b> ' + (dias > 3 ? '⚠️' : '✅') + (dias > 3 ? ' · hace días que no se copia: abre Más › Ajustes › Copia de seguridad y toca «Probar»' : '') + (K.faltan ? ' · historial antiguo: quedan ' + K.faltan + ' archivos, va solo' : ''), vieja: dias > 3, dias: dias, t: t };
 }
-function pintarCopiaLin() { try { var e = $('copiaLin'); if (!e) return; var P = AHORA && AHORA.pets; e.innerHTML = textoCopia().txt + (P ? '<br>📡 Preguntas a Tractive hoy: <b>' + P.n + '</b> · ' + (P.cortes ? '⚠️ <b>' + P.cortes + (P.cortes === 1 ? ' corte' : ' cortes') + '</b> por pedir demasiado' : 'sin cortes ✅') + (P.ayer ? ' · ayer ' + P.ayer.n + (P.ayer.cortes ? ' (' + P.ayer.cortes + ' cortes)' : '') : '') + (P.lim ? '<br>🧠 Límite aprendido: una pregunta cada <b>' + fmt(P.lim.sep / 1000, 1) + ' s</b>, como mucho <b>' + Math.min(12, P.lim.tope) + ' por minuto</b> en el paseo' : '') : ''); } catch (e) {} }
+function pintarCopiaLin() { try { var e = $('copiaLin'); if (!e) return; var P = PETS_V && (!AHORA || !AHORA.pets || PETS_V.t > (AHORA.t || 0)) ? PETS_V.p : AHORA && AHORA.pets; e.innerHTML = textoCopia().txt + (P ? '<br>📡 Preguntas a Tractive hoy: <b>' + P.n + '</b> · ' + (P.cortes ? '⚠️ <b>' + P.cortes + (P.cortes === 1 ? ' corte' : ' cortes') + '</b> por pedir demasiado' : 'sin cortes ✅') + (P.ayer ? ' · ayer ' + P.ayer.n + (P.ayer.cortes ? ' (' + P.ayer.cortes + ' cortes)' : '') : '') + (P.lim ? '<br>🧠 Límite aprendido: una pregunta cada <b>' + fmt(P.lim.sep / 1000, 1) + ' s</b>, como mucho <b>' + Math.min(12, P.lim.tope) + ' por minuto</b> en el paseo' : '') : ''); } catch (e) {} }
 function batBajas() { return ((AHORA && AHORA.collares) || []).filter(function (x) { return PERROS[x.id] && x.bateria != null && x.bateria <= 35 && !x.cargando; }).map(function (x) { return nomC(PERROS[x.id]) + ' al ' + x.bateria + ' %'; }); }
 function kmEstimado(l) { return l.reduce(function (s, x) { var seg = x.n > 1 ? (x.fin - x.inicio) / x.n : 999; return s + x.km / factorEst(seg); }, 0); }
 function pintarPerrosDia(r) {
@@ -10371,6 +10371,14 @@ window.vivoDiag = function (g) {
   });
   lin.push('Posiciones pedidas ' + seg(g.tPos) + ' · distancia calculada ' + seg(g.tDatos));
   if (g.pausa) lin.push('⏳ Tractive pidió esperar hasta las ' + new Date(g.pausa).toTimeString().slice(0, 5));
+  // v167: cuántas preguntas van y a qué ritmo, también durante el paseo (en Más se quedaba parado hasta terminar)
+  if (g.pets && g.pets.lim) {
+    var P = g.pets, L = P.lim;
+    lin.push('📡 Consultas a Tractive hoy: ' + P.n + ' · ' + (P.cortes ? P.cortes + (P.cortes === 1 ? ' corte' : ' cortes') : 'sin cortes') + ' · en el último minuto: ' + (P.min || 0));
+    lin.push('🧠 Una cada ' + fmt(L.sep / 1000, 1) + ' s como poco, ' + Math.min(12, L.tope) + ' por minuto como mucho · ' + L.bien + ' seguidas sin cortes');
+    PETS_V = { t: ahora, p: P };
+    if (TAB === 'collares') pintarCopiaLin();
+  }
   if (g.err) lin.push('⚠️ ' + g.err);
   $('vDiag').innerHTML = '<b>Estado de la conexión</b><br>' + lin.map(esc).join('<br>');
   // Si el collar no manda posiciones nuevas, se dice claro en la vista general
@@ -14327,7 +14335,7 @@ async function charlarClaude(texto, marcarFn, auto, paso) {
             await paso("Avisando para cambiar la app…")
             if (!Keychain.contains(KC_GH)) out = "no hay clave de GitHub en la app: dile a David que la active en Arreglos automáticos"
             else {
-              const r = await ghPeticion("POST", "/repos/" + GH_REPO + "/issues", { title: "Retoque app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · " + String(u.input.titulo || "").slice(0, 80), body: "Escrito por Claude desde el chat de la app (" + (auto ? "revisión automática" : "a petición de David") + "). Sin ubicaciones.\n\n" + String(u.input.explicacion || "") + "\n\n- Versión: " + VERSION_APP + datosDeGH() + resumenDiasGH() }, Keychain.get(KC_GH))
+              const r = await ghPeticion("POST", "/repos/" + GH_REPO + "/issues", { title: "Retoque app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · " + String(u.input.titulo || "").slice(0, 80), body: "Escrito por Claude desde el chat de la app (" + (auto ? "revisión automática" : "a petición de David") + "). Sin ubicaciones.\n\n" + String(u.input.explicacion || "") + "\n\n- Versión: " + VERSION_APP + datosDeGH() + petsGH() + resumenDiasGH() }, Keychain.get(KC_GH))
               out = r.st === 201 ? "incidencia nº " + r.j.number + " creada" : "GitHub respondió " + r.st
               if (r.st === 201) { const h = "📨 Avisado para cambiar la app (nº " + r.j.number + "): " + String(u.input.titulo || ""); hechos.push(h); anota("hecho", h) }
               else anota("error", "No he podido avisar a GitHub (" + r.st + ")")
@@ -14409,6 +14417,8 @@ function resumenDiasGH() {
   } catch (e) { return "" }
 }
 // v137: con qué versión y a qué hora se calcularon los datos del informe (si no es la versión en uso, los trayectos pueden ser de las reglas viejas)
+// v167: en cada informe, cuántas consultas lleva hoy y el límite aprendido (sin ubicaciones), para poder seguirlo desde fuera
+function petsGH() { try { const P = petsHoy(), L = P && P.lim; return L ? "\n- Consultas a Tractive hoy: " + P.n + " · cortes: " + P.cortes + (P.ayer ? " · ayer " + P.ayer.n + " (" + P.ayer.cortes + " cortes)" : "") + " · límite aprendido: cada " + (L.sep / 1000).toFixed(2) + " s y " + L.tope + "/min · falló con " + (L.sepMalo / 1000).toFixed(2) + " s y " + L.topeMalo + "/min · " + L.bien + " seguidas sin cortes" : "" } catch (e) { return "" } }
 function datosDeGH() { try { const g = leerGuardado(); if (!g || !g.generado) return ""; const d = new Date(g.generado); return "\n- Datos calculados con: " + (g.vApp ? "v" + g.vApp : "una versión anterior a v137") + " · " + d.toLocaleDateString("es-ES") + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") } catch (e) { return "" } }
 async function enviarAprendeGH(forzar) {
   const env = leerJSON(F_ERR_ENV, {}) || {}
@@ -14433,7 +14443,7 @@ async function enviarAprendeGH(forzar) {
     const res = resumenDiasGH()
     if (!res) { guardarJSON(F_ERR_ENV, env); return 0 }
     try {
-      const r = await ghPeticion("POST", "/repos/" + GH_REPO + "/issues", { title: "Aprendizaje app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · resumen del día", body: "Resumen diario automático (sin correcciones). Sin ubicaciones.\n\n- Versión: " + VERSION_APP + datosDeGH() + res }, Keychain.get(KC_GH))
+      const r = await ghPeticion("POST", "/repos/" + GH_REPO + "/issues", { title: "Aprendizaje app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · resumen del día", body: "Resumen diario automático (sin correcciones). Sin ubicaciones.\n\n- Versión: " + VERSION_APP + datosDeGH() + petsGH() + res }, Keychain.get(KC_GH))
       if (r.st === 201) { env.resDia = hoyRes; env.resV = VERSION_APP; traza("Resumen del día enviado a GitHub") }
     } catch (e) {}
     guardarJSON(F_ERR_ENV, env); return 0
@@ -14441,7 +14451,7 @@ async function enviarAprendeGH(forzar) {
   const resumen = resumenDiasGH()
   const QUE = { coche: "Fue en coche", ok: "Fue un paseo", borrado: "Borrado", deshacer: "Deshecho", trozo: "Trozo quitado", retoque: "Retocado a mano" }
   const c = v => v == null ? "" : String(v).replace(/\|/g, "/").replace(/\n/g, " ")
-  const cuerpo = "Correcciones hechas a mano en la app (para aprender). Sin ubicaciones.\n\n- Versión: " + VERSION_APP + datosDeGH() + "\n\n| Cuándo | Perro | Corrección | La app dijo | Motivo de la app | km antes → después | Media / máx km/h | Hora del paseo | Duración |\n|---|---|---|---|---|---|---|---|---|\n" +
+  const cuerpo = "Correcciones hechas a mano en la app (para aprender). Sin ubicaciones.\n\n- Versión: " + VERSION_APP + datosDeGH() + petsGH() + "\n\n| Cuándo | Perro | Corrección | La app dijo | Motivo de la app | km antes → después | Media / máx km/h | Hora del paseo | Duración |\n|---|---|---|---|---|---|---|---|---|\n" +
     l.map(x => "| " + new Date(x.t).toLocaleString("es-ES") + " | " + c(x.perro) + " | " + c(QUE[x.que] || x.que) + " | " + c(x.app) + " | " + errLimpio(x.motivo || "") + " | " + c(x.km) + (x.km2 != null ? " → " + c(x.km2) : "") + " | " + c(x.vm) + " / " + c(x.vmax) + " | " + c(x.hora) + " | " + c(x.min) + " min |").join("\n") + resumen
   const titulo = "Aprendizaje app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · " + l.length + (l.length === 1 ? " corrección" : " correcciones")
   try {
@@ -14464,7 +14474,7 @@ async function enviarErroresGH(forzar, soloErrores) {
   for (const x of l) { const k = x.donde + "|" + x.msg; if (!g[k]) g[k] = { donde: x.donde, msg: errLimpio(x.msg), n: 0, t: x.t }; g[k].n += x.n || 1; g[k].t = Math.max(g[k].t, x.t) }
   const filas = Object.values(g).sort((a, b) => b.n - a.n)
   const hasta = Math.max.apply(null, l.map(x => x.t))
-  const cuerpo = "Informe automático de la app.\n\n- Versión: " + VERSION_APP + "\n- iOS " + Device.systemVersion() + " · " + Device.model() + "\n- Análisis: " + VERSION_ANALISIS.split("|")[0] + "\n\n| Veces | Dónde | Error | Última vez |\n|---|---|---|---|\n" +
+  const cuerpo = "Informe automático de la app.\n\n- Versión: " + VERSION_APP + "\n- iOS " + Device.systemVersion() + " · " + Device.model() + "\n- Análisis: " + VERSION_ANALISIS.split("|")[0] + petsGH() + "\n\n| Veces | Dónde | Error | Última vez |\n|---|---|---|---|\n" +
     filas.map(f => "| " + f.n + " | " + f.donde.replace(/\|/g, "/") + " | " + f.msg.replace(/\|/g, "/").replace(/\n/g, " ") + " | " + new Date(f.t).toLocaleString("es-ES") + " |").join("\n")
   const titulo = "Errores app v" + VERSION_APP + " · " + new Date().toLocaleDateString("es-ES") + " · " + filas.length + (filas.length === 1 ? " tipo" : " tipos")
   try {
@@ -15489,7 +15499,7 @@ async function principal() {
   const puedeVivo = () => vivo && !vivo.terminando && !vivo.pausa && !vivoEnCurso && Date.now() >= pausaVivo && Date.now() >= PAUSA_CMD
   // Diagnóstico del directo: lo que va pasando, para verlo en el panel
   const diagV = { pos: {}, n: {}, err: "", tDatos: 0, tPos: 0 }
-  async function mandarDiag() { if (abierto && vivo) await js("vivoDiag(" + JSON.stringify(Object.assign({}, diagV, { pausa: pausaVivo > Date.now() ? pausaVivo : 0, bloqueo: bloqueado() })) + ")") }
+  async function mandarDiag() { if (abierto && vivo) await js("vivoDiag(" + JSON.stringify(Object.assign({}, diagV, { pets: petsHoy(), pausa: pausaVivo > Date.now() ? pausaVivo : 0, bloqueo: bloqueado() })) + ")") }
   // Tras un 429 se espera cada vez más (30 s, 1, 2, 4 y hasta 5 min): si se reintenta siempre a los 30 s, Tractive no levanta nunca el bloqueo
   async function limiteVivo(e) {
     fallosVivo++; if (vivo) { vivo.cortes = (vivo.cortes || 0) + 1; vivo.ultCorte = Date.now() }

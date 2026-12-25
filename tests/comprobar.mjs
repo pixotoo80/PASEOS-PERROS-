@@ -217,6 +217,18 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     await p.evaluate(() => { irTab('paseos'); S.tipo = 'semana'; S.off = 0; todo(); }); await p.waitForTimeout(400)
     const semOk = await p.evaluate(() => { const c = document.getElementById('semVsCard'), h = document.getElementById('habCard'); return (c && c.offsetParent && document.querySelectorAll('#semVsC .cmpR').length === D.perros.length ? 'ok' : 'semana vs anterior no sale') + (h && h.offsetParent && document.getElementById('habC').textContent.length > 20 ? '' : ' · costumbres no sale') })
     if (semOk !== 'ok') mal(semOk); else bien('Actividad: esta semana frente a la anterior y costumbres')
+    // v167: consultas a Tractive y límite aprendido, en vivo en el directo y en Más
+    const petOk = await p.evaluate(() => {
+      const V0 = VIVO; let r = 'ok'
+      try {
+        VIVO = { activo: true, inicio: Date.now() - 600000, trazo: {}, ult: {}, vel: {}, est: {}, caidoVoz: {} }
+        vivoDiag({ pos: {}, n: {}, err: '', tDatos: 0, tPos: 0, pets: { n: 321, cortes: 3, min: 7, ayer: null, lim: { sep: 4500, tope: 24, bien: 45 } } })
+        const t = document.getElementById('vDiag').textContent; pintarCopiaLin(); const m = (document.getElementById('copiaLin') || {}).textContent || ''
+        if (!/321/.test(t) || !/4,5 s/.test(t) || !/12 por minuto/.test(t)) r = 'directo «' + t + '»'; else if (!/321/.test(m) || !/4,5 s/.test(m)) r = 'Más «' + m + '»'
+      } catch (e) { r = e.message }
+      VIVO = V0; PETS_V = null; return r
+    })
+    if (petOk !== 'ok') mal('consultas a Tractive: ' + petOk); else bien('consultas a Tractive y límite aprendido, en vivo en el directo y en Más')
     // v148: resumen al terminar el directo, con los km de cada uno (sin igualar) y compartir sin mapa
     const resOk = await p.evaluate(() => {
       const V0 = VIVO; VIVO = { activo: false, inicio: Date.now() - 40 * 60000, fin: Date.now(), trazo: {}, ult: {}, vel: {}, alt2: {}, datos: { perros: [{ id: D.perros[0].id, km: 2.4, mov: 1800, velMax: 20, velMedia: 4.8 }, { id: D.perros[1].id, km: 2.1, mov: 1750, velMax: 18, velMedia: 4.3 }] } }
