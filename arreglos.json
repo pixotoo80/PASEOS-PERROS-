@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-25",
+"v": "170",
+"que": "Con los perros parados ya no salen velocidades: el baile del GPS estando quietos marca 0"
+},
+{
+"fecha": "2026-12-25",
 "v": "169",
 "que": "«Ver todos los datos» ya no tapa el reloj ni se monta con los botones, y un collar que no envía ya no sale con señal «Excelente»"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-21",
 "v": "138",
 "que": "Un paseo en directo a paso de perro por una calle que marcaste en coche ya no se cuenta como coche (a Choco le quitaba 2,5 km el 21/12 por la tarde)"
-},
-{
-"fecha": "2026-12-21",
-"v": "138",
-"que": "Nuevo chat con Claude en Más: le dices qué está mal y corrige los trayectos él mismo; si ve km raros al actualizar, los revisa solo"
 }
 ]

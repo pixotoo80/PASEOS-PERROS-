@@ -248,6 +248,19 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO })
     await p.evaluate(() => { try { document.getElementById('vDet').click(); VIVO = null; COLA.length = 0; irTab('hoy') } catch (e) {} })
     if (detOk !== 'ok') mal('datos del directo abiertos: ' + detOk); else bien('datos del directo abiertos: ni tapan el reloj ni se montan con los botones')
+    // v170: quietos (con el baile del GPS y ±1 m declarado) no hay velocidad; andando y dando vueltas cerca, sí
+    const velOk = await p.evaluate(() => {
+      const V0 = VIVO, id = D.perros[0].id; let sem = 7; const az = () => (sem = sem * 16807 % 2147483647) / 2147483647, g = () => Math.sqrt(-2 * Math.log(az())) * Math.cos(6.2832 * az())
+      const prueba = (fn, paso) => { let con = 0, n = 0, suma = 0, ex = 0, ey = 0; const f = Math.exp(-paso / 40), h = Math.sqrt(1 - f * f) * 5, t0 = Date.now() / 1000 - 3600
+        VIVO = { activo: true, inicio: t0 * 1000, trazo: {}, ult: {}, vel: {}, rumbo: {}, est: {}, caidoVoz: {} }; for (const k in KFV) delete KFV[k]
+        for (let s = 0; s < 3000; s += paso) { ex = ex * f + g() * h; ey = ey * f + g() * h; const c = fn(s); try { ponerPos([{ id, lat: 43 + (c[1] + ey) / 110540, lon: -7 + (c[0] + ex) / 81400, t: t0 + s, prec: 1, sensor: 'GPS' }]) } catch (e) { return 'error ' + e.message } if (s > 120) { n++; if (VIVO.vel[id]) { con++; suma += VIVO.vel[id] } } }
+        return [con / n, con ? suma / con : 0] }
+      const r = []; for (const paso of [4, 20]) r.push(prueba(() => [0, 0], paso), prueba(s => [3 / 3.6 * s, 0], paso), prueba(s => [20 * Math.cos(s * 0.06), 20 * Math.sin(s * 0.06)], paso))
+      VIVO = V0; for (const k in KFV) delete KFV[k]
+      const txt = r.map(x => typeof x === 'string' ? x : Math.round(x[0] * 100) + ' % a ' + x[1].toFixed(1)).join(' · ')
+      return (r.every(x => typeof x !== 'string') && r[0][0] < 0.08 && r[3][0] < 0.08 && r[1][0] > 0.9 && r[4][0] > 0.9 && r[2][0] > 0.8 ? 'ok ' : 'mal ') + txt
+    })
+    if (!/^ok/.test(velOk)) mal('velocidad con los perros quietos: ' + velOk); else bien('quietos no marcan velocidad y andando sí · ' + velOk.slice(3))
     // v148: resumen al terminar el directo, con los km de cada uno (sin igualar) y compartir sin mapa
     const resOk = await p.evaluate(() => {
       const V0 = VIVO; VIVO = { activo: false, inicio: Date.now() - 40 * 60000, fin: Date.now(), trazo: {}, ult: {}, vel: {}, alt2: {}, datos: { perros: [{ id: D.perros[0].id, km: 2.4, mov: 1800, velMax: 20, velMedia: 4.8 }, { id: D.perros[1].id, km: 2.1, mov: 1750, velMax: 18, velMedia: 4.3 }] } }

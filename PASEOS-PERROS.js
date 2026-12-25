@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "169"
+const VERSION_APP = "170"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3219,6 +3219,7 @@ async function vivoDatos(tok, lista, inicio, rastro, sinPedir, pausas, hasta) {
       for (let i = pts.length - 2; i >= 0 && b.time - pts[i].time <= 60; i--) { a2 = pts[i]; if (b.time - pts[i].time >= 15) break }
       const dt2 = b.time - a2.time
       if (dt > 0 && Date.now() / 1000 - b.time < 120) velAct = dt2 > 0 ? distanciaKm(a2.latlong, b.latlong) / (dt2 / 3600) : distanciaKm(a.latlong, b.latlong) / (dt / 3600)
+      if (velAct && !pts.some(z => b.time - z.time <= 60 && distanciaKm(z.latlong, b.latlong) * 1000 >= 18)) velAct = 0 // v170: el baile del GPS estando quieto no es velocidad
     }
     const u = pts.length ? pts[pts.length - 1] : actual
     res.push({
@@ -8912,7 +8913,7 @@ function statsPerro(p, x) {
     celda('Ritmo', ritmoDe(x && x.velMedia), 'min/km', ' vsx') +
     celda('En marcha', x && x.mov ? dur(x.mov) : '–', '', ' vsx') +
     celda('Altitud', u && u.alt != null ? Math.round(u.alt) : '–', 'm' + (A ? ' · ↑' + Math.round(A.sube) + ' ↓' + Math.round(A.baja) : ''), ' vsx') +
-    '</div>' + (u ? (Date.now() / 1000 - u.t > 180 ? '<div class="vRumbo vsx">Señal de ahora: <b style="color:#F2B33D">ninguna</b> · su collar no envía desde ' + haceTxt(u.t) + '</div>' /* v169: la calidad de una posición vieja no es la de ahora (Moa salía «Excelente» sin mandar nada) */ : '<div class="vRumbo vsx">Señal de posición: ' + htmlSenal(u.prec, u.sensor) + '</div>') : '');
+    '</div>' + (u ? (Date.now() / 1000 - u.t > 180 ? '<div class="vRumbo vsx">Señal de ahora: <b style="color:#F2B33D">ninguna</b> · su collar no envía desde ' + haceTxt(u.t) + '</div>' /* v169: la calidad de una posición vieja no es la de ahora (Moa salía «Excelente» sin mandar nada) */ : '<div class="vRumbo vsx">Señal de posición: ' + (htmlSenal(u.prec, u.sensor) || 'el collar no dice su precisión') + '</div>') : '');
   var dir = rb != null && v != null && v >= 1 ? '<span class="vFle" style="transform:rotate(' + Math.round(rb) + 'deg)">▲</span>Va hacia el ' + PUNTOS_C[Math.round(rb / 45) % 8] : (v != null && v < 1 ? 'Quieto' : 'Sin rumbo todavía');
   h += '<div class="vRumbo vsx">' + dir + (u && u.alt != null && A ? ' · entre ' + Math.round(A.min) + ' y ' + Math.round(A.max) + ' m' : '') + '</div>' + sparkVel(p.id, p.color);
   return h;
@@ -10058,6 +10059,13 @@ window.ponerPos = function (l) {
   l.forEach(function (q) {
     var u = VIVO.ult[q.id];
     if (u && q.t <= u.t) return;
+    // v170: «están parados y marca velocidades»: el collar declara ±0-1 m, pero quieto la posición baila 5-15 m. Solo hay velocidad si en
+    // el último minuto se ha separado 18 m o más de donde está ahora (andando a 1,5 km/h ya son 25 m; dando vueltas cerca también cuenta)
+    var QM = (VIVO.qm = VIVO.qm || {})[q.id] = (VIVO.qm[q.id] || []).filter(function (z) { return q.t - z[0] <= 60; });
+    var seMueve = QM.some(function (z) { return distM([z[1], z[2]], [q.lat, q.lon]) >= 18; }) || (!QM.length && u && q.t - u.t <= 180 && distM([u.lat, u.lon], [q.lat, q.lon]) >= 18);
+    // Si se mueve pero el filtro duda (posiciones cada 20 s o más), la velocidad es lo que se ha alejado en ese minuto
+    var vLejos = QM.reduce(function (m, z) { var d = distM([z[1], z[2]], [q.lat, q.lon]); return d >= 18 && q.t > z[0] ? m || d / (q.t - z[0]) * 3.6 : m; }, 0) || (u && q.t > u.t ? distM([u.lat, u.lon], [q.lat, q.lon]) / (q.t - u.t) * 3.6 : 0);
+    QM.push([q.t, q.lat, q.lon]);
     // Posición filtrada (la cruda se guarda por si hace falta)
     var kf = VIVO.activo ? kfVivo(q.id, q) : null;
     if (kf && kf.salto) { VIVO.saltos = (VIVO.saltos || 0) + 1; return; }
@@ -10072,11 +10080,13 @@ window.ponerPos = function (l) {
         // Velocidad del filtro: si no supera su propio margen de error, está parado
         var vK = kf.v < Math.max(1.5, kf.sv) ? 0 : kf.v, vA = VIVO.vel[q.id];
         VIVO.vel[q.id] = vA == null || (u && q.t - u.t > 30) ? vK : vA * 0.35 + vK * 0.65;
+        if (!seMueve) VIVO.vel[q.id] = 0; else if (!vK) VIVO.vel[q.id] = vLejos; // sin cola: antes, al pararse, bajaba poco a poco (1,0 · 0,5…)
       } else if (base && q.t > base.t) {
         var dmv = distM([base.lat, base.lon], [q.lat, q.lon]), ruido = Math.max(5, ((base.prec || 10) + (q.prec || 10)) * 0.5);
         var vNueva = dmv <= ruido ? 0 : (dmv - ruido * 0.3) / 1000 / ((q.t - base.t) / 3600);
         var vAnt = VIVO.vel[q.id];
         VIVO.vel[q.id] = vAnt == null || q.t - u.t > 30 ? vNueva : vAnt * 0.4 + vNueva * 0.6;
+        if (!seMueve) VIVO.vel[q.id] = 0; else if (!vNueva) VIVO.vel[q.id] = vLejos;
       }
     }
     // Rumbo: el que da Tractive; si no lo da, la dirección entre sus dos últimas posiciones
@@ -10088,6 +10098,7 @@ window.ponerPos = function (l) {
       if (VIVO.vel[q.id] != null && u) { var hv = VIVO.velH[q.id] = VIVO.velH[q.id] || []; hv.push([q.t, Math.min(60, VIVO.vel[q.id])]); if (hv.length > 240) hv.shift(); }
       if (q.alt != null) {
         var A = VIVO.alt2[q.id] = VIVO.alt2[q.id] || { ref: q.alt, sube: 0, baja: 0, min: q.alt, max: q.alt };
+        if (!seMueve) A.ref = q.alt; // v170: quieto, la altura del GPS baila (Choco: 60 m de subida parado): no suma
         var dA = q.alt - A.ref; if (dA >= 3) { A.sube += dA; A.ref = q.alt; } else if (dA <= -3) { A.baja -= dA; A.ref = q.alt; }
         A.min = Math.min(A.min, q.alt); A.max = Math.max(A.max, q.alt);
       }
