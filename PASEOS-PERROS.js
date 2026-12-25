@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "173"
+const VERSION_APP = "174"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5129,6 +5129,7 @@ body.t-claro .dirInicio,body.t-claro .vTop,body.t-claro .vHoja,body.t-claro .trC
 .diTit{font-family:var(--tit);font-size:24px;font-weight:700}
 .vTop .reloj{font-size:36px}
 #dirInicio .diPie{padding:0}
+[data-ver]{cursor:pointer;-webkit-tap-highlight-color:transparent}.vcP[data-ver]:active,.diP[data-ver]:active{opacity:.6}
 .toast{border-radius:12px;font-weight:600}
 body.tab-directo .toast{bottom:auto;top:calc(env(safe-area-inset-top) + 80px)}
 /* El año: sin arcoíris */
@@ -8895,7 +8896,7 @@ function pintarDirInicio() {
     if (hace != null) partes.push(hace < 2 ? 'ahora' : 'hace ' + (hace < 60 ? hace + ' min' : Math.round(hace / 60) + ' h'));
     if (x.pos) partes.push(htmlSenal(x.pos.prec, x.pos.sensor));
     var cm = CMD[p.id] || {};
-    return '<div class="diP"><span class="dot" style="background:' + p.color + '"></span><b>' + esc(nomC(p)) + '</b><em>' + (partes.join(' · ') || 'sin datos del collar todavía') + '</em>' +
+    return '<div class="diP" data-ver="' + p.id + '" role="button" aria-label="Ver a ' + esc(nomC(p)) + ' en el mapa"><span class="dot" style="background:' + p.color + '"></span><b>' + esc(nomC(p)) + '</b><em>' + (partes.join(' · ') || 'sin datos del collar todavía') + '</em>' +
       '<span class="vcBs" style="margin-left:auto"><button class="vcB' + (cm.led ? ' on' : '') + '" data-cmd="led" data-id="' + p.id + '">💡</button><button class="vcB' + (cm.buzzer ? ' on' : '') + '" data-cmd="buzzer" data-id="' + p.id + '">🔔</button></span></div>';
   }).join('');
   var sens = sensAhora(), pone = ponerSolHoy(), info = [];
@@ -8992,7 +8993,7 @@ function pintarCompacto(d) {
     var x = d ? (d.perros || []).filter(function (q) { return q.id === p.id; })[0] : null, v = velAhoraDe(p.id, x), e = estadoVel(v), u = VIVO.ult && VIVO.ult[p.id];
     var sinSenal = u && Date.now() / 1000 - u.t > 180;
     var cm = (typeof CMD !== 'undefined' && CMD[p.id]) || {};
-    return '<div class="vcP"><span class="vcDot" style="background:' + p.color + '"></span><div class="vcN"><b>' + esc(nomC(p)) + (u && !sinSenal ? ' ' + htmlSenal(u.prec, u.sensor, true) : '') + '</b><em>' + motivoVivo(p.id, u, sinSenal) + '</em></div>' +
+    return '<div class="vcP" data-ver="' + p.id + '" role="button" aria-label="Ver a ' + esc(nomC(p)) + ' en el mapa"' + (VIVO.sigue === p.id && seguirV ? ' style="background:' + p.color + '2B;border-radius:12px"' : '') + '><span class="vcDot" style="background:' + p.color + '"></span><div class="vcN"><b>' + esc(nomC(p)) + (u && !sinSenal ? ' ' + htmlSenal(u.prec, u.sensor, true) : '') + '</b><em>' + motivoVivo(p.id, u, sinSenal) + '</em></div>' +
       '<span class="vcKm">' + (x ? fmt(x.km, 2) : '0,00') + '<small> km</small></span>' +
       '<span class="vcV"' + (e ? ' style="color:' + e[1] + '"' : '') + '>' + (v != null ? fmt(v) : '–') + '<small> km/h</small></span>' +
       '<span class="vcBs"><button class="vcB' + (cm.led ? ' on' : '') + '" data-cmd="led" data-id="' + p.id + '" aria-label="Luz">💡</button><button class="vcB' + (cm.buzzer ? ' on' : '') + '" data-cmd="buzzer" data-id="' + p.id + '" aria-label="Pitido">🔔</button></span></div>';
@@ -9957,7 +9958,7 @@ function pintarVivo() {
   D.perros.forEach(function (p) {
     var x = d ? d.perros.filter(function (q) { return q.id === p.id; })[0] : null;
     var uu = VIVO.ult && VIVO.ult[p.id];
-    h += '<div class="vp" style="--c:' + p.color + '"><div class="n"><span class="dot" style="background:' + p.color + '"></span>' + p.nombre + (uu && YO ? '<span style="margin-left:auto;font-size:11px;color:var(--sub)">' + aTi(uu.lat, uu.lon) + '</span>' : '') + '</div>' +
+    h += '<div class="vp" style="--c:' + p.color + '"><div class="n" data-ver="' + p.id + '" role="button"><span class="dot" style="background:' + p.color + '"></span>' + p.nombre + (uu && YO ? '<span style="margin-left:auto;font-size:11px;color:var(--sub)">' + aTi(uu.lat, uu.lon) + '</span>' : '') + '</div>' +
       (uu && Date.now() / 1000 - uu.t > 180 ? '<div style="font-size:11px;color:#F2B33D;font-weight:700;margin-top:3px">Sin señal en vivo · última posición ' + haceTxt(uu.t) + '</div>' : (!uu ? '<div style="font-size:11px;color:var(--dim);margin-top:3px">Buscando su posición…</div>' : '')) +
       '<div class="km">' + (x ? fmt(x.km, 2) : '0,00') + '<small>km</small>' + estadoPerro(p.id, x) + '</div>' + statsPerro(p, x) +
       '<div class="vv"><div><span>Media km/h</span><b>' + (x && x.velMedia ? fmt(x.velMedia) : '–') + '</b></div>' +
@@ -10032,6 +10033,9 @@ function pintarMapaVivo() {
   }
   // Si ningún collar manda ahora, el mapa va a su última posición conocida
   if (!centro) centro = centroViejo;
+  // v174: si has tocado a un perro, el mapa le sigue a él (aunque el otro vaya contigo)
+  var elV = VIVO.sigue && VIVO.ult[VIVO.sigue]; if (elV) centro = [elV.lat, elV.lon];
+  $('vCentrar').textContent = '◎ Seguir' + (elV && PERROS[VIVO.sigue] ? ' a ' + nomC(PERROS[VIVO.sigue]) : '');
   $('vYo').textContent = yoErr || ((YO ? 'Punto azul = tú (' + haceTxt((YO.t || Date.now()) / 1000) + ') · ' : '') + (separacionTxt() || 'los datos de los perros salen solo de Tractive'));
   $('vCentrar').style.display = seguirV ? 'none' : '';
   if (seguirV && centro) {
@@ -10039,6 +10043,23 @@ function pintarMapaVivo() {
     else mapaV.panTo(centroVisible(centro), { animate: true, duration: 0.8 });
   }
 }
+// v174: tocar a un perro (su fila) lleva el mapa a donde está. En el paseo, además, le sigue; antes de salir, solo lo enseña
+function verPerro(id) {
+  var p = PERROS[id]; if (!p) return;
+  var q = VIVO ? VIVO.ult[id] : (((AHORA && AHORA.collares) || []).filter(function (x) { return x.id === id; })[0] || {}).pos;
+  if (!q || !mapaV) { toast('Todavía no tengo la posición de ' + nomC(p)); return; }
+  if (VIVO && $('vivo').classList.contains('det')) alternarDet(); // con todos los datos abiertos el mapa casi no se ve
+  if (VIVO) { VIVO.sigue = id; VIVO.centrado = true; } else DIR_ENC = true;
+  seguirV = !!VIVO;
+  var z = Math.max(16, Math.min(18, mapaV.getZoom() || 17)), ll = [q.lat, q.lon];
+  mapaV.stop(); mapaV.setView(centroVisible(ll, z), z, { animate: false }); // sin animar: puede estar a kilómetros
+  if (VIVO) { pintarCompacto(VIVO.datos); pintarMapaVivo(); }
+  var s = Date.now() / 1000 - q.t; if (s > 180) toast(nomC(p) + ': última posición ' + haceTxt(q.t));
+}
+document.addEventListener('click', function (e) {
+  var t = e.target; if (!t || !t.closest || t.closest('button')) return; // luz y pitido siguen siendo sus botones
+  var f = t.closest('[data-ver]'); if (f) verPerro(f.getAttribute('data-ver'));
+});
 // Lo separados que van los dos perros (con posiciones de hace menos de 90 s)
 function separacionTxt() {
   if (!VIVO || D.perros.length < 2) return '';
@@ -10532,7 +10553,7 @@ try { if (localStorage.getItem('pp_det')) { $('vivo').classList.add('det'); $('v
 // El mapa ocupa toda la pantalla: el perro se pone en el centro del hueco que queda entre la barra de arriba y los datos
 function centroVisible(ll, z) {
   try {
-    var arriba = $('vTop').getBoundingClientRect().bottom, abajo = $('vAbajo').getBoundingClientRect().top;
+    var arriba = VIVO ? $('vTop').getBoundingClientRect().bottom : 0, abajo = $(VIVO ? 'vAbajo' : 'dirInicio').getBoundingClientRect().top;
     var off = window.innerHeight / 2 - (arriba + abajo) / 2;
     z = z == null ? mapaV.getZoom() : z;
     return mapaV.unproject(mapaV.project(L.latLng(ll), z).add([0, off]), z);

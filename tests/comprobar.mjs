@@ -248,6 +248,31 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO })
     await p.evaluate(() => { try { document.getElementById('vDet').click(); VIVO = null; COLA.length = 0; irTab('hoy') } catch (e) {} })
     if (detOk !== 'ok') mal('datos del directo abiertos: ' + detOk); else bien('datos del directo abiertos: ni tapan el reloj ni se montan con los botones')
+    // v174: tocar a un perro lleva el mapa a él y le sigue; mover el mapa lo suelta; luz y pitido no lo mueven
+    const verOk = await p.evaluate(async () => {
+      const V0 = VIVO, cv = centroVisible, f = [], es = m => new Promise(o => setTimeout(o, m)); let r
+      try {
+        irTab('directo'); abrirVivo(Date.now() - 110000); await es(400); if (document.getElementById('vivo').classList.contains('det')) document.getElementById('vDet').click()
+        const [a, b] = D.perros.map(x => x.id), t = Date.now() / 1000; let fin = null
+        centroVisible = ll => { fin = ll; return ll }
+        ponerPos([{ id: a, lat: 40, lon: -3, t, prec: 5 }, { id: b, lat: 40.02, lon: -3, t, prec: 5 }]); if (!fin || Math.abs(fin[0] - 40) > 1e-6) f.push('sin tocar no sigue al primero')
+        const fila = id => document.querySelector('#vCompacto [data-ver="' + id + '"]'), en = la => Math.abs(mapaV.getCenter().lat - la) < 1e-6
+        fila(b).querySelector('.vcN b').click(); if (!en(40.02) || VIVO.sigue !== b) f.push('no va al segundo')
+        if (!/2B|rgba/.test(fila(b).getAttribute('style') || '')) f.push('sin marcar')
+        fin = null; ponerPos([{ id: a, lat: 40.00001, lon: -3, t: t + 5, prec: 5 }]); if (!fin || Math.abs(fin[0] - 40.02) > 1e-6) f.push('no le sigue')
+        if (!/Seguir a /.test(document.getElementById('vCentrar').textContent)) f.push('botón Seguir')
+        fila(a).querySelector('button').click(); if (VIVO.sigue !== b) f.push('la luz mueve el mapa')
+        fila(a).click(); if (VIVO.sigue !== a || !en(40.00001) && !en(40)) f.push('no vuelve al primero')
+        seguirV = false; fin = null; pintarMapaVivo(); if (fin) f.push('no se suelta')
+        document.getElementById('vDet').click(); document.querySelector('#vGrid [data-ver="' + b + '"]').click(); if (document.getElementById('vivo').classList.contains('det') || !en(40.02)) f.push('con todos los datos abiertos')
+        delete VIVO.ult[b]; VIVO.sigue = a; verPerro(b); if (VIVO.sigue !== a) f.push('sin posición')
+        document.getElementById('vivo').classList.remove('on'); VIVO = null; const A0 = AHORA; AHORA = { collares: [{ id: b, pos: { lat: 40.03, lon: -3, t } }] }; pintarDirInicio()
+        document.querySelector('#dirInicio [data-ver="' + b + '"]').click(); if (!en(40.03)) f.push('antes de salir'); AHORA = A0
+        r = f.join(', ') || 'ok'
+      } catch (e) { r = e.message }
+      centroVisible = cv; COLA.length = 0; document.getElementById('vivo').classList.remove('on'); VIVO = V0; for (const k in KFV) delete KFV[k]; irTab('hoy'); return r
+    })
+    if (verOk !== 'ok') mal('tocar a un perro en el directo: ' + verOk); else bien('tocar a un perro lleva el mapa a él y le sigue')
     // v170: quietos (con el baile del GPS y ±1 m declarado) no hay velocidad; andando y dando vueltas cerca, sí
     const velOk = await p.evaluate(() => {
       const V0 = VIVO, id = D.perros[0].id; let sem = 7; const az = () => (sem = sem * 16807 % 2147483647) / 2147483647, g = () => Math.sqrt(-2 * Math.log(az())) * Math.cos(6.2832 * az())
