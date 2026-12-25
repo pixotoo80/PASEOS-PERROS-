@@ -481,6 +481,19 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       st.remove(); D.usr = U0; guardarTema(t0); aplicarTema(); COLA.length = 0; return f.join(', ') || 'ok'
     })
     if (banOk !== 'ok') mal('bandera: ' + banOk); else bien('la bandera se toca y se abre; ningún botón bajo la barra de Scriptable (v188)')
+    // v189: el mapa se puede cambiar antes de empezar y durante el paseo, y la elección se recuerda
+    const capOk = await p.evaluate(async () => {
+      const f = [], esp = ms => new Promise(r => setTimeout(r, ms)), g0 = localStorage.getItem('capaMapa4'), V0 = VIVO, N0 = nuevaCapa, pedidas = []; localStorage.removeItem('capaMapa4'); if (capaGuardada() !== 'sat') f.push('de fábrica no es satélite')
+      nuevaCapa = n => { pedidas.push(n); return N0(n) }
+      const toca = async donde => { const b = document.getElementById('capaB'), R = b.getBoundingClientRect(), e = document.elementFromPoint(R.left + 24, R.top + 24); if (!R.height || !e || !e.closest('#capaB')) return f.push(donde + ': tecla tapada'); b.click(); const l = [...document.querySelectorAll('#capaM button')]; if (l.length !== 4) f.push(donde + ': menú'); for (const x of l) { const q = x.getBoundingClientRect(), z = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (!z || z.closest('#capaM button') !== x) f.push(donde + ': opción tapada ' + x.textContent) } return l }
+      irTab('directo'); await esp(300); let l = await toca('antes de salir'); if (l) { l[1].click(); if (pedidas.indexOf('mapa') < 0 || capaGuardada() !== 'mapa' || document.getElementById('capaM').classList.contains('on')) f.push('no cambia antes de salir') }
+      const h0 = document.getElementById('dirInicio').offsetHeight; document.querySelector('.diAsa').click(); if (!(document.getElementById('dirInicio').offsetHeight < h0 - 60) || !document.getElementById('diGo').offsetHeight) f.push('la ficha no se encoge'); document.querySelector('.diAsa').click()
+      abrirVivo(Date.now() - 60000); await esp(300); if (document.getElementById('vivo').classList.contains('det')) document.getElementById('vDet').click(); document.head.insertAdjacentHTML('beforeend', '<style id="stIp">body.tab-directo>.biciFab{top:240px!important}#vTop{top:122px!important}</style>'); await esp(1700); // como en su iPhone: la X y la hora bajan todo
+      { const B = document.getElementById('capaB').getBoundingClientRect(); for (const x of document.querySelectorAll('.vBotones button,#biciFab,#vTop,#vCentrar,#vTodos')) { const q = x.getBoundingClientRect(); if (q.width && q.left < B.right && q.right > B.left && q.top < B.bottom && q.bottom > B.top) f.push('choca con ' + (x.id || x.className)) } }
+      l = await toca('en el paseo'); document.getElementById('stIp').remove(); if (l) { l[0].click(); if (capaGuardada() !== 'sat') f.push('no cambia en el paseo') }
+      nuevaCapa = N0; VIVO = V0; COLA.length = 0; document.getElementById('vivo').classList.remove('on'); D.paseos = D.paseos.filter(x => !x.vivo); if (g0) localStorage.setItem('capaMapa4', g0); else localStorage.removeItem('capaMapa4'); irTab('hoy'); return f.join(', ') || 'ok'
+    })
+    if (capOk !== 'ok') mal('cambiar el mapa: ' + capOk); else bien('el mapa se cambia antes y durante el paseo, y se recuerda (v189)')
     // v150: cuánto tarda en pintarse cada pestaña (solo informativo)
     const tiempos = await p.evaluate(() => ['hoy', 'paseos', 'descanso', 'cartilla'].map(t => { const t0 = performance.now(); irTab(t); return t + ' ' + Math.round(performance.now() - t0) + ' ms' }).join(' · '))
     bien('tiempo en pintar: ' + tiempos)

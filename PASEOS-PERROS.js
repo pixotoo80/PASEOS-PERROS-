@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "188"
+const VERSION_APP = "189"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5434,6 +5434,13 @@ body.t-astur:not(.tab-hoy){--astAlto:calc(var(--alto) + 58px)}
 .asP{position:absolute;left:18px;right:18px;bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;flex-direction:column;gap:9px;align-items:stretch;text-align:center}.asP b{font-family:var(--tit);font-size:38px;font-weight:800;line-height:1;color:#FFD100;letter-spacing:-.5px;text-shadow:0 2px 8px rgba(0,20,35,.6);margin-bottom:4px}
 .asP button{min-height:50px;border:0;border-radius:999px;font-size:16px;font-weight:700}#asTema{background:#FFD100;color:#2A2000}#asX{background:rgba(4,28,46,.72);color:#fff}
 @media (prefers-reduced-motion:reduce){#asturV,.asIza{animation:none}}
+/* v189: tecla del mapa en el directo y ficha que se encoge */
+#capaB{position:absolute;right:72px;top:var(--capTop,152px);z-index:1003;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:var(--bar);color:var(--txt);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px var(--line2),0 6px 14px rgba(0,0,0,.4)}#capaB .i{width:24px;height:24px}#capaB.on{background:var(--acc);color:var(--accTxt)}#capaB:active{transform:scale(.95)}
+#capaM{display:none;position:absolute;right:14px;top:calc(var(--capTop,152px) + 58px);z-index:1004;background:var(--bar);border-radius:26px;padding:7px;box-shadow:0 0 0 1px var(--line2),0 12px 28px rgba(0,0,0,.5)}#capaM.on{display:block}
+#capaM button{display:flex;align-items:center;gap:11px;width:100%;min-height:46px;padding:0 18px 0 13px;border:0;border-radius:999px;background:none;color:var(--txt);font-size:15.5px;font-weight:600;text-align:left}#capaM .i{width:22px;height:22px;color:var(--sub)}#capaM button.on{background:var(--acc);color:var(--accTxt)}#capaM button.on .i{color:inherit}
+#vivo.det #capaB,#vivo.det #capaM{display:none}
+.diAsa{display:block;width:100%;height:26px;margin:-14px 0 2px;padding:0;border:0;background:none;position:relative}.diAsa:before{content:"";position:absolute;left:50%;top:8px;width:42px;height:5px;margin-left:-21px;border-radius:5px;background:var(--dim);opacity:.7}
+.dirInicio.mini .diP,.dirInicio.mini .diInfo,.dirInicio.mini .diAviso,.dirInicio.mini .diEsc{display:none!important}.dirInicio.mini .diTit{font-size:19px;margin-bottom:8px}
 /* v187: bocadillo de cada perro y mapa de noche */
 .leaflet-tooltip.pillP.boc{display:block;border-radius:20px;padding:7px 14px 8px;background:rgb(13,35,42);color:#fff;border:0;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 6px 16px rgba(0,0,0,.45);-webkit-backdrop-filter:none;backdrop-filter:none}
 .leaflet-tooltip.pillP.boc:before{display:block;content:"";position:absolute;left:50%;width:12px;height:12px;margin:0 0 0 -6px;border:0;background:rgb(13,35,42);transform:rotate(45deg);border-radius:3px}.leaflet-tooltip.pillP.bcAr:before{top:auto;bottom:-5px}.leaflet-tooltip.pillP.bcAb:before{bottom:auto;top:-5px}
@@ -7244,14 +7251,16 @@ function mapaGrande(on) {
     else if (EDIT) mapa.fitBounds(EDIT.pts, { padding: [70, 40], maxZoom: 18 });
   }, 150);
 }
-function capaGuardada() { try { var c = localStorage.getItem('capaMapa3'); if (c === 'mapa' || c === 'claro' || c === 'oscuro' || c === 'sat' || c === 'relieve') return c; } catch (e) {} return 'mapa'; }
+// v189 (petición del usuario): la foto aérea es el mapa de fábrica en todas partes; lo que elija en cualquier mapa vale para todos y se recuerda
+function capaGuardada() { try { var c = localStorage.getItem('capaMapa4'); if (c === 'mapa' || c === 'claro' || c === 'oscuro' || c === 'sat' || c === 'relieve') return c; } catch (e) {} return 'sat'; }
+function guardaCapa(n) { S.capa = n; try { localStorage.setItem('capaMapa4', n); } catch (e) {} }
 function ponerCapa(n) {
   if (!mapa) return;
   if (!capasBase[n]) capasBase[n] = nuevaCapa(n);
   Object.keys(capasBase).forEach(function (k) { if (mapa.hasLayer(capasBase[k])) mapa.removeLayer(capasBase[k]); });
   capasBase[n].addTo(mapa); S.capa = n;
   document.querySelectorAll('.capas button').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-c') === n); });
-  try { localStorage.setItem('capaMapa3', n); } catch (e) {}
+  guardaCapa(n);
 }
 
 function pintarMapa(r, ok) {
@@ -7717,7 +7726,7 @@ function abrirRutas() {
   if (!RT.mapa && typeof L !== 'undefined') {
     RT.mapa = L.map('mapaR', { zoomControl: false, attributionControl: false });
     L.control.attribution({ prefix: false, position: 'topright' }).addTo(RT.mapa);
-    nuevaCapa(S.capa === 'mapa' ? 'sat' : (S.capa || 'sat')).addTo(RT.mapa);
+    nuevaCapa(capaGuardada()).addTo(RT.mapa);
     RT.capa = L.layerGroup().addTo(RT.mapa);
     RT.mapa.setView([43.46, -3.81], 13);
     RT.mapa.on('click', function (ev) {
@@ -9042,8 +9051,7 @@ function asegurarMapaV() {
   if (mapaV || typeof L === 'undefined') return;
   mapaV = L.map('mapaVivo', { zoomControl: false, attributionControl: false });
   L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(mapaV);
-  var noche = esNocheP(); CAPA_V = noche ? 3 : 0;
-  nuevaCapa(noche ? 'oscuro' : (S.capa || 'mapa')).addTo(mapaV);
+  CAPA_V = capaGuardada(); nuevaCapa(CAPA_V).addTo(mapaV);
   capaV = L.layerGroup().addTo(mapaV);
   L.control.scale({ imperial: false, position: 'topleft' }).addTo(mapaV);
   mapaV.on('dragstart', function () { seguirV = false; $('vCentrar').style.display = ''; });
@@ -9192,11 +9200,11 @@ function pintarDirInicio() {
   var umbral = (((D.usr || {}).avisos || {}).umbralCalor) || 27; if (sens != null && sens >= umbral) avisos.push('🌡️ Hace calor: lleva agua y busca sombra');
   if (asfaltoCaliente()) avisos.push('🔥 El asfalto puede quemarles las almohadillas: mejor por sombra o tierra');
   if (pone) { var tp = new Date(pone).getTime(); if (Date.now() > tp - 45 * 60000 && Date.now() < tp + 3 * 3600000) avisos.push('🌙 Anochece pronto: enciende la luz de los collares'); }
-  c.innerHTML = '<div class="diTit">Listos para salir</div>' + filas + '<div class="diInfo">' + info.join(' · ') + '</div>' +
+  c.innerHTML = '<button class="diAsa" aria-label="Encoger o abrir"></button><div class="diTit">Listos para salir</div>' + filas + '<div class="diInfo">' + info.join(' · ') + '</div>' +
     (avisos.length ? '<div class="diAviso">' + avisos.join('<br>') + '</div>' : '') +
     '<button class="diGo" id="diGo"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>Empezar paseo</button>' +
     '<button class="diEsc" id="diEsc">🚨 ¿Se ha escapado? Luz, pitido y buscarlo</button>' +
-    '<div class="diPie">Mientras dure, la pantalla no se apaga y el iPhone te va hablando. Puedes cambiar de pestaña: el paseo sigue.</div>';
+    '';
   $('diGo').onclick = function () { abrirVivo(); };
   $('diEsc').onclick = function () { irTab('llamar'); };
 }
@@ -9312,15 +9320,24 @@ function pintarTiempoVivo() {
   if (pone) { var faltan = Math.round((new Date(pone).getTime() - Date.now()) / 60000); partes.push('<span>' + (faltan > 0 ? '🌙 anochece en ' + (faltan < 60 ? faltan + ' min' : Math.floor(faltan / 60) + ' h ' + ('0' + (faltan % 60)).slice(-2)) : '🌙 ya es de noche') + '</span>'); }
   c.innerHTML = partes.join('');
 }
-var CAPAS_V = ['mapa', 'sat', 'relieve', 'oscuro'], CAPA_V = 0, capaBaseV = null, escalaV = null;
-function cambiarCapaV() {
-  if (!mapaV) return;
-  CAPA_V = (CAPA_V + 1) % CAPAS_V.length;
-  mapaV.eachLayer(function (l) { if (l !== capaV && l !== capaPrev && l !== capaMarcas && (l instanceof L.TileLayer || (l instanceof L.LayerGroup && !(l instanceof L.FeatureGroup) && l.getLayers().some(function (q) { return q instanceof L.TileLayer; })))) mapaV.removeLayer(l); });
-  nuevaCapa(CAPAS_V[CAPA_V]).addTo(mapaV);
-  toast({ mapa: '⛰ Topográfico', sat: '🛰 Foto aérea', relieve: '🏘 Calles', oscuro: '🌙 Noche' }[CAPAS_V[CAPA_V]]);
+var CAPA_V = 'sat', capaBaseV = null, escalaV = null;
+var CAPAS_V = [['sat', 'Foto aérea', 'camara'], ['mapa', 'Topográfico', 'montes'], ['relieve', 'Calles', 'sitio'], ['oscuro', 'Noche', 'descanso']];
+function ponerCapaV(n) {
+  guardaCapa(n); CAPA_V = n;
+  if (mapaV) { mapaV.eachLayer(function (l) { if (l !== capaV && l !== capaPrev && l !== capaMarcas && (l instanceof L.TileLayer || (l instanceof L.LayerGroup && !(l instanceof L.FeatureGroup) && l.getLayers().some(function (q) { return q instanceof L.TileLayer; })))) mapaV.removeLayer(l); }); nuevaCapa(n).addTo(mapaV); }
+  if (mapa) try { ponerCapa(n); } catch (e) {}
 }
-$('vCapa').onclick = function () { if (VIVO) VIVO.capaManual = true; cambiarCapaV(); };
+// v189: una sola tecla para el mapa del directo, en el mismo sitio antes de salir y durante el paseo (antes solo salía ya empezado)
+function menuCapas(on) {
+  var m = $('capaM'), b = $('capaB'); if (!m || !b) return; on = on == null ? !m.classList.contains('on') : on; m.classList.toggle('on', on); b.classList.toggle('on', on); if (!on) return;
+  m.innerHTML = CAPAS_V.map(function (c) { return '<button data-cv="' + c[0] + '"' + (c[0] === CAPA_V ? ' class="on" aria-pressed="true"' : '') + '>' + icoT(c[2]) + '<span>' + c[1] + '</span></button>'; }).join('');
+  Array.prototype.forEach.call(m.querySelectorAll('button'), function (x) { x.onclick = function (e) { e.stopPropagation(); ponerCapaV(x.getAttribute('data-cv')); menuCapas(false); }; });
+}
+$('capaB').onclick = function (e) { e.stopPropagation(); menuCapas(); };
+document.addEventListener('click', function (e) { if ($('capaM').classList.contains('on') && !(e.target.closest && e.target.closest('#capaM,#capaB'))) menuCapas(false); }, true);
+// v189: la ficha de antes de salir se encoge tocando su asa, para ver más mapa
+var DI_MINI = false;
+document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.diAsa')) { DI_MINI = !DI_MINI; $('dirInicio').classList.toggle('mini', DI_MINI); } });
 // ---------- Carreras en libertad ----------
 function carrDia(pid, dia) { return D.paseos.filter(function (x) { return x.perro === pid && x.dia === dia && x.estado === 'ok'; }).reduce(function (a, x) { return a + (x.carr || 0); }, 0); }
 function fmtSeg(sg) { sg = Math.round(sg); return sg < 60 ? sg + ' s' : Math.floor(sg / 60) + ' min' + (sg % 60 ? ' ' + (sg % 60) + ' s' : ''); }
@@ -9412,11 +9429,7 @@ function esNocheP() {
   if (x && x.sale && x.pone) return ahora < new Date(x.sale).getTime() + 1800000 || ahora > new Date(x.pone).getTime() - 600000;
   var h = new Date().getHours(); return h < 8 || h >= 19;
 }
-setInterval(function () {
-  if (!mapaV || !VIVO || !VIVO.activo || VIVO.capaManual) return;
-  var quiero = esNocheP() ? 3 : 0; if (quiero === CAPA_V) return;
-  CAPA_V = (quiero + CAPAS_V.length - 1) % CAPAS_V.length; cambiarCapaV(); toast(quiero === 3 ? '🌙 Ha anochecido: mapa oscuro' : '☀️ Ya es de día: mapa claro');
-}, 60000);
+// v189: el mapa ya no cambia solo al anochecer: manda el que haya elegido él
 // ---------- Familia ----------
 function familia() {
   var u = D.usr || {}, l = (u.familia || []).slice();
@@ -10579,7 +10592,7 @@ function abrirVivo(inicio) {
   if (!mapaV && typeof L !== 'undefined') {
     mapaV = L.map('mapaVivo', { zoomControl: false, attributionControl: false });
     L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(mapaV);
-    nuevaCapa(S.capa || 'mapa').addTo(mapaV);
+    CAPA_V = capaGuardada(); nuevaCapa(CAPA_V).addTo(mapaV);
     capaV = L.layerGroup().addTo(mapaV);
     mapaV.on('dragstart', function () { seguirV = false; $('vCentrar').style.display = ''; });
   }
@@ -12158,7 +12171,7 @@ function abrirMapaDia() {
   if (!MD.mapa && typeof L !== 'undefined') {
     MD.mapa = L.map('mdMapa', { zoomControl: false, attributionControl: false, preferCanvas: true });
     L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(MD.mapa);
-    MD.capa = MD.capa || 'mapa'; MD.tiles = nuevaCapa(MD.capa).addTo(MD.mapa);
+    MD.capa = capaGuardada(); MD.tiles = nuevaCapa(MD.capa).addTo(MD.mapa);
     MD.capaR = L.layerGroup().addTo(MD.mapa);
     MD.mapa.setView([43.46, -3.81], 13);
   }
@@ -12271,7 +12284,7 @@ function dibujarMD(animar) {
 }
 function cambiarCapaMD() {
   var orden = ['mapa', 'sat', 'relieve'], nom = { mapa: '⛰ Topográfico', sat: '🛰 Foto aérea', relieve: '🏘 Calles' };
-  MD.capa = orden[(orden.indexOf(MD.capa) + 1) % orden.length];
+  MD.capa = orden[(orden.indexOf(MD.capa) + 1) % orden.length]; guardaCapa(MD.capa);
   if (MD.tiles) MD.mapa.removeLayer(MD.tiles); MD.tiles = nuevaCapa(MD.capa).addTo(MD.mapa); MD.tiles.bringToBack && MD.tiles.bringToBack();
   toast(nom[MD.capa]);
 }
@@ -12872,7 +12885,9 @@ function pintarSubSeg(t) {
   c.innerHTML = g.map(function (y) { return '<button data-sub2="' + y[0] + '"' + (y[0] === t || (t === 'rutas' && y[0] === 'mapa') ? ' class="on"' : '') + '>' + icoT(y[0]) + '<span>' + y[1] + '</span></button>'; }).join('');
   Array.prototype.forEach.call(c.querySelectorAll('button'), function (b) { b.onclick = function () { irTab(b.getAttribute('data-sub2')); }; });
 }
-function colocaBici(t) { var b = $('biciFab'), a = document.querySelector('.cab .acciones'); if (!b || !a) return; colocaSeg(t); if (t === 'directo') document.body.appendChild(b); else if (b.parentNode !== a) a.insertBefore(b, $('persBtn')); }
+function altoCapaB() { var b = $('biciFab'); if (b && TAB === 'directo') { var y = b.getBoundingClientRect(); if (y.height) $('vivo').style.setProperty('--capTop', Math.round(y.top - $('vivo').getBoundingClientRect().top) + 'px'); } }
+window.addEventListener('resize', altoCapaB); setInterval(altoCapaB, 1500);
+function colocaBici(t) { setTimeout(altoCapaB, 0); var b = $('biciFab'), a = document.querySelector('.cab .acciones'); if (!b || !a) return; colocaSeg(t); if (t === 'directo') document.body.appendChild(b); else if (b.parentNode !== a) a.insertBefore(b, $('persBtn')); }
 setTimeout(function () { colocaBici(TAB); }, 0);
 function irTab(t, mantener) {
   try { cierraHoja(true); } catch (e) {}
@@ -14540,7 +14555,7 @@ var IT = {
   tiempo: '<path d="M7.5 18.5h9.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 7.500 18.5z"/>',
   paseos: ICO.paw, mapa: '<path d="M9 4 3.500 6.500v13l5.500-2.500 6 2.500 5.500-2.500V4L15 6.500z"/><path d="M9 4v13M15 6.500v13"/>',
   llamar: '<path d="M6 9.500a6 6 0 0 1 12 0c0 4 2 5 2 6.500H4c0-1.500 2-2.500 2-6.500z"/><path d="M10 19.500a2 2 0 0 0 4 0"/>',
-  directo: '<path d="M12 21s-7-6.200-7-11.500a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', abajo: '<path d="m5 9 7 7 7-7"/>', ficha: '<path d="m9 5 7 7-7 7"/>', nube: '<path d="M7.500 18.500h9.500a4 4 0 0 0 .4-8 6 6 0 0 0-11.500 1.600A3.300 3.300 0 0 0 7.500 18.500z"/><path d="m9.500 13.500 2 2 3.500-3.500"/>',
+  montes: '<path d="M2.500 19 9 7l4 7 2.500-4 6 9z"/>', capas: '<path d="m12 3.500 9 4.700-9 4.700-9-4.700z"/><path d="m3.500 12.500 8.500 4.400 8.500-4.400M3.500 16.500l8.500 4.400 8.500-4.400"/>', directo: '<path d="M12 21s-7-6.200-7-11.500a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', abajo: '<path d="m5 9 7 7 7-7"/>', ficha: '<path d="m9 5 7 7-7 7"/>', nube: '<path d="M7.500 18.500h9.500a4 4 0 0 0 .4-8 6 6 0 0 0-11.500 1.600A3.300 3.300 0 0 0 7.500 18.500z"/><path d="m9.500 13.500 2 2 3.500-3.500"/>',
   tareas: '<path d="m4 6.500 1.500 1.500L8 5M4 16.500 5.500 18 8 15M12 7h8M12 17h8"/>', copa: ICO.trophy, foto: '<rect x="3" y="5" width="18" height="14" rx="4"/><path d="m4 16 4.500-4.500 4 4 2.500-2.500 5 4.500"/><circle cx="15.500" cy="9.500" r="1.300"/>',
   regla: '<rect x="2.500" y="8" width="19" height="8" rx="2.500"/><path d="M7 8v3M11 8v4M15 8v3M19 8v2"/>', escudo: '<path d="M12 3l7.500 2.800V11c0 5-3.200 8.300-7.500 10-4.300-1.700-7.500-5-7.500-10V5.800z"/><path d="m8.800 11.800 2.300 2.300 4.200-4.400"/>',
   pila: '<rect x="3" y="7.500" width="15.500" height="9" rx="3"/><path d="M21.500 10.500v3M6.500 10.500v3M10 10.500v3"/>', reloj: ICO.clock, ruta: ICO.route, dia: '<path d="M4 12h3l2.500-7 5 14 2.500-7h3"/>',
@@ -14558,6 +14573,7 @@ var IT = {
   bajar: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>', collar: '<path d="M8 5.200A8 8 0 1 0 16 5.200"/><circle cx="12" cy="19.500" r="2.500"/>', lupa: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>', punto: '<rect x="4" y="4" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="2"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="2"/>',
   luz: '<path d="M9 17.500c0-2-3-3.500-3-7.500a6 6 0 0 1 12 0c0 4-3 5.500-3 7.500zM9.500 21h5"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.700h.01"/>', chincheta: '<path d="M8.500 3.500h7l-1 6 3 3.500h-11l3-3.500zM12 13v7.500"/>', lapiz: '<path d="M16.500 3.700a2.100 2.100 0 0 1 3 3L7.500 18.700l-4 1 1-4z"/>', papelera: '<path d="M4.500 7h15M9.500 7V4h5v3M6.500 7l1 13h9l1-13M10.500 11v5M13.500 11v5"/>', coche: ICO.car, tijera: '<circle cx="6" cy="6.500" r="2.500"/><circle cx="6" cy="17.500" r="2.500"/><path d="M8 8l12 9M8 16 20 7"/>', atras: ICO.undo, vuelve: '<path d="M21 12a9 9 0 1 1-2.640-6.360L21 8M21 3v5h-5"/>', camara: '<path d="M4 8h3.500L9 5.500h6L16.500 8H20a1 1 0 0 1 1 1v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.300" r="3.500"/>', play: '<path fill="currentColor" d="M8 5.500v13l10.500-6.500z"/>', pausa: '<path d="M9 5.500v13M15 5.500v13" stroke-width="3.200"/>', disco: '<path d="M5 4h11l3.500 3.500V20H5zM8.500 4v5h6V4M8.500 20v-6h7v6"/>', rayo: ICO.bolt, gota: '<path d="M12 3.500c4 5 6 7.700 6 10.500a6 6 0 0 1-12 0c0-2.800 2-5.500 6-10.500z"/>', ampliar: '<path d="M14.500 4H20v5.500M9.500 20H4v-5.500M20 4l-7 7M4 20l7-7"/>', micro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>', bandera: '<path d="M6 21V4M6 5h12l-2.500 4L18 13H6"/>', ojo: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>', llavin: '<circle cx="8" cy="15.500" r="4"/><path d="m11 12.500 8.500-8.500M16 7.500l3 3"/>', copiar: '<rect x="8.500" y="8.500" width="12" height="12" rx="3"/><path d="M15.500 5.500a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/>', fuego: '<path d="M12 3c.5 4 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2.500 1.500-3.500 2-5.500 1 .5 1.700 1.300 2 2.500C12 9 12.500 6 12 3z"/>', bici: '<circle cx="6" cy="15.500" r="4"/><circle cx="18" cy="15.500" r="4"/><path d="M6 15.500 9.500 8h6l2.500 7.500M9.500 8 12 15.500l3.500-7.500M8 8h3M15.500 8l-.7-2.500h2.700"/>'
 };
+setTimeout(function () { var b = $('capaB'); if (b) b.innerHTML = icoT('capas'); }, 0);
 function icoT(n) { return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IT[n] || IT.punto) + '</svg>'; }
 // id de la tarjeta → [dibujo, nombre corto]
 var TK = {
@@ -14997,10 +15013,10 @@ body.mapaGrande .biciFab{display:none}
 <div id="rRec"><div class="rPer" id="rPer"></div><div id="rRecMapa"></div><div class="card" id="offCard" style="margin-top:10px"></div></div>
 <div id="rFav"><div id="mapaR"></div><div class="rTop" id="rChips"></div><div id="rIrF"></div><div class="trCrea" id="trCrea"></div><div id="lienzoBar"></div>
 <div class="rAbajo" id="rAbajo"><div class="rAsa" id="rAsa"></div><div id="rCont"></div></div></div></div>
-<div id="vivo"><div id="mapaVivo"></div><div class="dirInicio" id="dirInicio"></div>
+<div id="vivo"><div id="mapaVivo"></div><div class="dirInicio" id="dirInicio"></div><button id="capaB" aria-label="Cambiar el mapa"></button><div id="capaM" role="menu"></div>
 <div class="vTop" id="vTop"><div class="vTopL"><span class="live" id="vLive"><i></i>EN DIRECTO</span><h3 id="vTit">Paseo en directo</h3></div><div class="reloj" id="vReloj">00:00</div></div>
 <div class="vAbajo" id="vAbajo">
-<div class="vBotones"><button id="vAct" class="vact"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>Actualizar ubicación</button><button id="vCapa" class="vmini">🗺</button><button id="vNota" class="vmini">🎙</button><button id="vFoto" class="vmini">📷</button><button id="vMarca" class="vmini">📍</button><button id="vSalida" class="vmini">🚩</button><button id="vTodos" class="vcentrar" style="display:none">⤢ Ver a todos</button><button id="vCentrar" class="vcentrar" style="display:none">◎ Seguir</button></div>
+<div class="vBotones"><button id="vAct" class="vact"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>Actualizar ubicación</button><button id="vNota" class="vmini">🎙</button><button id="vFoto" class="vmini">📷</button><button id="vMarca" class="vmini">📍</button><button id="vSalida" class="vmini">🚩</button><button id="vTodos" class="vcentrar" style="display:none">⤢ Ver a todos</button><button id="vCentrar" class="vcentrar" style="display:none">◎ Seguir</button></div>
 <div class="vMarcas" id="vMarcas"><button data-mk="agua">💧 Agua</button><button data-mk="peligro">⚠️ Peligro</button><button data-mk="bonito">⭐ Bonito</button><button data-mk="perros">🐕 Perro suelto</button><button data-mk="veneno">☠️ Veneno</button><button data-mk="procesionaria">🐛 Procesionaria</button><button data-mk="cazadores">🦺 Cazadores</button></div>
 <div class="vHoja"><button class="vAsa" id="vAsa" aria-label="Plegar o desplegar los datos"></button>
 <div class="vTiempo" id="vTiempo"></div><div class="vResumen" id="vResumen" style="display:none"></div><div class="vCompacto" id="vCompacto"></div><button class="vDet" id="vDet">Ver todos los datos ▾</button><div class="vDiag" id="vDiag"></div><div class="vgrid" id="vGrid"></div>

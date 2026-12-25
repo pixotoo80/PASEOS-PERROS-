@@ -1,4 +1,7 @@
 [
+  {"fecha": "2026-12-26", "v": "189", "que": "La foto aérea es ahora el mapa de fábrica en toda la app; el que elijas se queda puesto en todos los mapas"},
+  {"fecha": "2026-12-26", "v": "189", "que": "Tecla del mapa en el directo, junto a la bici: foto aérea, topográfico, calles o noche, también antes de empezar el paseo"},
+  {"fecha": "2026-12-26", "v": "189", "que": "La ficha «Listos para salir» se encoge tocando su asa, para ver más mapa"},
   {"fecha": "2026-12-25", "v": "188", "que": "La bandera de Asturias ondea en el paisaje de Hoy según el viento que haga. Tócala: se iza a pantalla completa y la app dice «¡Puxa Asturies!»"},
   {"fecha": "2026-12-25", "v": "188", "que": "Colores «Asturias» para vestir toda la app de azul y amarillo, desde la propia bandera o en Más, Aspecto"},
   {"fecha": "2026-12-25", "v": "188", "que": "Tocar la cruz de arriba no hacía nada porque la barra de la X se quedaba con el toque: ahora se toca la bandera"},
