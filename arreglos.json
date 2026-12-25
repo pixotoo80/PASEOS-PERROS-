@@ -1,4 +1,7 @@
 [
+  {"fecha": "2026-12-26", "v": "190", "que": "Al tocar un recorrido, su ficha sale abajo y ya no tapa la ruta. Las opciones (editar, GPX, borrar…) están detrás de una tecla"},
+  {"fecha": "2026-12-26", "v": "190", "que": "Play del recorrido: Choco y Moa avanzan por el mapa con sus km y su velocidad en cada momento. Puedes arrastrar la barra, ir a 2× o 4× y pasar al recorrido siguiente"},
+  {"fecha": "2026-12-26", "v": "190", "que": "En el mapa grande solo se ve la ruta que tocas, y los tipos de mapa están en su tecla"},
   {"fecha": "2026-12-26", "v": "189", "que": "La foto aérea es ahora el mapa de fábrica en toda la app; el que elijas se queda puesto en todos los mapas"},
   {"fecha": "2026-12-26", "v": "189", "que": "Tecla del mapa en el directo, junto a la bici: foto aérea, topográfico, calles o noche, también antes de empezar el paseo"},
   {"fecha": "2026-12-26", "v": "189", "que": "La ficha «Listos para salir» se encoge tocando su asa, para ver más mapa"},

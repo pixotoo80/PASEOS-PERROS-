@@ -494,6 +494,21 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       nuevaCapa = N0; VIVO = V0; COLA.length = 0; document.getElementById('vivo').classList.remove('on'); D.paseos = D.paseos.filter(x => !x.vivo); if (g0) localStorage.setItem('capaMapa4', g0); else localStorage.removeItem('capaMapa4'); irTab('hoy'); return f.join(', ') || 'ok'
     })
     if (capOk !== 'ok') mal('cambiar el mapa: ' + capOk); else bien('el mapa se cambia antes y durante el paseo, y se recuerda (v189)')
+    // v190: ficha baja del recorrido y play
+    const frOk = await p.evaluate(async () => {
+      const f = [], esp = ms => new Promise(r => setTimeout(r, ms)), a = D.perros[0].id, b = D.perros[1].id, dia = iso(HOY), t0 = Date.now() / 1000 - 90000, r = [], vr = []
+      for (let i = 0; i < 60; i++) { r.push([40 + i * 0.0003, -3]); vr.push(i < 30 ? 5 : 20) }
+      const x = { perro: a, dia, inicio: t0, fin: t0 + 900, km: 2.5, velMedia: 10, velMax: 21, estado: 'ok', ruta: r, vr, par: [[r[30][0], -3, 200, t0 + 500]] }, y = { perro: b, dia, inicio: t0 + 30, fin: t0 + 930, km: 2.2, velMedia: 9, velMax: 19, estado: 'ok', ruta: r.map(q => [q[0], -3.0001]) }, P = pistaDe(x)
+      if (Math.abs(P.T[P.T.length - 1] - x.fin) > 1 || Math.abs(P.K[P.K.length - 1] - 2.5) > 0.001) f.push('no cuadra el final'); for (let i = 1; i < P.T.length; i++) if (P.T[i] < P.T[i - 1] - 1e-6 || P.K[i] < P.K[i - 1] - 1e-9 || P.A[i] < P.A[i - 1]) { f.push('va hacia atrás'); break }
+      const m1 = enPista(P, 'T', x.inicio + 100), m2 = enPista(P, 'T', x.fin - 20); if (Math.abs(m1.v - 5) > 0.2 || Math.abs(m2.v - 20) > 0.2 || !(m2.km > m1.km)) f.push('velocidad ' + m1.v + '/' + m2.v); if (P.V.filter(v => v === 0).length !== 2) f.push('sin parada'); if (enPista(pistaDe(y), 'T', y.inicio + 100).v !== null) f.push('inventa la velocidad')
+      const P0 = D.paseos; D.paseos = D.paseos.concat([x, y]); irTab('rutas'); mapaGrande(true); await esp(250); fichaTrayecto(x); await esp(100); const c = document.getElementById('fichaR')
+      if (!c.offsetHeight || c.offsetHeight > innerHeight * 0.34) f.push('alto ' + c.offsetHeight + ' de ' + innerHeight); if (c.scrollWidth > c.clientWidth + 1) f.push('se sale'); if (FR.todas.length !== 2) f.push('falta el compañero')
+      document.getElementById('frPlay').click(); await esp(500); if (!FR.anda || !(FR.a > 0)) f.push('el play no anda'); const v = document.getElementById('frC').textContent; if (!/km\/h/.test(v)) f.push('sin velocidad'); document.getElementById('frPlay').click(); const a1 = FR.a; await esp(150); if (FR.a !== a1) f.push('no para')
+      const R = document.getElementById('frR'); R.value = 1000; R.oninput(); if (!/2,50/.test(document.getElementById('frB').textContent)) f.push('la barra no llega al final: ' + document.getElementById('frB').textContent); R.value = 100; R.oninput(); if (FR.todas[0].hecho > 20) f.push('no vuelve atrás')
+      document.getElementById('frMas').click(); if (document.querySelectorAll('#fichaR .frO button').length < 7 || !document.querySelector('.frO button').offsetHeight || c.scrollWidth > c.clientWidth + 1 || parseFloat(getComputedStyle(c).borderTopLeftRadius) > 40 || /%/.test(getComputedStyle(c).borderTopLeftRadius)) f.push('opciones'); const B = c.querySelector('[data-acc=borrar]'); B.click(); if (!FR || !/Seguro/.test(B.textContent)) f.push('borra sin preguntar')
+      document.getElementById('zCapas').click(); if (!document.querySelector('.capasMapa').offsetHeight) f.push('no salen los mapas'); document.getElementById('zCapas').click(); document.getElementById('frX').click(); if (FR || c.offsetHeight) f.push('no se cierra'); fichaTrayecto(x); mapaGrande(false); if (FR || document.body.classList.contains('conFR')) f.push('sigue abierta al salir'); D.paseos = P0; COLA.length = 0; irTab('hoy'); return f.join(', ') || 'ok'
+    })
+    if (frOk !== 'ok') mal('ficha del recorrido: ' + frOk); else bien('ficha baja del recorrido, y play con km y velocidad de los dos (v190)')
     // v150: cuánto tarda en pintarse cada pestaña (solo informativo)
     const tiempos = await p.evaluate(() => ['hoy', 'paseos', 'descanso', 'cartilla'].map(t => { const t0 = performance.now(); irTab(t); return t + ' ' + Math.round(performance.now() - t0) + ' ms' }).join(' · '))
     bien('tiempo en pintar: ' + tiempos)
