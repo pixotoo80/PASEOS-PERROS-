@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "177"
+const VERSION_APP = "178"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5145,6 +5145,22 @@ body:not(.t-claro) #mdCal{--acc:#2F9296;--accRGB:47,146,150}
 #tabHoy{padding-top:0}
 .hoyHero.esc{display:block!important;position:relative;margin:4px -16px 0;padding:0;border-radius:0;background:none;box-shadow:none;border:0;overflow:hidden;height:min(76vw,330px);color:#fff}
 .escS{position:absolute;inset:0;width:100%;height:100%;display:block}
+.escN{position:absolute;left:16px;bottom:9px;right:120px;font-size:12.5px;font-weight:600;color:#fff;line-height:1.3;text-shadow:0 1px 3px rgba(5,25,32,.9),0 0 8px rgba(5,25,32,.7)}
+.nube{animation:nube 50s ease-in-out infinite alternate}@keyframes nube{from{transform:translateX(-14px)}to{transform:translateX(16px)}}path.nube{animation:none}
+.aspa{transform-box:fill-box;transform-origin:50% 50%;animation:aspa 7s linear infinite}@keyframes aspa{to{transform:rotate(360deg)}}
+.barca{animation:barca 4s ease-in-out infinite alternate}@keyframes barca{from{transform:translateY(-1px)}to{transform:translateY(1.6px)}}
+.alas{transform-box:fill-box;transform-origin:50% 50%;animation:alas .5s ease-in-out infinite alternate}@keyframes alas{from{transform:scaleX(1)}to{transform:scaleX(.45)}}
+.nieve{animation:nieva 16s linear infinite}@keyframes nieva{from{transform:translateY(0)}to{transform:translateY(150px)}}
+.luces{animation:luces 1.6s ease-in-out infinite alternate}.cohete{animation:luces 1.2s ease-in-out infinite alternate}@keyframes luces{from{opacity:.45}to{opacity:1}}
+.llama{transform-box:fill-box;transform-origin:50% 100%;animation:llama .5s ease-in-out infinite alternate}@keyframes llama{from{transform:scale(1,.92)}to{transform:scale(.94,1.06)}}
+.postF{display:flex;gap:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -16px;padding:2px 16px 12px;scrollbar-width:none}.postF::-webkit-scrollbar{display:none}
+.post{flex:none;width:148px;border:0;background:none;padding:0;text-align:left;color:var(--txt);font:inherit}.postD{display:block;position:relative;height:112px;border-radius:12px;overflow:hidden;margin-bottom:6px}.post b{display:block;font-family:var(--tit);font-size:20px;line-height:1.1}.post em{font-style:normal;font-size:12.5px;color:var(--sub)}
+.postM{width:112px;height:112px;border-radius:12px;background:var(--card2);text-align:center;font-size:14px;font-weight:600}
+.postF *,.pvS .nieve,.pvS .nube{animation:none!important}
+#postVer{position:fixed;inset:0;z-index:9500;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(4,14,18,.86)}#postVer.on{display:flex}
+.pvC{width:100%;max-width:460px;background:var(--card);border-radius:18px;overflow:hidden;padding-bottom:12px}.pvS{position:relative;height:min(72vw,340px)}
+.pvT{font-family:var(--tit);font-size:23px;font-weight:700;line-height:1.15;padding:14px 16px 2px}.pvF{font-size:14px;color:var(--sub);padding:0 16px 8px}.pvP{display:flex;align-items:center;gap:8px;padding:5px 16px;font-size:16px}.pvP b{margin-left:auto}
+.pvB{display:grid;grid-template-columns:48px 1fr 1fr 48px;gap:8px;padding:12px 16px 4px}.pvB button{border:0;border-radius:10px;min-height:46px;background:var(--card2);color:var(--txt);font-size:15px;font-weight:600}.pvB [data-pv=comp]{background:var(--acc);color:var(--accTxt)}.pvB button:disabled{opacity:.35}.pvX{display:block;width:100%;border:0;background:none;color:var(--sub);font-size:15px;min-height:44px}
 .escT{position:absolute;left:18px;top:12px;text-shadow:0 1px 10px rgba(5,25,32,.45)}
 .hoyHero.esc .l{font-size:15px;font-weight:600;color:#fff}
 .hoyHero.esc .big{font-family:var(--tit);font-size:68px;font-weight:700;letter-spacing:-1px;line-height:.98;margin:0}
@@ -5189,7 +5205,7 @@ body.t-claro .dudaB button:not(.flojo){color:#fff}
 #chatCard .chatM{border-radius:12px;font-size:15px}
 .verTop{font-size:12.5px;font-weight:500;color:var(--sub);text-align:left;margin:2px 4px 4px}.verApp{margin:14px 0;color:var(--sub)}
 button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){.escP.va{transition:none}.ptA,.ptB,.lluvia,.haz,.perroPin:after{animation:none!important}.haz{opacity:.12}}
+@media (prefers-reduced-motion:reduce){.escP.va{transition:none}.ptA,.ptB,.lluvia,.haz,.nube,.aspa,.barca,.alas,.nieve,.luces,.cohete,.llama,.perroPin:after{animation:none!important}.haz{opacity:.12}}
 @media (max-width:350px){.hoyHero.esc .big{font-size:54px}.pd .v{font-size:31px}.card>h2{font-size:19px}}
 `
 const CSS_FORMA = `
@@ -6247,7 +6263,7 @@ function paseosEn(r, ok, perro) {
 // El tiempo y todo lo que depende de él (calor, mejores horas, temporada de procesionaria y garrapatas) va en su pestaña
 var CARTAS_TIEMPO = ['tiempoCard', 'semanaCard', 'tempCard', 'procCard'];
 // v106: el Duelo, justo debajo de los km de cada uno (petición del usuario: más arriba, más visible)
-var CARTAS_HOY = ['perrosDia', 'saludoCard', 'dudaCard', 'planCard', 'tareasCard', 'dueloCard', 'raroCard', 'kmDeCard', 'exCard', 'raroCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'wrapCard', 'ahoraCard'];
+var CARTAS_HOY = ['perrosDia', 'saludoCard', 'dudaCard', 'planCard', 'tareasCard', 'dueloCard', 'raroCard', 'postalCard', 'kmDeCard', 'exCard', 'raroCard', 'cargaCard', 'rutaCard', 'diaCard', 'notasCard', 'recuerdoCard', 'tendCard', 'apuCard', 'wrapCard', 'ahoraCard'];
 function layout() {
   var dia = S.tipo === 'dia';
   document.body.classList.toggle('dia', dia);
@@ -6255,7 +6271,7 @@ function layout() {
     : dia ? ['revCard', 'resumen', 'grafDiaCard', 'paseosCard', 'descCard']
     : (S.tipo === 'semana' || S.tipo === 'mes') ? ['revCard', 'resumen', 'duelo2Card', 'semVsCard', 'vsCard', 'grafCard', 'quienCard', 'habCard', 'carrCard', 'explCard', 'olfCard', 'diasCard', 'compCard', 'medCard', 'favCard', 'lugStatCard', 'yoCard', 'recsCard', 'descCard']
     : ['resumen', 'duelo2Card', 'vsCard', 'libroCard', 'grafCard', 'quienCard', 'habCard', 'carrCard', 'explCard', 'olfCard', 'medCard', 'compCard', 'diasCard', 'recsCard', 'favCard', 'lugStatCard', 'yoCard', 'descCard'];
-  ['resumen', 'dudaCard', 'planCard', 'vsCard', 'semVsCard', 'habCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'duelo2Card', 'exCard', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
+  ['resumen', 'dudaCard', 'planCard', 'vsCard', 'semVsCard', 'habCard', 'saludoCard', 'wrapCard', 'tempCard', 'semanaCard', 'procCard', 'kmDeCard', 'perrosDia', 'tareasCard', 'postalCard', 'recuerdoCard', 'quienCard', 'cargaCard', 'carrCard', 'raroCard', 'rutaCard', 'olfCard', 'dueloCard', 'duelo2Card', 'exCard', 'apuCard', 'explCard', 'libroCard', 'tendCard', 'tiempoCard', 'diaCard', 'notasCard', 'revCard', 'ahoraCard', 'grafDiaCard', 'saludCard', 'grafCard', 'compCard', 'yoCard', 'diasCard', 'recsCard', 'favCard', 'medCard', 'lugStatCard', 'paseosCard', 'descCard'].forEach(function (id) {
     var e = $(id); if (!e) return;
     var i = orden.indexOf(id);
     e.style.display = i < 0 ? 'none' : '';
@@ -6388,7 +6404,7 @@ function pintarPerrosDia(r) {
   try { var F0 = fiabDia(r.ia); if (F0.c !== 'n') pie += '<div class="hFiab" id="hFiab"><i class="fd ' + F0.c + '"></i>' + (F0.c === 'v' ? 'Datos fiables' : F0.c === 'a' ? 'Datos con alguna duda' : 'Datos dudosos') + ', ver por qué</div>'; } catch (e) {}
   if (S.off === 0) { var C = textoCopia(); // v150: la copia, bien a la vista solo si algo va mal
     if (C.err) avisa('La copia en iCloud ha fallado: mira Más.', true); else if (C.dias == null) avisa('Todavía no hay copia en iCloud.', true); else if (C.vieja) avisa('Hace ' + Math.floor(C.dias) + ' días que no se hace la copia en iCloud.', true); else avisa('Copia en iCloud al día, ' + haceTxt(C.t / 1000) + '.'); }
-  var h = '<div class="hoyHero esc" data-mapa="todos">' + escena(ri) + '<div class="escT"><div class="l">' + et + '</div><div class="big">' + fmt(km) + '<small>km</small></div>' +
+  var h = '<div class="hoyHero esc" data-mapa="todos">' + escena(ri, escHoraDe(r.ia)) + '<div class="escN">' + esc(escTitulo(parse(r.ia))) + '</div><div class="escT"><div class="l">' + et + '</div><div class="big">' + fmt(km) + '<small>km</small></div>' +
     '<div class="sub">' + (todos.length ? todos.length + (todos.length === 1 ? ' paseo, ' : ' paseos, ') + dur(sumaT(todos)) + ' en marcha' : 'Sin paseos todavía') + '</div></div></div><div class="pdg">';
   D.perros.forEach(function (p) {
     var l = paseosEn(r, true, p.id), sd = saludDia(p.id, r.ia);
@@ -6398,7 +6414,7 @@ function pintarPerrosDia(r) {
       '<div class="n" data-ficha="' + p.id + '"><span class="dot" style="background:' + p.color + '"></span>' + esc(nomC(p)) + '<span class="fi">Ficha</span></div>' +
       '<div class="v">' + fmt(sumaKm(l)) + '<small>km</small></div>' +
       '<div class="d">' + (l.length ? l.length + (l.length === 1 ? ' paseo, ' : ' paseos, ') + dur(sumaT(l)) : 'Sin paseos') + '</div>' +
-      '<div class="z">' + Math.round(sumaKm(l) / metaPerro(p.id, r.ia) * 100) + ' % de ' + (objetivoDe(p.id) ? 'su objetivo' : 'lo que suele hacer') + '</div>' +
+      '<div class="z">' + (function (v, o) { return v >= 2 ? fmt(v) + ' veces ' + (o ? 'su objetivo' : 'lo que suele hacer') : Math.round(v * 100) + ' % de ' + (o ? 'su objetivo' : 'lo que suele hacer'); })(sumaKm(l) / metaPerro(p.id, r.ia), objetivoDe(p.id)) + '</div>' +
       (function () { try { var F = fiabDia(r.ia).p[p.id]; return F && F.c !== 'v' && F.c !== 'n' ? '<div class="z"><i class="fd ' + F.c + '"></i>' + esc(F.t[0]) + '</div>' : ''; } catch (e) { return ''; } })() +
       (function () { if (!(((D.usr || {}).avisos || {}).kmEst)) return ''; var e = kmEstimado(l), k = sumaKm(l); return e > k * 1.02 + 0.05 ? '<div class="z">≈ ' + fmt(e) + ' km estimados</div>' : ''; })() +
       (objetivoDe(p.id) ? '<div class="z">🎯 ' + fmt(Math.min(sumaKm(l), objetivoDe(p.id))) + ' de ' + fmt(objetivoDe(p.id)) + ' km' + (S.off === 0 && rachaDe(p.id) > 1 ? ' · 🔥 ' + rachaDe(p.id) + ' días seguidos' : '') + '</div>' : '') +
@@ -11678,6 +11694,7 @@ function todo() {
   setTimeout(function () {
     if (vez !== PINTA_VEZ) return;
     try { pintarPlan(); } catch (e) { if (window.console) console.error(e); }
+    try { pintarPostales(); } catch (e) { if (window.console) console.error(e); }
     try { pintarRaro(); pintarProc(); pintarRutaTiempo(); pintarRecuerdo(); pintarWrapCard(); } catch (e) {}
     setTimeout(function () { if (vez !== PINTA_VEZ) return; try { pintarExplorado(r); pintarOlfateo(r); pintarCarreras(r); pintarQuien(r); pintarVsAnio(r); } catch (e) {} try { pintarSemVs(r); pintarHabitos(); } catch (e) {} }, 30);
   }, 30);
@@ -13733,6 +13750,21 @@ function instLinea(P) { // el día de 6 a 24 h: horas de siempre, lo ya andado, 
   if (P.min >= 360) h += '<i class="lnA" style="left:' + X(P.min) + '%"></i>';
   return h + '</div><div class="lnT"><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div><div class="lnL"><span><i class="lnS"></i>Lo de siempre</span>' + (P.hechas.length ? '<span><i class="lnH"></i>Hoy</span>' : '') + (h.indexOf('lnLl') > 0 ? '<span><i class="lnLl"></i>Lluvia</span>' : '') + '</div>';
 }
+// v178: si hoy (o ayer) han hecho mucho más que de costumbre, se dice en el plan: mediana de los 28 días de antes (un día suelto no la mueve)
+function descansoDe(pid) {
+  var l = [], i, hoy = kmDia(pid, iso(HOY)), ayer = kmDia(pid, iso(sumarDias(HOY, -1)));
+  for (i = 2; i < 30; i++) { var k = kmDia(pid, iso(sumarDias(HOY, -i))); if (k > 0.3) l.push(k); }
+  if (l.length < 10) return null; var m = Math.max(2, instMed(l));
+  return { hoy: hoy >= 8 && hoy >= m * 2, ayer: ayer >= 8 && ayer >= m * 2 };
+}
+function descansoTxt() {
+  var R = D.perros.map(function (p) { return { n: nomC(p), r: descansoDe(p.id) }; }).filter(function (x) { return x.r; }), dos = R.filter(function (x) { return x.r.hoy && x.r.ayer; }), hoy = R.filter(function (x) { return x.r.hoy; }), ay = R.filter(function (x) { return x.r.ayer; });
+  var nom = function (l) { return esc(nombresJuntos(l.map(function (x) { return x.n; }))); }, v = function (l, a, b) { return l.length > 1 ? b : a; };
+  if (dos.length) return nom(dos) + v(dos, ' lleva', ' llevan') + ' dos días muy por encima de lo normal. Mañana, paseo corto, y mírale' + v(dos, '', 's') + ' las almohadillas.';
+  if (hoy.length) return nom(hoy) + v(hoy, ' ha', ' han') + ' hecho hoy más del doble de lo normal. Mañana, mejor un paseo suave.';
+  if (ay.length) return 'Ayer ' + nom(ay) + v(ay, ' hizo', ' hicieron') + ' más del doble de lo normal. Hoy, mejor un paseo suave.';
+  return '';
+}
 function pintarPlan() {
   var c = $('planC'); if (!c) return; if (TAB !== 'hoy') { $('planCard').style.display = 'none'; return; }
   var P = instPlan(), h = '';
@@ -13745,6 +13777,7 @@ function pintarPlan() {
     var pr = D.perros.map(function (p) { var r = instKm(p.id, P.min), y = kmDia(p.id, P.q.d); return r ? { p: p, km: y + r.km, e: r.mae } : null; }).filter(Boolean);
     if (pr.length) h += '<div class="planK">Acabarán el día con ' + pr.map(function (x) { return '<b style="--c:' + x.p.color + '">' + esc(nomC(x.p)) + ' ' + fmt(x.km) + ' km</b>'; }).join(' y ') + '. Suelo fallar por ' + fmt(instMedia(pr.map(function (x) { return x.e || 0; }))) + ' km.</div>';
   }
+  var ds = descansoTxt(); if (ds) h += '<div class="planLl" id="planDesc">' + ds + '</div>';
   var hl = instElegidos()[0]; if (hl) h += '<div class="planH">' + instHalHtml(hl, true) + '</div>';
   c.innerHTML = h; instBotones(c);
 }
@@ -13777,9 +13810,27 @@ function instTexto() {
 }
 setTimeout(function () { try { var t = instTexto(); if (t && t !== localStorage.getItem('pp_inst')) { localStorage.setItem('pp_inst', t); COLA.push({ tipo: 'habitos', txt: t }); } } catch (e) {} }, 9000);
 // ---------- v165: la escena de Hoy ----------
-// El día de hoy como un camino por la costa: cada perro avanza por él según lo que lleva andado; el poste del final es lo que suele hacer
-// en un día (o su objetivo). El cielo es el de ahora mismo: hora, luna de verdad, lluvia y nieve en la montaña en invierno.
-var ESC_F = {};
+// El día de hoy como un camino: cada perro avanza por él según lo que lleva andado; el poste del final es lo que suele hacer
+// en un día (o su objetivo). El cielo es el de ahora mismo: hora, luna de verdad y lluvia.
+// v178: cada día otro sitio. 13 paisajes, 11 animales, 5 flores y 4 cielos dan vueltas de distinto largo: la misma mezcla no vuelve
+// en 2860 días (casi 8 años). Sale solo de la fecha, así que ayer se puede volver a dibujar igual (postales). Encima: la estación y los días señalados.
+var ESC_F = {}, ESC_ID = 0;
+var ESC_SITIOS = ['La costa del faro', 'Los picos nevados', 'La playa larga', 'El hayedo', 'El puerto', 'Los molinos de viento', 'El prado del hórreo', 'Los acantilados', 'El lago de montaña', 'La pomarada', 'El pinar', 'El puente de piedra', 'El pueblo'];
+var ESC_ANIM = ['una liebre', 'una gaviota', 'una vaca', 'un erizo', 'mariposas', 'un zorro', 'una oveja', 'una ardilla', 'un pato', 'un corzo', 'un caballo'];
+function escNum(d) { return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); }
+function escDia(d) { // lo que toca ese día
+  var n = escNum(d), m = d.getMonth(), k = d.getDate(), f = '', quien = [];
+  if (m === 11 && k >= 24 && k <= 26) f = 'navidad'; else if ((m === 11 && k === 31) || (m === 0 && k === 1)) f = 'anio'; else if (m === 0 && (k === 5 || k === 6)) f = 'reyes';
+  else if (m === 5 && (k === 23 || k === 24)) f = 'sanjuan'; else if (m === 9 && k === 31) f = 'halloween';
+  D.perros.forEach(function (p) { try { var c = String(cartDe(p.id).nac || ''); if (c.slice(5, 10) === iso(d).slice(5) && +c.slice(0, 4) < d.getFullYear()) quien.push(p.id); } catch (e) {} });
+  if (quien.length) f = 'cumple';
+  return { n: n, sitio: n % 13, animal: n % 11, flor: n % 5, cielo: n % 4, fiesta: f, quien: quien };
+}
+function escTitulo(d) {
+  var E = escDia(d), x = { navidad: '¡Feliz Navidad!', anio: d.getMonth() ? '¡Feliz Nochevieja!' : '¡Feliz año!', reyes: 'Vienen los Reyes', sanjuan: 'Noche de San Juan', halloween: 'Noche de difuntos', cumple: '¡Cumple de ' + E.quien.map(function (i) { return nomC(PERROS[i]); }).join(' y ') + '!' }[E.fiesta];
+  return (x ? x + (/!$/.test(x) ? ' ' : '. ') : '') + ESC_SITIOS[E.sitio] + ', con ' + ESC_ANIM[E.animal];
+}
+function escMez(a, b, p) { var h = function (s, i) { return parseInt(s.slice(i, i + 2), 16); }, r = '#', i; for (i = 1; i < 7; i += 2) r += ('0' + Math.round(h(a, i) * (1 - p) + h(b, i) * p).toString(16)).slice(-2); return r; }
 function escCamino(f) { // punto del camino para f de 0 a 1
   var x = 30 + f * 296, y = 262 - 26 * Math.sin((x - 20) / 118) - (x - 30) * 0.06; return [x, y];
 }
@@ -13798,6 +13849,102 @@ function escPerro(tipo, color) { // mirando a la derecha; pies en y=0
     P('M12 -25L17 -35', w, 7) + P('M11.4 -30.4L18.6 -27.4', color, 3.6) + F('M13 -36C14 -43 21 -44 26 -41L35 -36.6C37 -35.6 36 -32.6 33.4 -32.6L22 -31.6C16 -31 13 -32 13 -36Z', k) + F('M22 -36.5C26 -37.5 30 -38 33 -37.6L35 -36.6C37 -35.6 36 -32.6 33.4 -32.6L23 -31.7Z', t) +
     F('M14 -41L14.6 -49L22 -43.6L20 -38.6L15.6 -37.4Z', k) + '<circle cx="35.4" cy="-35.6" r="1.5" fill="#1B120E"/><circle cx="25" cy="-38.8" r="1.2" fill="#F7EFE4"/><circle cx="25.2" cy="-38.8" r=".8" fill="#120B08"/>';
 }
+function escGorro(tipo, que) { // gorro de fiesta sobre la cabeza
+  var t = tipo === 'podenco' ? 'translate(22.5 -51) rotate(-8)' : 'translate(19 -42) rotate(-10)';
+  if (que === 'navidad') return '<g transform="' + t + '"><path d="M-7 1C-6 -9 0 -14 -10 -15C2 -20 9 -9 8 1Z" fill="#C8372D"/><path d="M-8 1H9" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="-10.5" cy="-14.5" r="2.8" fill="#fff"/></g>';
+  return '<g transform="' + t + '"><path d="M-6 1L1 -17L8 1Z" fill="#F4C430"/><path d="M-3.4 -5.6L4 -9M-5 -0.4L6.4 -4" stroke="#C8372D" stroke-width="2"/><circle cx="1" cy="-17.5" r="2.6" fill="#fff"/></g>';
+}
+// ----- paisajes: cada uno devuelve lo de detrás de la primera loma; «m» y «c» cambian el color de la loma y del suelo -----
+function escMar(C, y) { return '<path d="M-5 ' + y + 'H395V240H-5Z" fill="' + C[6] + '"/><path d="M212 ' + (y + 10) + 'h34M268 ' + (y + 17) + 'h46M330 ' + (y + 8) + 'h28M238 ' + (y + 26) + 'h30M40 ' + (y + 9) + 'h30M112 ' + (y + 15) + 'h26" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".28"/>'; }
+function escCasa(x, y, w, h, c, t, luz) { return '<path d="M' + x + ' ' + y + 'v' + -h + 'h' + w + 'v' + h + 'Z" fill="' + c + '"/><path d="M' + (x - 2) + ' ' + (y - h) + 'L' + (x + w / 2) + ' ' + (y - h - w * 0.42) + 'L' + (x + w + 2) + ' ' + (y - h) + 'Z" fill="' + t + '"/><path d="M' + (x + w * 0.22) + ' ' + (y - h * 0.72) + 'h' + w * 0.2 + 'v' + h * 0.28 + 'h' + -w * 0.2 + 'ZM' + (x + w * 0.58) + ' ' + (y - h * 0.72) + 'h' + w * 0.2 + 'v' + h * 0.28 + 'h' + -w * 0.2 + 'Z" fill="' + luz + '"/>'; }
+function escPaisaje(s, C, X) { // X: fase, mes, luz de las ventanas, r (azar fijo del día)
+  var g = '', r = X.r, i, x, y, L = X.luz, osc = X.fase === 'noche', T = function (c) { return osc ? escMez(c, '#0B2028', 0.62) : X.fase === 'ocaso' ? escMez(c, '#6B3E52', 0.3) : X.fase === 'alba' ? escMez(c, '#5A5A6E', 0.2) : c; }, nieve = X.mes < 4 || X.mes > 10, out = { };
+  if (s === 0) { // costa del faro
+    g += escMar(C, 176) + '<path d="M-5 186L30 158L56 170L96 138L118 156L140 146L196 178L240 188L-5 194Z" fill="' + C[3] + '"/>';
+    if (nieve) g += '<path d="M96 138L107 147L101 146L96 152L90 146L83 148.4ZM30 158L38 161.7L31 162.6L25 162ZM140 146L150 151.7L142 151L134 148.7Z" fill="#F3F7F5" opacity="' + (osc ? '.55' : '.9') + '"/>';
+    g += '<g class="faro"><path d="M296 184C304 172 330 169 344 176L358 184Z" fill="' + C[4] + '"/><path d="M320 173L321.6 153H328.4L330 173Z" fill="' + T('#F5F1E6') + '"/><rect x="321.6" y="147.4" width="6.8" height="5.6" fill="' + L + '"/><path d="M320.6 147.4L325 143L329.4 147.4Z" fill="#B8423A"/></g>';
+    if (X.fase !== 'dia') g += '<path class="haz" d="M322 149L214 134V158Z" fill="#FFE28A" opacity=".2"/>';
+  } else if (s === 1) { // picos
+    g += '<path d="M-5 200L40 150L66 166L112 128L150 168L196 116L222 140L262 92L300 138L326 118L395 172V215H-5Z" fill="' + C[3] + '"/><path d="M262 92L300 138L326 118L395 172V215H280L268 150Z" fill="' + escMez(C[3], '#0E2A33', 0.16) + '"/>';
+    g += '<path d="M262 92L281 115L272 112L264 124L254 112L243 117ZM196 116L208 128L200 127L195 135L188 127L182 130ZM112 128L123 139L114 138L108 145L99 138.6ZM326 118L340 129L329 129L321 134L317 127Z" fill="#F6FAF8" opacity="' + (osc ? '.55' : '.93') + '"/>';
+    g += escCasa(316, 209, 30, 17, T('#B9A68C'), T('#7A4A38'), L) + '<path class="nube" d="M336 180C331 174 342 170 337 163C333 157 342 153 340 147" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".3"/>';
+  } else if (s === 2) { // playa
+    g += '<path d="M230 170C246 156 262 158 276 163C292 150 320 152 340 170Z" fill="' + C[3] + '"/>' + escMar(C, 168) + '<path d="M-5 194C60 186 120 199 200 196S330 192 395 199V215H-5Z" fill="#fff" opacity=".45"/><path d="M296 166L296 146L310 162Z" fill="' + T('#FFFFFF') + '"/><path d="M294 146L294 163L284 162Z" fill="' + T('#E9573F') + '"/><path d="M282 166H312L306 171H288Z" fill="' + T('#6B4630') + '"/>';
+    out.m = T('#E3CC98'); out.c = T('#CDB078'); out.p = T('#F2E3BE'); out.junco = 1;
+  } else if (s === 3) { // hayedo (el color de las hojas cambia con la estación)
+    var H = X.mes < 2 || X.mes === 11 ? ['#8A7B70', '#776A61', '#9A8A7C'] : X.mes < 5 ? ['#8CBF6A', '#74AB58', '#A3CF7E'] : X.mes < 9 ? ['#4E9454', '#3E8049', '#64A862'] : ['#D98E3A', '#C5672F', '#E3B04A'];
+    g += '<path d="M-5 172C70 150 150 160 220 152S340 146 395 158V215H-5Z" fill="' + C[3] + '"/>';
+    for (i = 0; i < 13; i++) { x = i * 32 - 4 + r() * 10; y = 206; var a = 32 + r() * 22; g += '<path d="M' + x + ' ' + y + 'V' + (y - a) + 'M' + x + ' ' + (y - a * 0.6) + 'l7 -9M' + x + ' ' + (y - a * 0.72) + 'l-7 -8" stroke="' + T('#A79C8E') + '" stroke-width="3.4" stroke-linecap="round"/><ellipse cx="' + x + '" cy="' + (y - a - 5) + '" rx="' + (17 + r() * 5) + '" ry="' + (13 + r() * 5) + '" fill="' + T(H[i % 3]) + '" opacity="' + (nieve && X.mes !== 10 ? '.62' : '.96') + '"/>'; }
+  } else if (s === 4) { // puerto
+    g += '<path d="M-5 178C60 150 110 152 170 170L250 178Z" fill="' + C[3] + '"/>' + escMar(C, 178);
+    [['#E8A33D', 22], ['#D9574A', 26], ['#F3EFE2', 21], ['#5E9FB8', 28], ['#EFD27A', 23], ['#7FB08A', 26], ['#E9E3D2', 20]].forEach(function (q, j) { g += escCasa(196 + j * 25, 186, 21, q[1], T(q[0]), T('#A5472F'), L); });
+    g += '<path d="M190 186H376V191H190Z" fill="' + T('#8C8B84') + '"/>';
+    [[216, '#D9574A'], [262, '#2F6F8F'], [318, '#F3EFE2']].forEach(function (q) { g += '<g class="barca"><path d="M' + q[0] + ' 197h26l-5 7h-17Z" fill="' + T(q[1]) + '"/><path d="M' + (q[0] + 12) + ' 197v-13" stroke="' + T('#5A4030') + '" stroke-width="1.6"/></g>'; });
+  } else if (s === 5) { // molinos
+    g += '<path d="M-5 184C50 158 120 156 190 166S330 142 395 160V215H-5Z" fill="' + C[3] + '"/>';
+    [[208, 165, 1], [258, 158, 0.86], [308, 152, 1.12], [362, 155, 0.8]].forEach(function (q, j) { var a = 'M0 0C2 -4 2 -14 0 -23C-1.6 -14 -1.6 -4 0 0Z'; g += '<g transform="translate(' + q[0] + ' ' + (q[1] - 44 * q[2]) + ') scale(' + q[2] + ')"><path d="M-1.3 0L-2 46H2L1.3 0Z" fill="' + T('#EEF2F0') + '"/><g transform="rotate(' + (j * 37) + ')"><g class="aspa" style="animation-duration:' + X.gira + 's"><path d="' + a + '" fill="' + T('#FFFFFF') + '"/><path d="' + a + '" transform="rotate(120)" fill="' + T('#FFFFFF') + '"/><path d="' + a + '" transform="rotate(240)" fill="' + T('#FFFFFF') + '"/><circle r="25" fill="none"/></g></g><circle r="2" fill="' + T('#C9D2D0') + '"/></g>'; });
+  } else if (s === 6) { // hórreo
+    g += '<path d="M-5 170C60 140 110 160 170 158S300 132 395 162V215H-5Z" fill="' + C[3] + '"/><path d="M-5 190C80 168 200 186 395 172V215H-5Z" fill="' + escMez(C[3], C[4], 0.55) + '"/>';
+    g += '<g transform="translate(262 152)"><path d="M6 34L9 56H4ZM36 34L39 56H34ZM66 34L69 56H64Z" fill="' + T('#B9B2A4') + '"/><path d="M0 31H75V36H0Z" fill="' + T('#8F8777') + '"/><path d="M3 10H72V31H3Z" fill="' + T('#8A5A38') + '"/><path d="M12 10V31M21 10V31M30 10V31M45 10V31M54 10V31M63 10V31" stroke="' + T('#6B4229') + '" stroke-width="1.2"/><path d="M33 15H42V31H33Z" fill="' + (X.fase === 'dia' ? T('#54341F') : L) + '"/><path d="M-7 11L37.5 -14L82 11Z" fill="' + T('#B4532F') + '"/></g>';
+    g += '<path d="M222 207C220 186 229 176 233 172C237 176 246 186 244 207Z" fill="' + T('#D8B45A') + '"/><path d="M233 176V164" stroke="' + T('#7A5637') + '" stroke-width="2"/>';
+  } else if (s === 7) { // acantilados
+    g += escMar(C, 164) + '<path d="M395 122L352 126L338 134L322 133L312 146L296 150L292 176L276 196H395Z" fill="' + C[4] + '"/><path d="M395 136L356 139L340 146L326 146L316 158L304 162L300 184L290 212H395Z" fill="' + T('#9C8B78') + '"/><path d="M395 152L346 158L318 170M395 168L340 174L306 184M395 184L330 190" stroke="' + T('#7B6C5D') + '" stroke-width="2" fill="none"/>';
+    g += '<path d="M204 198V170C204 156 216 150 228 153C244 150 256 160 256 174V200H244V182C244 172 236 169 230 169C222 169 217 175 217 184V199Z" fill="' + T('#8D7D6C') + '"/><path d="M204 170C204 156 216 150 228 153C244 150 256 160 256 172C244 163 214 163 204 170Z" fill="' + C[4] + '"/><path d="M196 199h70M284 197h20" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".55"/>';
+  } else if (s === 8) { // lago
+    g += '<path d="M-5 184L50 138L92 164L150 120L206 166L252 128L296 160L344 134L395 170V186H-5Z" fill="' + C[3] + '"/><path d="M150 120L162 132L153 131L148 139L140 129ZM252 128L262 137L254 136L248 142L243 135ZM344 134L354 142L345 142L338 138Z" fill="#F6FAF8" opacity="' + (osc ? '.5' : '.9') + '"/>' + escMar(C, 184);
+    g += '<path d="M150 214L206 187L252 208L296 187L344 206L395 187H-5L92 187Z" fill="' + C[3] + '" opacity=".3"/>'; for (i = 0; i < 9; i++) { x = 196 + i * 23 + r() * 9; g += '<path d="M' + (x - 5) + ' 188L' + x + ' ' + (165 + r() * 7) + 'L' + (x + 5) + ' 188Z" fill="' + T('#2F5E4C') + '"/>'; }
+  } else if (s === 9) { // pomarada
+    g += '<path d="M-5 172C70 146 150 164 230 154S340 150 395 164V215H-5Z" fill="' + C[3] + '"/><path d="M-5 192C90 174 220 188 395 176V215H-5Z" fill="' + escMez(C[3], C[4], 0.6) + '"/>';
+    [[28, 0.8], [84, 0.9], [204, 1], [262, 1.1], [326, 1], [378, 0.9]].forEach(function (q, j) { g += '<g transform="translate(' + q[0] + ' 210) scale(' + q[1] + ')"><path d="M0 0V-20M0 -14L-8 -24M0 -14L8 -24" stroke="' + T('#6B4A33') + '" stroke-width="4" stroke-linecap="round"/><path d="M-22 -26C-24 -40 -10 -48 0 -44C12 -50 25 -38 21 -27C16 -18 -14 -17 -22 -26Z" fill="' + T(X.mes < 2 || X.mes === 11 ? '#7F8F63' : '#5B9A4C') + '"/>'; [[-13, -31], [-3, -37], [8, -33], [15, -27], [1, -25], [-8, -24]].forEach(function (z) { g += '<circle cx="' + z[0] + '" cy="' + z[1] + '" r="' + (X.mes >= 2 && X.mes <= 4 ? 2 : 2.6) + '" fill="' + T(X.mes >= 2 && X.mes <= 4 ? '#FBE3EA' : '#D43F34') + '"/>'; }); g += '</g>'; });
+  } else if (s === 10) { // pinar
+    g += '<path d="M-5 176C80 148 160 150 240 156S340 140 395 152V215H-5Z" fill="' + C[3] + '"/>';
+    [0, 1].forEach(function (k) { for (i = 0; i < 15 - k * 3; i++) { x = i * (28 + k * 8) - 6 + r() * 10; var a = (k ? 60 : 44) + r() * 16; y = 200 + k * 9; var c = T(k ? '#2A6048' : '#46795F'); g += '<path d="M' + (x - 1.6) + ' ' + y + 'h3.2v-14h-3.2Z" fill="' + T('#6A4B36') + '"/><path d="M' + (x - 13) + ' ' + (y - 9) + 'L' + x + ' ' + (y - a * 0.66) + 'L' + (x + 13) + ' ' + (y - 9) + 'ZM' + (x - 10) + ' ' + (y - a * 0.4) + 'L' + x + ' ' + (y - a) + 'L' + (x + 10) + ' ' + (y - a * 0.4) + 'Z" fill="' + c + '"/>'; } });
+  } else if (s === 11) { // puente de piedra
+    g += '<path d="M-5 172C60 142 130 158 200 150S330 136 395 160V215H-5Z" fill="' + C[3] + '"/><path d="M-5 186C70 170 150 180 210 182L395 170V215H-5Z" fill="' + escMez(C[3], C[4], 0.55) + '"/><path d="M196 214C216 196 236 194 262 186L300 186C296 196 318 202 330 214Z" fill="' + C[6] + '"/>';
+    g += '<path d="M176 212V190C214 176 240 163 268 163S328 176 366 190V212H322V206C322 186 298 178 270 178S218 186 218 206V212Z" fill="' + T('#A89C8A') + '"/><path d="M176 190C214 176 240 163 268 163S328 176 366 190" fill="none" stroke="' + T('#C7BBA6') + '" stroke-width="4"/><path d="M190 197h9M204 189h9M186 205h9M340 196h9M330 189h8M346 205h9M262 171h12M244 174h8M284 174h8" stroke="' + T('#82776A') + '" stroke-width="1.5"/>';
+  } else { // pueblo
+    g += '<path d="M-5 170C60 146 120 160 190 150S330 138 395 158V215H-5Z" fill="' + C[3] + '"/>';
+    [[186, 24, 18, '#EFE6D2'], [212, 20, 24, '#E5CFA6'], [270, 26, 19, '#F3EDDD'], [298, 22, 26, '#D9B99A'], [322, 27, 20, '#EFE6D2'], [350, 22, 17, '#E9DCC2']].forEach(function (q) { g += escCasa(q[0], 209, q[1], q[2], T(q[3]), T('#B4532F'), L); });
+    g += '<path d="M238 209V158H258V209Z" fill="' + T('#D8CDB8') + '"/><path d="M235 158L248 136L261 158Z" fill="' + T('#8E4630') + '"/><path d="M248 136V128M244.6 131H251.4" stroke="' + T('#4A4038') + '" stroke-width="1.6"/><path d="M243 176V168C243 161 253 161 253 168V176Z" fill="' + L + '"/>';
+  }
+  out.g = g; return out;
+}
+function escFlora(q, x, y, e, noche) { // tojo, brezo, margaritas, helecho, setas/amapolas
+  var o = noche ? '.55' : '1', v = noche ? '#123B30' : '#2C5E3B', g = '<g transform="translate(' + x + ' ' + y + ') scale(' + e + ')">';
+  if (q === 0) return g + '<path d="M-12 5C-12 -5 -5 -9 0 -7C6 -11 13 -4 12 5Z" fill="' + v + '"/><g fill="#F4C430" opacity="' + o + '"><circle cx="-6" cy="-3" r="1.7"/><circle cx="0" cy="-5" r="1.7"/><circle cx="6" cy="-3" r="1.7"/><circle cx="-1" cy="0" r="1.5"/><circle cx="8" cy="1" r="1.5"/><circle cx="-9" cy="2" r="1.4"/></g></g>';
+  if (q === 1) return g + '<path d="M-11 5C-10 -3 -4 -6 0 -5C5 -7 11 -2 11 5Z" fill="' + v + '"/><path d="M-8 0V-6M-4 -3V-10M0 -4V-11M4 -3V-9M8 0V-6" stroke="#B76AA8" stroke-width="3" stroke-linecap="round" opacity="' + o + '"/></g>';
+  if (q === 2) return g + '<path d="M-8 5V-3M0 5V-7M8 5V-2" stroke="' + v + '" stroke-width="1.6"/><g fill="#fff" opacity="' + o + '"><circle cx="-8" cy="-4" r="3.4"/><circle cy="-8" r="3.6"/><circle cx="8" cy="-3" r="3.2"/></g><g fill="#F4C430" opacity="' + o + '"><circle cx="-8" cy="-4" r="1.4"/><circle cy="-8" r="1.5"/><circle cx="8" cy="-3" r="1.3"/></g></g>';
+  if (q === 3) return g + '<path d="M0 5C-3 -4 -8 -8 -14 -8M0 5C0 -5 -2 -10 -4 -14M0 5C2 -5 5 -10 9 -12M0 5C4 -2 9 -5 14 -5" fill="none" stroke="' + (noche ? '#1D5240' : '#5FA15A') + '" stroke-width="2.6" stroke-linecap="round"/></g>';
+  return g + '<path d="M-8 5V-2M1 5V-5M9 5V0" stroke="' + v + '" stroke-width="1.6"/><g fill="#E2483B" opacity="' + o + '"><path d="M-12 -4C-12 -9 -4 -9 -4 -4C-4 0 -12 0 -12 -4ZM-3.6 -8C-3.6 -13.6 5.6 -13.6 5.6 -8C5.6 -3 -3.6 -3 -3.6 -8ZM5.6 -2C5.6 -6.4 12.4 -6.4 12.4 -2C12.4 1.6 5.6 1.6 5.6 -2Z"/></g><circle cx="1" cy="-7.4" r="1.4" fill="#3A1512"/></g>';
+}
+function escAnimal(a) { // mirando a la izquierda (a los perros), pies en y=0
+  var P = function (d, c, w) { return '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/>'; }, F = function (d, c) { return '<path d="' + d + '" fill="' + c + '"/>'; }, O = function (x, y, r) { return '<circle cx="' + x + '" cy="' + y + '" r="' + (r || 1) + '" fill="#1B120E"/>'; };
+  if (a === 0) return F('M-6 0C-8 -8 0 -15 8 -11C14 -8 13 0 11 0Z', '#A98158') + F('M-13 -13C-13 -18 -6 -19 -4 -15C-2 -11 -6 -8 -10 -9C-12 -10 -13 -11 -13 -13Z', '#B58E63') + P('M-7 -17L-5 -27', '#A98158', 3) + P('M-5 -17L-1 -26', '#B58E63', 3) + '<circle cx="12.5" cy="-4" r="3" fill="#F4EFE4"/>' + O(-9.6, -14.4);
+  if (a === 1) return P('M-1 -6V0M3 -6V0', '#E0913A', 1.6) + F('M-9 -12C-4 -16 6 -13 17 -8C9 -4 -3 -3 -8 -8Z', '#F7F7F2') + F('M-2 -12C5 -13 12 -10 19 -7C10 -6 2 -7 -2 -12Z', '#98A6AD') + '<circle cx="-9" cy="-15" r="4.4" fill="#F7F7F2"/>' + F('M-13 -15.6L-19 -13.6L-13 -13Z', '#F0A732') + O(-10, -16);
+  if (a === 2) return P('M-14 -12V0M-8 -12V0M12 -12V0M18 -12V0', '#8A4F2C', 4) + F('M-18 -26C-6 -30 12 -29 21 -26C25 -18 22 -9 17 -9C6 -6 -8 -7 -16 -9C-21 -14 -21 -22 -18 -26Z', '#B06A3A') + P('M22 -25C27 -20 25 -14 26 -8', '#8A4F2C', 2) + F('M-32 -25C-32 -31 -20 -33 -17 -27C-16 -20 -22 -16 -27 -16C-31 -17 -32 -21 -32 -25Z', '#B06A3A') + F('M-33 -21C-33 -25 -27 -25 -26 -20C-26 -16 -32 -15 -33 -21Z', '#E9D3BC') + P('M-28 -30L-32 -36M-20 -31L-17 -37', '#EFE6D2', 2.4) + O(-25, -26, 1.2) + '<circle cx="-15" cy="-14" r="2.6" fill="#F4C430"/>';
+  if (a === 3) return F('M-10 0C-10 -10 -1 -14 7 -11C14 -8 15 0 13 0Z', '#6F5642') + P('M-5 -8L-8 -13M0 -10L-1 -16M5 -10L7 -16M10 -7L14 -12M12 -3L18 -5', '#8D7158', 2) + F('M-9 -7C-13 -6 -17 -3 -18 -1C-15 1 -9 0 -8 0Z', '#D9B892') + O(-17.6, -1.6, 1.4) + O(-12, -4);
+  if (a === 4) return [[-14, -22, '#F4A65C', 1], [6, -34, '#7DB7E0', 0.8], [18, -16, '#F3EFE2', 0.9]].map(function (q) { return '<g transform="translate(' + q[0] + ' ' + q[1] + ') scale(' + q[3] + ')"><g class="alas"><path d="M0 0C-2 -10 -13 -11 -11 -3C-13 5 -4 8 0 1C4 8 13 5 11 -3C13 -11 2 -10 0 0Z" fill="' + q[2] + '"/></g><path d="M0 -4V5" stroke="#33251F" stroke-width="1.8" stroke-linecap="round"/></g>'; }).join('');
+  if (a === 5) return P('M-9 -10V0M-5 -9V0M7 -10V0M11 -9V0', '#5A3322', 2.8) + F('M8 -16C18 -22 28 -18 31 -8C24 -12 16 -8 9 -9Z', '#D9692F') + F('M24 -15C29 -14 31 -11 31 -8C28 -10 25 -11 22 -11Z', '#FBF6EA') + F('M-12 -17C-4 -20 6 -20 12 -16C13 -10 9 -7 2 -8C-5 -7 -12 -8 -12 -17Z', '#D9692F') + F('M-24 -17L-13 -25C-8 -25 -6 -19 -10 -15C-14 -13 -20 -14 -24 -17Z', '#D9692F') + F('M-24 -17L-15 -19C-12 -17 -12 -15 -14 -14C-18 -14 -21 -15 -24 -17Z', '#FBF6EA') + F('M-14 -24L-13 -31L-9 -24Z', '#5A3322') + O(-23.4, -17.2, 1.3) + O(-15, -20);
+  if (a === 6) return P('M-8 -8V0M-3 -8V0M7 -8V0M11 -8V0', '#4A4038', 2.6) + F('M-13 -14C-15 -21 -8 -25 -3 -22C1 -27 9 -25 11 -21C17 -20 17 -11 12 -10C9 -5 1 -6 -1 -7C-6 -4 -13 -7 -13 -14Z', '#F4F0E4') + F('M-21 -17C-20 -23 -12 -23 -11 -18C-11 -13 -14 -10 -17 -11C-20 -12 -21 -14 -21 -17Z', '#4A4038') + P('M-12 -20L-8 -18', '#4A4038', 2.6) + '<circle cx="-17" cy="-18" r="1.1" fill="#fff"/>';
+  if (a === 7) return F('M4 0C16 -2 19 -14 12 -22C8 -27 1 -24 4 -18C8 -13 6 -6 1 -3Z', '#C0682F') + F('M-6 0C-8 -8 -3 -14 3 -11C7 -8 6 0 5 0Z', '#B05A28') + F('M-12 -15C-11 -20 -3 -20 -2 -15C-2 -11 -6 -9 -9 -11Z', '#B05A28') + F('M-6 -18L-6 -23L-3 -18Z', '#B05A28') + P('M-4 -7L-9 -8', '#B05A28', 2.4) + '<ellipse cx="-10.4" cy="-8" rx="2" ry="2.5" fill="#6B4229"/>' + O(-8, -15.6);
+  if (a === 8) return P('M1 -4V0M5 -4V0', '#E0913A', 1.8) + F('M-8 -8C-3 -14 9 -12 16 -13C15 -4 5 -2 -2 -3C-6 -4 -8 -6 -8 -8Z', '#B7A892') + F('M0 -9C5 -11 10 -10 13 -10C10 -6 4 -5 0 -9Z', '#7E8F98') + P('M-7 -9L-8 -14', '#F4F0E4', 4) + F('M-13 -17C-13 -21 -6 -22 -4.4 -18C-4 -14 -7 -13 -9 -13C-12 -13.6 -13 -15 -13 -17Z', '#2F6B4F') + F('M-12.6 -17L-18.6 -14.6L-12 -14.4Z', '#F0A732') + O(-9.4, -17.8);
+  if (a === 9) return P('M-9 -15L-10 0M-5 -15L-4 0M8 -15L7 0M12 -15L13 0', '#8A5A38', 2.4) + F('M-13 -23C-4 -26 8 -26 15 -22C17 -16 12 -13 5 -14C-3 -12 -12 -13 -13 -23Z', '#B87B4B') + '<circle cx="15" cy="-19" r="2.6" fill="#F4EFE4"/>' + P('M-11 -20L-17 -33', '#B87B4B', 5) + F('M-27 -34C-25 -38 -17 -40 -14 -36C-14 -31 -19 -30 -22 -31C-25 -31 -27 -32 -27 -34Z', '#B87B4B') + F('M-15 -37L-8 -41L-12 -34Z', '#8A5A38') + P('M-18 -38L-20 -47M-19 -43L-23 -45M-15 -38L-14 -47M-14.4 -43L-11 -45', '#6B4A33', 1.8) + O(-20, -35.4) + O(-26.4, -33.8, 1.3);
+  return P('M-12 -15V0M-7 -15V0M12 -15V0M17 -15V0', '#5B3826', 3.6) + F('M-16 -28C-6 -26 8 -30 19 -27C23 -20 20 -13 14 -13C4 -11 -8 -11 -14 -14C-18 -18 -18 -24 -16 -28Z', '#7A4A30') + P('M19 -26C28 -22 26 -12 25 -5', '#33251F', 4) + F('M-19 -17L-28 -36L-17 -42L-8 -26Z', '#7A4A30') + F('M-38 -30C-36 -35 -26 -43 -19 -41C-16 -36 -22 -33 -27 -31C-31 -27 -37 -26 -38 -30Z', '#7A4A30') + P('M-18 -42C-12 -38 -9 -32 -7 -27', '#33251F', 4) + F('M-22 -41L-20 -48L-17 -41Z', '#7A4A30') + O(-27, -36.4, 1.2);
+}
+function escFiesta(E, fase, d) { // lo que se pone de fiesta, delante del paisaje
+  var f = E.fiesta, g = '', osc = fase !== 'dia', i, col = ['#F4C430', '#E2483B', '#5FB3D9', '#fff'];
+  if (f === 'navidad' || f === 'anio' && d.getMonth() === 11) {
+    g += '<g transform="translate(118 205)"><path d="M-3 0h6v-9h-6Z" fill="#6A4B36"/><path d="M-26 -7L0 -40L26 -7ZM-21 -25L0 -54L21 -25ZM-15 -42L0 -68L15 -42Z" fill="#1F6A48"/><g class="luces">'; [[-16, -11], [-4, -14], [9, -11], [18, -9], [-10, -29], [3, -31], [12, -28], [-5, -46], [6, -45]].forEach(function (q, j) { g += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="2.3" fill="' + col[j % 4] + '"/>'; });
+    g += '</g><path d="M0 -77L2.4 -71L9 -70.6L4 -66.4L5.6 -60L0 -63.6L-5.6 -60L-4 -66.4L-9 -70.6L-2.4 -71Z" fill="#FFD75E"/></g>';
+  }
+  if (f === 'anio' && osc) [[236, 60, 24], [300, 96, 18], [348, 44, 21]].forEach(function (q, j) { g += '<g class="cohete" style="animation-delay:' + j * 0.7 + 's" stroke="' + col[j] + '" stroke-width="2" stroke-linecap="round">'; for (i = 0; i < 12; i++) { var a = i * Math.PI / 6; g += '<path d="M' + (q[0] + Math.cos(a) * q[2] * 0.4).toFixed(1) + ' ' + (q[1] + Math.sin(a) * q[2] * 0.4).toFixed(1) + 'L' + (q[0] + Math.cos(a) * q[2]).toFixed(1) + ' ' + (q[1] + Math.sin(a) * q[2]).toFixed(1) + '"/>'; } g += '</g>'; });
+  if (f === 'reyes') { g += '<path d="M262 40L265 49L274 50L267 56L269 65L262 60L255 65L257 56L250 50L259 49Z" fill="#FFD75E"/><path d="M270 47C300 34 330 32 360 38C330 38 300 44 273 55Z" fill="#FFE9A6" opacity=".55"/>';
+    [84, 114, 144].forEach(function (x, j) { g += '<g transform="translate(' + x + ' ' + (176 + (x - 84) * 0.24) + ') scale(1.05)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-7 -12V0M-4 -12V0M6 -12V0M9 -12V0" stroke="#6A5138" stroke-width="2"/><path d="M-10 -12C-8 -20 -4 -20 -1 -22C3 -26 6 -20 10 -14V-10H-9Z" fill="#8A6B48"/><path d="M9 -14C14 -13 13 -22 15 -25L20 -24" stroke="#8A6B48" stroke-width="3.4"/><path d="M-3 -22L0 -34L5 -21Z" fill="' + ['#C8372D', '#2F6F8F', '#3F8A56'][j] + '"/><circle cx="1" cy="-35" r="2.8" fill="' + ['#E9C6A0', '#D9A77A', '#6B4229'][j] + '"/><path d="M-2 -37L-1.6 -41L.6 -38.6L2.6 -41.4L4 -37Z" fill="#F4C430"/></g>'; }); }
+  if (f === 'sanjuan' || f === 'halloween') { if (f === 'sanjuan') g += '<g transform="translate(122 200)"><circle cy="-14" r="34" fill="#FF9A3C" opacity=".2"/><path d="M-13 0L11 -7M-11 -7L13 0" stroke="#5A3A26" stroke-width="4" stroke-linecap="round"/><g class="llama"><path d="M-11 -4C-15 -18 -3 -20 -3 -34C6 -27 5 -21 8 -19C10 -21 10 -24 9 -26C17 -17 14 -5 9 -3Z" fill="#F47B2A"/><path d="M-5 -4C-7 -12 0 -14 0 -21C6 -15 7 -7 4 -3Z" fill="#FFD75E"/></g></g>';
+    else g += '<g transform="translate(122 204) scale(1.15)"><path d="M0 -17C-15 -23 -20 0 -8 0H8C20 0 15 -23 0 -17Z" fill="#E6822B"/><path d="M0 -17C-1 -22 2 -23 4 -25" stroke="#4A7A3A" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M-8 -11L-4 -11L-6 -15ZM4 -11L8 -11L6 -15ZM-8 -7H8L4 -3L1 -5L-2 -3Z" fill="' + (osc ? '#FFE07A' : '#5A2E12') + '"/></g>'; }
+  if (f === 'cumple') { [[104, 146, '#E2483B'], [120, 134, '#F4C430'], [134, 148, '#5FB3D9']].forEach(function (q) { g += '<path d="M' + q[0] + ' ' + (q[1] + 13) + 'C' + (q[0] - 4) + ' ' + (q[1] + 34) + ' 120 182 119 200" fill="none" stroke="#fff" stroke-width="1" opacity=".7"/><ellipse cx="' + q[0] + '" cy="' + q[1] + '" rx="10" ry="12.6" fill="' + q[2] + '"/><ellipse cx="' + (q[0] - 3) + '" cy="' + (q[1] - 4) + '" rx="2.4" ry="3.6" fill="#fff" opacity=".5"/>'; }); }
+  return g;
+}
 function escTipo(p) { var r = ''; try { r = String(cartDe(p.id).raza || '').toLowerCase(); } catch (e) {} return /podenc|galgo|lobo|pastor|malinois|husky/.test(r) || (!r && /moa/i.test(p.nombre)) ? 'podenco' : 'bodeguero'; }
 function escLuna(d) { return (((d.getTime() / 86400000 - 10962.76) / 29.530588) % 1 + 1) % 1; } // 0 nueva, 0.5 llena
 function escSol(d) { // horas de salida y puesta: las del tiempo si están; si no, las de cada mes en el norte
@@ -13805,39 +13952,95 @@ function escSol(d) { // horas de salida y puesta: las del tiempo si están; si n
   if (x && x.sale && x.pone) return [h(x.sale), h(x.pone)];
   return [[8.8, 18.2], [8.2, 18.9], [7.4, 19.5], [7.4, 21.1], [6.8, 21.7], [6.6, 22.1], [6.9, 22], [7.4, 21.4], [8, 20.5], [8.6, 19.6], [8.2, 17.9], [8.8, 17.8]][d.getMonth()];
 }
-function escena(l, d) {
-  d = d || new Date(); var h = d.getHours() + d.getMinutes() / 60, S = escSol(d), t = horaTiempo(), llu = t && (t.lluvia || 0) >= 60;
+// l: perros {id, color, f}; d: fecha y hora; quieta: postal (sin animar y sin el tiempo de ahora)
+function escena(l, d, quieta) {
+  d = d || new Date(); var h = d.getHours() + d.getMinutes() / 60, S = escSol(d), t = quieta ? null : horaTiempo(), llu = t && (t.lluvia || 0) >= 60, E = escDia(d), mes = d.getMonth(), rz = instMezcla(E.n * 7 + 11), id = 'escC' + (++ESC_ID);
   var fase = h < S[0] - 0.9 || h > S[1] + 0.9 ? 'noche' : h < S[0] + 1 ? 'alba' : h > S[1] - 1.1 ? 'ocaso' : 'dia';
-  var C = { noche: ['#071A24', '#123645', '#1D4A57', '#16343E', '#0F2A30', '#0A2024', '#13323A', '#C9BFA0'], alba: ['#29566B', '#C98B6B', '#F2C48D', '#5B7F8C', '#3F6E63', '#2B5548', '#4C8392', '#E9D7AE'], dia: ['#1F6C93', '#5FA9C0', '#B9DDD8', '#7FA6B0', '#5C9A63', '#3B7A4C', '#2F86A0', '#EAD9AE'], ocaso: ['#2A3F63', '#B5605A', '#F4A65C', '#5A5872', '#41604F', '#2A4639', '#5B6C8C', '#E8CFA2'] }[fase];
-  if (llu && fase !== 'noche') { C = C.slice(); C[0] = '#3B5561'; C[1] = '#6F8A92'; C[2] = '#A7B8B8'; C[6] = '#5A7C86'; }
-  var g = '<svg class="escS" viewBox="0 0 390 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="escC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + C[0] + '"/><stop offset=".62" stop-color="' + C[1] + '"/><stop offset="1" stop-color="' + C[2] + '"/></linearGradient></defs><rect width="390" height="215" fill="url(#escC)"/>';
+  var C = { noche: ['#071A24', '#123645', '#1D4A57', '#16343E', '#0F2A30', '#0A2024', '#13323A', '#C9BFA0'], alba: ['#29566B', '#C98B6B', '#F2C48D', '#5B7F8C', '#3F6E63', '#2B5548', '#4C8392', '#E9D7AE'], dia: ['#1F6C93', '#5FA9C0', '#B9DDD8', '#7FA6B0', '#5C9A63', '#3B7A4C', '#2F86A0', '#EAD9AE'], ocaso: ['#2A3F63', '#B5605A', '#F4A65C', '#5A5872', '#41604F', '#2A4639', '#5B6C8C', '#E8CFA2'] }[fase].slice();
+  // el tono del cielo también cambia de un día a otro (arriba siempre oscuro: las letras van en blanco)
+  var K = { noche: [0, ['#0A1530', '#1C2F55', '#34507A'], ['#120F2B', '#2B2650', '#4A4478'], ['#04181C', '#0E3B3F', '#1C5A58']], alba: [0, ['#3B4A78', '#C9809A', '#F7C9A8'], ['#2C5C6E', '#8FB3A8', '#F6DFA0'], ['#4A3F6B', '#B8708A', '#F2A98A']], dia: [0, ['#22609F', '#63A4D6', '#CFE6F0'], ['#2A7183', '#7DB9B4', '#EFE7C4'], ['#31598C', '#7C9FCB', '#E6DCE8']], ocaso: [0, ['#3A2A5C', '#A84A78', '#F29A6E'], ['#1F4560', '#C27A4E', '#F8CB6A'], ['#4B2B4A', '#C24E4A', '#F7B05A']] }[fase][E.cielo];
+  if (K) { C[0] = K[0]; C[1] = K[1]; C[2] = K[2]; if (fase !== 'noche') C[3] = escMez(C[3], K[1], 0.22); }
+  if (fase !== 'noche') { var es = mes >= 8 && mes <= 10 ? ['#B08A3E', 0.28] : mes === 11 || mes < 2 ? ['#7E9A8C', 0.2] : mes >= 5 ? ['#A8B04C', 0.18] : ['#7CC04E', 0.16]; C[4] = escMez(C[4], es[0], es[1]); C[5] = escMez(C[5], es[0], es[1] * 0.7); }
+  if (llu && fase !== 'noche') { C[0] = '#3B5561'; C[1] = '#6F8A92'; C[2] = '#A7B8B8'; C[6] = '#5A7C86'; }
+  var g = '<svg class="escS" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + C[0] + '"/><stop offset=".62" stop-color="' + C[1] + '"/><stop offset="1" stop-color="' + C[2] + '"/></linearGradient></defs><rect width="390" height="215" fill="url(#' + id + ')"/>';
   if (fase === 'noche' && !llu) {
-    var r = instMezcla(977), i; for (i = 0; i < 38; i++) g += '<circle cx="' + (r() * 390).toFixed(0) + '" cy="' + (r() * 140).toFixed(0) + '" r="' + (0.5 + r() * 0.8).toFixed(1) + '" fill="#fff" opacity="' + (0.25 + r() * 0.55).toFixed(2) + '"/>';
+    var r = instMezcla(977 + E.n), i; for (i = 0; i < 38; i++) g += '<circle cx="' + (r() * 390).toFixed(0) + '" cy="' + (r() * 140).toFixed(0) + '" r="' + (0.5 + r() * 0.8).toFixed(1) + '" fill="#fff" opacity="' + (0.25 + r() * 0.55).toFixed(2) + '"/>';
     var L = escLuna(d), R = 15, dentro = L < 0.5, e = Math.cos(2 * Math.PI * L) * R; // luna con su fase de hoy
     g += '<g transform="translate(330 48)"><circle r="' + R + '" fill="#24414B"/><path d="M0 ' + -R + 'A' + R + ' ' + R + ' 0 0 ' + (dentro ? 1 : 0) + ' 0 ' + R + 'A' + Math.abs(e).toFixed(1) + ' ' + R + ' 0 0 ' + ((dentro ? e > 0 : e > 0) ? (dentro ? 0 : 1) : (dentro ? 1 : 0)) + ' 0 ' + -R + 'Z" fill="#F4EED8"/></g>';
   } else if (fase !== 'noche' && !llu) { var a = Math.max(0, Math.min(1, (h - S[0]) / (S[1] - S[0]))), sx = 210 + a * 150, sy = 128 - Math.sin(Math.PI * a) * 82; g += '<circle cx="' + sx.toFixed(0) + '" cy="' + sy.toFixed(0) + '" r="27" fill="#FFF3CF" opacity=".22"/><circle cx="' + sx.toFixed(0) + '" cy="' + sy.toFixed(0) + '" r="16" fill="#FFF3CF"/>'; }
-  g += '<path d="M-5 186L30 158L56 170L96 138L118 156L140 146L196 178L240 188L-5 194Z" fill="' + C[3] + '"/>';
-  if (d.getMonth() < 4 || d.getMonth() > 10) g += '<path d="M96 138L107 147L101 146L96 152L90 146L83 148.4ZM30 158L38 161.7L31 162.6L25 162ZM140 146L150 151.7L142 151L134 148.7Z" fill="#F3F7F5" opacity="' + (fase === 'noche' ? '.55' : '.9') + '"/>';
-  g += '<path d="M150 176H390V232H150Z" fill="' + C[6] + '"/><path d="M212 186h34M268 193h46M330 184h28M238 202h30M318 206h40" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".28"/>';
-  g += '<g class="faro"><path d="M296 184C304 172 330 169 344 176L358 184Z" fill="' + C[4] + '"/><path d="M320 173L321.6 153H328.4L330 173Z" fill="#F5F1E6"/><rect x="321.6" y="147.4" width="6.8" height="5.6" fill="' + (fase === 'dia' ? '#D8E8E6' : '#FFD75E') + '"/><path d="M320.6 147.4L325 143L329.4 147.4Z" fill="#B8423A"/></g>';
-  if (fase !== 'dia') g += '<path class="haz" d="M322 149L214 134V158Z" fill="#FFE28A" opacity=".2"/>';
-  g += '<path d="M-5 196C40 168 96 176 142 192C190 208 236 196 282 206C326 214 360 206 395 198V300H-5Z" fill="' + C[4] + '"/>';
-  g += '<path d="M-5 236C50 214 96 226 150 240C214 256 262 226 318 224C348 223 372 228 395 224V300H-5Z" fill="' + C[5] + '"/>';
+  // nubes (más con lluvia); se mueven según el viento de ahora
+  var nn = llu ? 5 : (E.n * 3) % 4; g += '<g class="nube" style="animation-duration:' + Math.max(14, 60 - ((t && t.viento) || 10)) + 's" fill="#fff" opacity="' + (fase === 'noche' ? 0.1 : llu ? 0.35 : 0.42) + '">';
+  for (var u = 0; u < nn; u++) { var cx = 196 + rz() * 176, cy = 22 + rz() * 84, ce = 0.6 + rz() * 0.7; g += '<path transform="translate(' + cx.toFixed(0) + ' ' + cy.toFixed(0) + ') scale(' + ce.toFixed(2) + ')" d="M-24 7C-32 7 -31 -4 -22 -3C-20 -13 -6 -14 -2 -7C4 -14 17 -10 16 -2C26 -4 28 7 19 7Z"/>'; } g += '</g>';
+  var luz = fase === 'dia' ? '#5B7480' : '#FFD75E', Q = escPaisaje(E.sitio, C, { fase: fase, mes: mes, luz: luz, r: rz, gira: Math.max(2, 9 - ((t && t.viento) || 12) / 6).toFixed(1) });
+  g += Q.g + '<path d="M-5 196C40 168 96 176 142 192C190 208 236 196 282 206C326 214 360 206 395 198V300H-5Z" fill="' + (Q.m || C[4]) + '"/>' + (E.fiesta ? escFiesta(E, fase, d) : '');
+  g += '<path d="M-5 236C50 214 96 226 150 240C214 256 262 226 318 224C348 223 372 228 395 224V300H-5Z" fill="' + (Q.c || C[5]) + '"/>';
   var pt = [], f; for (f = -0.12; f <= 1.14; f += 0.03) pt.push(escCamino(f).map(function (v) { return v.toFixed(1); }).join(' '));
-  g += '<path d="M' + pt.join('L') + '" fill="none" stroke="' + C[7] + '" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="' + (fase === 'noche' ? '.5' : '.92') + '"/>';
-  // tojo en flor: el amarillo de la costa
-  [[14, 226], [58, 290], [96, 286], [206, 284], [246, 236], [292, 278], [372, 284], [152, 232]].forEach(function (q, i) { g += '<g transform="translate(' + q[0] + ' ' + q[1] + ') scale(' + (i % 2 ? 0.8 : 1) + ')"><path d="M-12 5C-12 -5 -5 -9 0 -7C6 -11 13 -4 12 5Z" fill="' + (fase === 'noche' ? '#123B30' : '#2C5E3B') + '"/><g fill="#F4C430" opacity="' + (fase === 'noche' ? '.6' : '1') + '"><circle cx="-6" cy="-3" r="1.7"/><circle cx="0" cy="-5" r="1.7"/><circle cx="6" cy="-3" r="1.7"/><circle cx="-1" cy="0" r="1.5"/><circle cx="8" cy="1" r="1.5"/><circle cx="-9" cy="2" r="1.4"/></g></g>'; });
+  g += '<path d="M' + pt.join('L') + '" fill="none" stroke="' + (Q.p || C[7]) + '" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="' + (fase === 'noche' ? '.5' : '.92') + '"/>';
+  [[14, 226], [92, 250], [232, 262], [246, 236], [372, 284], [152, 232]].forEach(function (q, i) { g += Q.junco && i % 2 ? '<path d="M' + q[0] + ' ' + (q[1] + 5) + 'l-7 -15m7 15l-2 -19m2 19l4 -18m-4 18l9 -13" stroke="' + (fase === 'noche' ? '#33483F' : '#8C9A54') + '" stroke-width="2" stroke-linecap="round" fill="none"/>' : escFlora(E.flor, q[0] + rz() * 8 - 4, q[1], i % 2 ? 0.8 : 1, fase === 'noche'); });
+  g += '<g transform="translate(300 288) scale(.86)"' + (fase === 'noche' ? ' opacity=".8"' : '') + '>' + escAnimal(E.animal) + '</g>';
   // el poste del final, con la marca de sendero
   var q = escCamino(1); g += '<g transform="translate(' + (q[0] + 47) + ' ' + (q[1] - 4) + ')"><path d="M0 2V-50" stroke="#7A5637" stroke-width="5" stroke-linecap="round"/><path d="M-3 -41H3" stroke="#fff" stroke-width="4"/><path d="M-3 -36H3" stroke="#F4C430" stroke-width="4"/></g>';
   // los perros: si van a la par se separan lo justo para verlos a los dos
   var o = l.map(function (a) { return { a: a, f: Math.max(0, Math.min(1, a.f)) }; }).sort(function (a, b) { return a.f - b.f; }), sep = 62 / 296;
   for (var j = 1; j < o.length; j++) if (o[j].f - o[j - 1].f < sep) o[j].f = o[j - 1].f + sep; var pasa = o.length ? o[o.length - 1].f - 1 : 0; if (pasa > 0) o.forEach(function (z) { z.f -= pasa; });
   for (j = o.length - 2; j >= 0; j--) if (o[j + 1].f - o[j].f < sep) o[j].f = o[j + 1].f - sep;
-  o.forEach(function (z) { var P = PERROS[z.a.id], p = escCamino(z.f), a = ESC_F[z.a.id] == null ? escCamino(Math.max(-0.05, z.f - 0.25)) : escCamino(ESC_F[z.a.id]); ESC_F[z.a.id] = z.f;
-    g += '<g class="escP" data-mapa="' + z.a.id + '" data-x="' + p[0].toFixed(1) + '" data-y="' + (p[1] + 1).toFixed(1) + '" style="transform:translate(' + a[0].toFixed(1) + 'px,' + (a[1] + 1).toFixed(1) + 'px)"><ellipse cx="0" cy="0" rx="24" ry="3" fill="#000" opacity=".22"/>' + escPerro(escTipo(P), z.a.color) + '</g>'; });
-  if (llu) { var rr = instMezcla(31); g += '<g class="lluvia" stroke="#DCEBEE" stroke-width="1.1" stroke-linecap="round" opacity=".5">'; for (var n = 0; n < 46; n++) { var x = rr() * 400, y = rr() * 260; g += '<path d="M' + x.toFixed(0) + ' ' + y.toFixed(0) + 'l-3 11"/>'; } g += '</g>'; }
+  o.forEach(function (z) { var P = PERROS[z.a.id], p = escCamino(z.f), a = ESC_F[z.a.id] == null ? escCamino(Math.max(-0.05, z.f - 0.25)) : escCamino(ESC_F[z.a.id]), ti = escTipo(P); if (!quieta) ESC_F[z.a.id] = z.f;
+    g += (quieta ? '<g transform="translate(' + p[0].toFixed(1) + ' ' + (p[1] + 1).toFixed(1) + ')">' : '<g class="escP" data-mapa="' + z.a.id + '" data-x="' + p[0].toFixed(1) + '" data-y="' + (p[1] + 1).toFixed(1) + '" style="transform:translate(' + a[0].toFixed(1) + 'px,' + (a[1] + 1).toFixed(1) + 'px)">') + '<ellipse cx="0" cy="0" rx="24" ry="3" fill="#000" opacity=".22"/>' + escPerro(ti, z.a.color) + (E.fiesta === 'navidad' ? escGorro(ti, 'navidad') : E.fiesta === 'anio' || E.quien.indexOf(z.a.id) >= 0 ? escGorro(ti, 'fiesta') : '') + '</g>'; });
+  var hiela = t && (t.temp != null ? t.temp : 9) <= 1;
+  if (llu && !hiela) { var rr = instMezcla(31); g += '<g class="lluvia" stroke="#DCEBEE" stroke-width="1.1" stroke-linecap="round" opacity=".5">'; for (var n = 0; n < 46; n++) { var x = rr() * 400, y = rr() * 260; g += '<path d="M' + x.toFixed(0) + ' ' + y.toFixed(0) + 'l-3 11"/>'; } g += '</g>'; }
+  else if (hiela && llu || E.fiesta === 'navidad') { var rn = instMezcla(53); g += '<g class="nieve" fill="#fff" opacity=".8">'; for (var w = 0; w < 40; w++) { var nx = rn() * 390, ny = rn() * 150, ra = 0.9 + rn() * 1.3; g += '<circle cx="' + nx.toFixed(0) + '" cy="' + ny.toFixed(0) + '" r="' + ra.toFixed(1) + '"/><circle cx="' + nx.toFixed(0) + '" cy="' + (ny + 150).toFixed(0) + '" r="' + ra.toFixed(1) + '"/><circle cx="' + nx.toFixed(0) + '" cy="' + (ny - 150).toFixed(0) + '" r="' + ra.toFixed(1) + '"/>'; } g += '</g>'; }
   return g + '</svg>';
 }
+// ---------- v178: postales: la escena de cada día, con lo que anduvieron ----------
+var POST_N = 8;
+function postDatos(dia) {
+  var l = D.perros.slice(0, 3).map(function (p) { var k = kmDia(p.id, dia); return { id: p.id, color: p.color, k: k, f: k / metaPerro(p.id, dia) }; }), km = l.reduce(function (a, x) { return a + x.k; }, 0), d = parse(dia), mejor = null;
+  D.paseos.forEach(function (x) { if (x.dia === dia && x.estado === 'ok' && (!mejor || x.km > mejor.km)) mejor = x; });
+  if (dia === iso(new Date())) d = new Date(); else if (mejor) d = new Date((mejor.inicio + mejor.fin) * 500); else d.setHours(13); // la luz del paseo más largo de ese día
+  if (iso(d) !== dia) { d = parse(dia); d.setHours(13); }
+  return { dia: dia, l: l, km: km, d: d };
+}
+function pintarPostales() {
+  var c = $('postales'); if (!c) return;
+  if (TAB !== 'hoy') { $('postalCard').style.display = 'none'; return; }
+  if (diferir('postalCard', pintarPostales)) return;
+  var h = '', i, hay = 0;
+  for (i = 0; i < POST_N; i++) { var P = postDatos(iso(sumarDias(HOY, -i))); hay += P.km > 0 ? 1 : 0;
+    h += '<button class="post" data-post="' + i + '" aria-label="' + esc(fechaCorta(P.dia)) + ', ' + fmt(P.km) + ' kilómetros"><span class="postD">' + escena(P.l, P.d, true) + '</span><b>' + fmt(P.km) + ' km</b><em>' + (i === 0 ? 'Hoy' : i === 1 ? 'Ayer' : esc(fechaCorta(P.dia))) + '</em></button>'; }
+  c.innerHTML = '<div class="postF">' + h + (POST_N < 32 ? '<button class="post postM" id="postMas">Ver más días</button>' : '') + '</div><button class="emMapa" id="postComp">Compartir la postal de hoy</button>';
+  var tira = c.querySelector('.postF'); tira.scrollLeft = POST_X;
+  tira.onscroll = function () { POST_X = tira.scrollLeft; };
+  Array.prototype.forEach.call(c.querySelectorAll('[data-post]'), function (b) { b.onclick = function () { verPostal(+b.getAttribute('data-post')); }; });
+  if ($('postMas')) $('postMas').onclick = function () { POST_N += 8; pintarPostales(); };
+  $('postComp').onclick = function () { compartirPostal(0); };
+}
+var POST_X = 0;
+function verPostal(i) { // en grande, con flechas para pasar de un día a otro
+  var v = $('postVer'); if (!v) { v = document.createElement('div'); v.id = 'postVer'; document.body.appendChild(v); }
+  var P = postDatos(iso(sumarDias(HOY, -i)));
+  v.innerHTML = '<div class="pvC"><div class="pvS">' + escena(P.l, P.d, true) + '</div><div class="pvT">' + esc(escTitulo(P.d)) + '</div><div class="pvF">' + esc(mayus(parse(P.dia).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))) + '</div>' +
+    P.l.map(function (x) { return '<div class="pvP"><span class="dot" style="background:' + x.color + '"></span>' + esc(nomC(PERROS[x.id])) + '<b>' + fmt(x.k) + ' km</b></div>'; }).join('') +
+    '<div class="pvB"><button data-pv="ant" aria-label="Día anterior">‹</button><button data-pv="comp">Compartir</button><button data-pv="dia">Ver el día</button><button data-pv="sig" aria-label="Día siguiente"' + (i ? '' : ' disabled') + '>›</button></div><button class="pvX" data-pv="x">Cerrar</button></div>';
+  v.classList.add('on');
+  v.onclick = function (e) { var b = e.target.closest ? e.target.closest('[data-pv]') : null, q = b && b.getAttribute('data-pv'); if (e.target === v || q === 'x') { v.classList.remove('on'); v.innerHTML = ''; } else if (q === 'ant') verPostal(i + 1); else if (q === 'sig' && i > 0) verPostal(i - 1); else if (q === 'comp') compartirPostal(i); else if (q === 'dia') { v.classList.remove('on'); v.innerHTML = ''; ACT = { tipo: 'dia', off: i }; irTab('paseos'); } };
+}
+function compartirPostal(i) { // el dibujo con los km, sin mapa ni ubicaciones
+  var P = postDatos(iso(sumarDias(HOY, -i))), W = 1170, H = 900, im = new Image(), listo = false, falla = function () { if (!listo) { listo = true; toast('No se ha podido preparar la postal'); } };
+  toast('Preparando la postal…'); setTimeout(falla, 8000); im.onerror = falla;
+  im.onload = function () {
+    if (listo) return;
+    try {
+      var cv = document.createElement('canvas'), x = cv.getContext('2d'); cv.width = W; cv.height = H + 150; x.drawImage(im, 0, 0, W, H);
+      x.shadowColor = 'rgba(5,25,32,.5)'; x.shadowBlur = 24; x.fillStyle = '#fff'; x.font = '600 46px -apple-system, sans-serif'; x.fillText(mayus(parse(P.dia).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })), 54, 92);
+      x.font = '700 190px "Avenir Next Condensed", -apple-system, sans-serif'; x.fillText(fmt(P.km) + ' km', 48, 268); x.shadowBlur = 0; x.shadowColor = 'transparent';
+      x.fillStyle = '#0F2A32'; x.fillRect(0, H, W, 150); var px = 54; x.font = '600 48px -apple-system, sans-serif';
+      P.l.forEach(function (p) { var s = nomC(PERROS[p.id]) + ' ' + fmt(p.k) + ' km'; x.fillStyle = p.color; x.beginPath(); x.arc(px + 16, H + 74, 16, 0, 7); x.fill(); x.fillStyle = '#F3F6EF'; x.fillText(s, px + 48, H + 91); px += 48 + x.measureText(s).width + 70; });
+      var b = cv.toDataURL('image/jpeg', 0.9).split(',')[1]; if (!b || b.length < 5000) return falla(); listo = true; window.POSTAL_B64 = b; COLA.push({ tipo: 'postal', dia: P.dia, n: b.length });
+    } catch (e) { falla(); }
+  };
+  im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(escena(P.l, P.d, true).replace('<svg ', '<svg width="' + W + '" height="' + H + '" '));
+}
+function escHoraDe(dia) { if (dia === iso(new Date())) return new Date(); var d = parse(dia); d.setHours(13); return d; }
 function escAnda(c) { // los perros caminan hasta su sitio (una vez; con «reducir movimiento» aparecen ya allí)
   var l = c.querySelectorAll('.escP'); requestAnimationFrame(function () { requestAnimationFrame(function () { Array.prototype.forEach.call(l, function (e) { e.classList.add('va'); e.style.transform = 'translate(' + e.getAttribute('data-x') + 'px,' + e.getAttribute('data-y') + 'px)'; }); }); });
   setTimeout(function () { Array.prototype.forEach.call(l, function (e) { e.classList.remove('va'); e.classList.toggle('vivo', !!(VIVO && VIVO.activo)); }); }, 1700);
@@ -14031,6 +14234,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="tempCard"><h2>Temporada <span class="sub">procesionaria y garrapatas</span></h2><div id="tempC"></div></div>
 <div class="card" id="semanaCard"><h2>Mejores horas de la semana <span class="sub">sin lluvia, sin calor y con luz</span></h2><div id="semanaC"></div></div>
 <div class="card" id="tareasCard"><h2>Tareas de hoy <span class="sub" id="tareasSub"></span></h2><div id="tareas"></div></div>
+<div class="card" id="postalCard"><h2>Postales <span class="sub">cada día, un sitio</span></h2><div id="postales"></div></div>
 <div class="card" id="recuerdoCard"><h2>Un día como hoy</h2><div id="recuerdo"></div></div>
 <div class="card" id="quienCard"><h2>Quién los saca <span class="sub">paseos de cada uno</span></h2><div id="quien"></div></div>
 <div class="card" id="familiaCard"><h2>Familia <span class="sub" id="famSub"></span></h2><div id="familia"></div></div>
@@ -14207,7 +14411,7 @@ function sistemaChat() {
   let arr = ""
   try { arr = (leerJSON(fm.joinPath(DIR, "arreglos.json"), []) || []).slice(0, 12).map(x => "v" + x.v + ": " + x.que).join("\n") } catch (e) {}
   return "Eres Claude dentro de la app de iPhone PASEOS PERROS (versión " + VERSION_APP + ") de David. La app cuenta los km que andan sus perros Choco (bodeguero andaluz, macho) y Moa (podenca, hembra) con los collares GPS Tractive. Respondes en español, corto y claro (se lee en el móvil), sin tecnicismos.\n\n" +
-    "La app tiene 5 pestañas: Hoy (escena con los dos perros andando hacia lo que suelen hacer, el plan del día que aprende sola de sus horarios, tareas, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
+    "La app tiene 5 pestañas: Hoy (escena con los dos perros andando hacia lo que suelen hacer: cada día otro paisaje y otro animal, con días señalados; postales de los días anteriores para compartir; el plan del día que aprende sola de sus horarios, tareas, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
     "Puedes hacer de todo con la app. Primero decide qué pide David:\n\n" +
     "A) PREGUNTAS SOBRE LA APP (cómo funciona algo, por qué hace algo, qué hace un botón): mira el código con leer_codigo (busca por palabras de la pantalla o nombres de funciones) y contesta claro, sin tecnicismos ni trozos de código salvo que los pida.\n\n" +
     "A2) MEJORAR O CAMBIAR LA APP: lo programas tú. Lee antes el código implicado con leer_codigo y, si toca cómo se cuentan los km o qué es coche/paseo, busca el tema en APRENDIZAJES.md. Haz cambios pequeños y exactos con cambiar_codigo, sigue el estilo del código (la pantalla, JS_PANEL, es JavaScript antiguo: var y function, sin «=>» ni comillas invertidas ni «${»). Si David pidió ese cambio concreto, publícalo con publicar_version; si es idea tuya, dile en una o dos frases qué cambiarías y pregunta antes. Si es vago («mejora la app»), propón 3 mejoras concretas que aún no tenga y pregunta cuáles. Reglas fijas: el repositorio es público, nunca escribas coordenadas, direcciones ni datos personales; no toques el inicio de sesión de Tractive, las claves ni autoActualizar; nunca cambies VERSION_ANALISIS (recalcula todo el historial y deja la pantalla en negro); si cambias cómo se decide paseo/coche/km, sube también REGLAS_RECIENTES. Si el cambio es muy grande (más de unos 10 cambios) o toca el directo o la recogida de datos de Tractive, mejor pásalo con avisar_programador para la revisión automática (cada 2 horas, con pruebas en un iPhone simulado). Al terminar dile qué ha cambiado y que cierre y abra la app.\n\n" +
@@ -15197,6 +15401,7 @@ async function principal() {
         catch (e) { await js("ponerCerca(" + JSON.stringify({ que: m.que, error: "No se pudo buscar (¿hay cobertura?). Prueba otra vez" }) + ")") }
       }
       else if (m.tipo === "fotoBorrar") borrarFoto(m)
+      else if (m.tipo === "postal") { try { const im = Image.fromData(Data.fromBase64String(await recogerTexto("POSTAL_B64", m.n))); if (!im) throw new Error("la postal llegó vacía"); ShareSheet.present([im]).catch(() => {}) } catch (e) { anotarError("Compartir la postal", e); await js("toast('No se ha podido compartir la postal')") } }
       else if (m.tipo === "compartir") await compartirPaseo(m)
       else if (m.tipo === "copia") {
         copiarYa({ forzar: true }).then(n => { const c = copiaPanel(); return js("copiaRes(" + JSON.stringify(c.err ? "⚠️ " + c.err : n ? "✅ Copia hecha (" + n + " archivos) en iCloud Drive › Scriptable › Copia paseos" : "Ya se está haciendo una copia: espera un momento") + ")") }).catch(async e => { await js("copiaRes(" + JSON.stringify("No se pudo hacer la copia: " + e.message + ". ¿Tienes iCloud Drive activado para Scriptable?") + ")") })

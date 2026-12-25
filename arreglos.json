@@ -1,6 +1,21 @@
 [
  {
   "fecha": "2026-12-25",
+  "v": "178",
+  "que": "El dibujo de Hoy cambia cada día: 13 paisajes, 11 animales, flores y cielos distintos, y sorpresas en Navidad, Reyes, San Juan y los cumpleaños de Choco y Moa"
+ },
+ {
+  "fecha": "2026-12-25",
+  "v": "178",
+  "que": "Postales: la escena de cada día queda guardada con sus km; tócala para verla en grande, pasar de un día a otro o compartirla sin mapa"
+ },
+ {
+  "fecha": "2026-12-25",
+  "v": "178",
+  "que": "Si llevan un día (o dos) muy por encima de lo normal, el plan de Hoy te dice que mañana toca paseo suave"
+ },
+ {
+  "fecha": "2026-12-25",
   "v": "177",
   "que": "El botón de «se ha escapado» vuelve a decir en voz «Modo búsqueda» aunque las órdenes a los collares tarden"
  },
@@ -183,20 +198,5 @@
   "fecha": "2026-12-21",
   "v": "147",
   "que": "En «¿Cuadran los km?», si hoy un perro lleva mucho menos que el otro, aviso con un botón «Revisar» que abre el trayecto sospechoso"
- },
- {
-  "fecha": "2026-12-21",
-  "v": "146",
-  "que": "Botón «📨 Al programador» en el chat: con un toque, las mejoras que propone Claude se pasan a la revisión automática sin tener que escribirlo"
- },
- {
-  "fecha": "2026-12-21",
-  "v": "145",
-  "que": "Arreglado el error del chat «Claude respondió 400»: un emoji cortado por la mitad hacía que Claude no aceptara ningún mensaje"
- },
- {
-  "fecha": "2026-12-21",
-  "v": "144",
-  "que": "Nuevo botón «GPX del día» con todos los paseos de un perro en un archivo, Hoy abre antes (lo plegado se calcula al abrirlo) y la app ya puede actualizarse aunque el código deje de ser público"
  }
 ]

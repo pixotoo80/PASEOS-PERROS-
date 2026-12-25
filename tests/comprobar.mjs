@@ -248,6 +248,21 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO })
     await p.evaluate(() => { try { document.getElementById('vDet').click(); VIVO = null; COLA.length = 0; irTab('hoy') } catch (e) {} })
     if (detOk !== 'ok') mal('datos del directo abiertos: ' + detOk); else bien('datos del directo abiertos: ni tapan el reloj ni se montan con los botones')
+    // v178: la escena cambia cada día, se repite igual para un mismo día y no lleva valores rotos; postales y descanso
+    const escOk = await p.evaluate(async () => {
+      const f = [], l = D.perros.map((x, i) => ({ id: x.id, color: x.color, f: 0.4 + i * 0.4 })), vistos = new Set(), lim = s => s.replace(/escC\d+/g, ''); let ant = ''
+      for (let i = 0; i < 2860; i++) { const E = escDia(new Date(2026, 11, 25 + i, 12)), k = [E.sitio, E.animal, E.flor, E.cielo].join('|'); if (vistos.has(k)) { f.push('se repite a los ' + i + ' días'); break } vistos.add(k) }
+      for (let i = 0; i < 400; i++) { const d = new Date(2026, 11, 25 + i, (i * 5) % 24, 20), s = lim(escena(l, d, true)); if (/undefined|NaN|null/.test(s)) { f.push('valor roto el ' + iso(d)); break } if (s === ant) f.push('dos días iguales'); ant = s; if (s !== lim(escena(l, d, true))) { f.push('no sale igual dos veces'); break } if (new DOMParser().parseFromString(s, 'image/svg+xml').querySelector('parsererror')) { f.push('dibujo mal escrito ' + iso(d)); break } }
+      irTab('hoy'); todo(); await new Promise(r => setTimeout(r, 300))
+      if (document.querySelectorAll('#postales [data-post]').length !== 8) f.push('postales')
+      verPostal(1); if (!document.querySelector('#postVer.on svg')) f.push('postal en grande'); document.querySelector('#postVer [data-pv=x]').click(); if (document.querySelector('#postVer.on')) f.push('la postal no se cierra')
+      COLA.length = 0; compartirPostal(0); for (let i = 0; i < 40 && !COLA.some(m => m.tipo === 'postal'); i++) await new Promise(r => setTimeout(r, 100))
+      const m = COLA.find(x => x.tipo === 'postal'); if (!m || !(m.n > 5000) || (window.POSTAL_B64 || '').length !== m.n) f.push('compartir la postal'); COLA.length = 0
+      const P0 = D.paseos, hoy = iso(HOY), id = D.perros[0].id; D.paseos = P0.filter(x => x.dia !== hoy && x.perro === id).map(x => Object.assign({}, x, { km: 1 })).concat([{ perro: id, dia: hoy, inicio: Date.now() / 1000 - 3600, fin: Date.now() / 1000, km: 20, estado: 'ok' }])
+      if (!/más del doble/.test(descansoTxt())) f.push('descanso: «' + descansoTxt() + '»'); D.paseos = D.paseos.filter(x => x.dia !== hoy); if (descansoTxt()) f.push('descanso sin motivo'); D.paseos = P0; todo()
+      return f.join(', ') || 'ok'
+    })
+    if (escOk !== 'ok') mal('escena del día: ' + escOk); else bien('la escena cambia cada día sin repetirse en 2860; postales, compartir y descanso')
     // v176: sin un directo en marcha la app no habla sola
     const vozOk = await p.evaluate(() => {
       const V0 = VIVO, n = () => COLA.filter(m => m.tipo === 'hablar').length, f = []; COLA.length = 0
