@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "176"
+const VERSION_APP = "177"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -14997,6 +14997,7 @@ async function principal() {
     if (typeof r !== "string") return  // no llegó: se volverá a pedir en la siguiente vuelta
     let cola = []
     try { cola = JSON.parse(r) } catch (e) { return }
+    const colaT = Date.now() // v177: hora de llegada de la cola (para «hablar»: lo que tarden los mensajes de antes no cuenta)
     await js("typeof confirmarCola==='function'&&confirmarCola()") // siempre: también cuando llega vacío
     // El informe va por su cuenta: no espera a que terminen otras cosas (correcciones, collares…)
     for (const m of cola) if (m.tipo === "pdf" || m.tipo === "pdfListo") {
@@ -15149,7 +15150,7 @@ async function principal() {
       else if (m.tipo === "compartirApp") { try { await compartirApp() } catch (e) {} }
       else if (m.tipo === "compSinc") { try { const rc = await sincCompartido(); await js("compEstado(" + JSON.stringify(rc) + ")"); if (rc.cambioLocal) await js("ponerUsr(" + JSON.stringify(leerUsr()).replace(/</g, "\u003c") + ")") } catch (e) { await js("compEstado(" + JSON.stringify({ ok: false, error: e.message }) + ")") } }
       else if (m.tipo === "aviso") { try { await avisar(m.id, m.titulo, m.texto) } catch (e) {} }
-      else if (m.tipo === "hablar") { if (!(m.t && Date.now() - m.t > 20000) && (m.pide || !(vivo && vivo.terminando))) { try { Speech.speak(String(m.txt || "")) } catch (e) {} } } // v176: lo que quedó en cola con la app dormida o al terminar el paseo ya no se dice tarde
+      else if (m.tipo === "hablar") { if (!(m.t && colaT - m.t > 20000) && (m.pide || !(vivo && vivo.terminando))) { try { Speech.speak(String(m.txt || "")) } catch (e) {} } } // v176: lo que quedó en cola con la app dormida o al terminar el paseo ya no se dice tarde. v177: se mide al llegar la cola, no al atender el mensaje (antes «Modo búsqueda» se callaba tras las órdenes a los collares, que tardan más de 20 s)
       else if (m.tipo === "cmd") await comandoCollar(m)
       else if (m.tipo === "exportDia") {
         // v72: todas las posiciones de los collares de un día + cómo las ha contado la app, en un archivo para mandar
