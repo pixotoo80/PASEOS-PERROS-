@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "172"
+const VERSION_APP = "173"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -491,12 +491,24 @@ function horaCorta(t) { const df = new DateFormatter(); df.dateFormat = "HH:mm";
 
 // Correcciones a mano («Fue en coche» / «Fue un paseo»). Se aplican por tiempo, así sobreviven a recalcular.
 function leerCorr() { return leerJSON(F_CORR, []) }
+// v173: una corrección vale para un trayecto si su punto medio cae dentro Y la corrección cubre al menos el 40 % de su tiempo.
+// Antes bastaba el punto medio: «Fue en coche» en un trozo de 9 min (Choco, 25/12 09:07) caía justo en el centro del paseo
+// entero de 72 min al recalcular (aún sin partir) y lo convertía todo en coche; esa ruta pasaba a «ruta de coche» y el paseo de
+// Moa de 17,5 km por el mismo sitio también salía coche.
+function corrCubre(x, c) {
+  if (!c || c.perro !== x.perro) return false
+  const m = (x.inicio + x.fin) / 2
+  if (m < c.inicio || m > c.fin) return false
+  const dur = x.fin - x.inicio
+  if (dur <= 0) return true
+  return Math.min(x.fin, c.fin) - Math.max(x.inicio, c.inicio) >= 0.4 * dur
+}
 function aplicarCorr(datos, lista) {
   for (const x of datos.paseos) {
     if (x.estado0 == null) x.estado0 = x.estado
     x.estado = x.estado0; x.manual = 0
     const m = (x.inicio + x.fin) / 2
-    for (const c of lista) if (c.perro === x.perro && m >= c.inicio && m <= c.fin) { x.estado = c.estado; x.manual = 1 }
+    for (const c of lista) if (corrCubre(x, c)) { x.estado = c.estado; x.manual = 1 }
   }
   datos.correcciones = lista
   return datos
@@ -1811,7 +1823,7 @@ function versionValida(v, inicio, fin) { const suf = sufijoBici(inicio, fin); re
 // Ahora, cuando cambian las reglas (REGLAS_RECIENTES), las últimas SEMANAS_REGLAS semanas se recalculan una vez con los
 // puntos ya guardados en el iPhone (sin pedir nada a Tractive). El historial antiguo no se toca (pantalla en negro).
 // SUBE REGLAS_RECIENTES CADA VEZ QUE CAMBIE CÓMO SE DECIDE PASEO / COCHE / KM.
-const REGLAS_RECIENTES = "163"
+const REGLAS_RECIENTES = "173"
 const SEMANAS_REGLAS = 3
 function semanaReciente(inicio) { return inicio.getTime() >= lunes(new Date()).getTime() - 7 * 86400000 * (SEMANAS_REGLAS - 1) }
 async function semanaAnalizada(tok, perro, inicio) {
@@ -2802,15 +2814,18 @@ async function marcarCarreteras(paseos, maxNuevos, progreso) {
 // ≥0,25 km seguidos) es coche y el resto sigue siendo paseo. Andar por esa misma calle a paso de perro sigue contando.
 function partirRutasCoche(paseos) {
   const C = CEREBRO, desde = isoDia(new Date(Date.now() - C.dias * 86400000)), corr = leerCorr()
-  const corregido = x => { const m = (x.inicio + x.fin) / 2; for (const c of corr) if (c.perro === x.perro && m >= c.inicio && m <= c.fin) return c.estado; return null }
+  const corregido = x => { for (const c of corr) if (corrCubre(x, c)) return c.estado; return null }
   const mem = []
   for (const x of paseos) { if (!x.ruta || x.ruta.length < 2) continue; const c = corregido(x); if (c === "coche" || c === "borrado") mem.push(cajaRuta(reducirCoords(x.ruta, 80), 0.0005)) }
-  if (!mem.length) return 0
+  if (!mem.length && !corr.length) return 0
   const quitar = new Set(), nuevos = []
   for (const x of paseos) {
     if (x.cc3 || x.dia < desde || x.estado !== "ok" || x.carretera || x.enLugar || x.bici || x.editado || (x.km || 0) < 0.4) continue
     const r = x.ruta
     if (!r || r.length < 4 || !x.vr || x.vr.length !== r.length || corregido(x) != null) continue
+    // v173: correcciones tuyas que tocan solo un trozo de este trayecto (p. ej. «Fue en coche» en 9 min de un paseo de 72)
+    const parc = corr.filter(c => c.perro === x.perro && c.fin > x.inicio && c.inicio < x.fin && (c.estado === "coche" || c.estado === "borrado" || c.estado === "ok"))
+    if (!mem.length && !parc.length) continue
     const en = r.map(q => mem.some(m => dentroCaja(q, m) && distARuta(q, m.r) <= C.metrosRuta))
     const seg = []; let tot = 0
     for (let i = 1; i < r.length; i++) { const d = distanciaKm(r[i - 1], r[i]); seg.push({ d, en: en[i - 1] && en[i] }); tot += d }
@@ -2830,6 +2845,16 @@ function partirRutasCoche(paseos) {
       }
       if (L < 0.25 || med < 12 || (kmA >= 0.3 && kmD >= 0.3)) for (let m = i; m < j; m++) seg[m].en = false
       i = j
+    }
+    // v173: lo que corregiste a mano en un trozo manda: ese trozo sale aparte (coche/borrado = coche; paseo = paseo) y luego
+    // aplicarCorr le pone tu corrección. La hora de cada tramo se reparte por distancia, igual que al hacer los trozos.
+    if (parc.length) {
+      const durP = x.fin - x.inicio; let ac = 0
+      for (const z of seg) {
+        const tm = x.inicio + durP * (ac + z.d / 2) / tot; ac += z.d
+        const c = parc.find(c => tm >= c.inicio && tm <= c.fin)
+        if (c) z.en = c.estado !== "ok"
+      }
     }
     const kmEn = seg.reduce((a, z) => a + (z.en ? z.d : 0), 0)
     if (!kmEn) continue
@@ -2961,7 +2986,7 @@ function entrenar(ej) { // ej: [rasgos, 1 coche / 0 paseo, peso]
 function aprendiz(paseos) {
   const M = leerJSON(F_MODELO, {}) || {}, corr = leerCorr(), deClaude = {}
   for (const h of leerChat()) if (h.rol === "hecho" && h.id && !h.deshecho) deClaude[h.id] = 1
-  const dado = x => { const m = (x.inicio + x.fin) / 2; for (const c of corr) if (c.perro === x.perro && m >= c.inicio && m <= c.fin) return c; return null }
+  const dado = x => { for (const c of corr) if (corrCubre(x, c)) return c; return null }
   const vale = x => (+x.km || 0) >= 0.15 && x.fin > x.inicio && !x.bici && !x.enLugar && !x.carretera && !x.editado
   for (const x of paseos) if (x.estado0 == null) x.estado0 = x.estado // recién llegado: aún no ha pasado por aplicarCorr
   const mios = [], flojos = [], hace60 = isoDia(new Date(Date.now() - 60 * 86400000))
@@ -3033,7 +3058,7 @@ function cerebroReglas(paseos) {
   const desdeMem = isoDia(new Date(Date.now() - 180 * 86400000))
   // Memoria: tus correcciones (las de verdad) y los coches clarísimos de los últimos 6 meses
   const corr = leerCorr(), memCoche = [], memPaseo = []
-  const corregido = x => { const m = (x.inicio + x.fin) / 2; for (const c of corr) if (c.perro === x.perro && m >= c.inicio && m <= c.fin) return c.estado; return null }
+  const corregido = x => { for (const c of corr) if (corrCubre(x, c)) return c.estado; return null }
   for (const x of paseos) {
     if (!x.ruta || x.ruta.length < 2) continue
     const c = corregido(x)
@@ -3065,7 +3090,9 @@ function cerebroReglas(paseos) {
       // anda a 4-10 km/h. Ahora: sin directo, media > 12 km/h; en directo (vas con ellos), solo si el análisis ya decía coche
       // o hay ≥0,2 km a más de 30 km/h.
       const dirA = enDirecto(x.inicio) || enDirecto(x.fin)
-      if (scA >= 0.7 && scA > spA && ((x.kmNo || 0) >= 0.2 || (dirA ? x.estadoA === "coche" : vmA > 12))) { x.estado = "coche"; x.estado0 = "coche"; x.aprendido = "coche"; x.cerebro = null; x.motivoA = x.motivo || ""; x.motivo = "Aprendido: va por una ruta que marcaste en coche"; continue }
+      // v173: los km a más de 30 km/h cuentan si son ≥0,2 km Y ≥10 % del trayecto: en un paseo en directo de 17,5 km, 0,55 km de
+      // saltos del GPS (máx 28 km/h) no lo hacen coche (Moa, 25/12 08:31).
+      if (scA >= 0.7 && scA > spA && ((x.kmNo || 0) >= Math.max(0.2, 0.1 * x.km) || (dirA ? x.estadoA === "coche" : vmA > 12))) { x.estado = "coche"; x.estado0 = "coche"; x.aprendido = "coche"; x.cerebro = null; x.motivoA = x.motivo || ""; x.motivo = "Aprendido: va por una ruta que marcaste en coche"; continue }
     }
     if (x.dia < desde || x.estadoA !== "ok" || x.carretera || x.enLugar || x.bici || !x.ruta || x.ruta.length < 2) continue
     const pistas = []
@@ -6174,7 +6201,9 @@ function aplicarCorr() {
     if (x.estado0 == null) x.estado0 = x.estado;
     x.estado = x.estado0; x.manual = 0;
     var m = (x.inicio + x.fin) / 2;
-    CORR.forEach(function (c) { if (c.perro === x.perro && m >= c.inicio && m <= c.fin) { x.estado = c.estado; x.manual = 1; } });
+    var dur = x.fin - x.inicio;
+    // v173: como en el script (corrCubre): punto medio dentro y la corrección cubre al menos el 40 % del trayecto
+    CORR.forEach(function (c) { if (c.perro === x.perro && m >= c.inicio && m <= c.fin && (dur <= 0 || Math.min(x.fin, c.fin) - Math.max(x.inicio, c.inicio) >= 0.4 * dur)) { x.estado = c.estado; x.manual = 1; } });
   });
 }
 prepararDatos();
