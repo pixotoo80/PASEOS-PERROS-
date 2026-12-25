@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "187"
+const VERSION_APP = "188"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5416,16 +5416,24 @@ body.tab-directo>.biciFab{right:14px!important;width:48px!important;min-width:48
 body.tab-paseos .acciones{gap:7px}body.tab-paseos .acciones .refresh,body.tab-paseos .acciones .biciFab{width:44px!important;height:44px!important;min-width:44px!important}body.tab-paseos .acciones .seg button{flex-basis:42px}body.tab-paseos .acciones .seg button.on{flex-basis:auto}
 body.t-claro .tabbar{box-shadow:0 0 0 1px rgba(20,40,60,.08),0 10px 24px -6px rgba(20,40,60,.28)!important}body.t-claro .acciones .vivoBtn{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 0 rgba(20,40,60,.2)!important}body.t-claro .tabbar button.tabDir{box-shadow:0 0 0 6px var(--bg),0 8px 16px -4px rgba(20,40,60,.35)}
 /* v182: la cabecera de Hoy es la bandera de Asturias: tela azul con pliegues que se va fundiendo con el fondo de la app */
-:root{--astA:color-mix(in srgb,#007FC2 74%,var(--bg));--astAlto:calc(var(--alto) + 92px)}body.t-claro{--astA:color-mix(in srgb,#007FC2 46%,var(--bg))}
+:root{--astA:color-mix(in srgb,#007FC2 88%,var(--bg));--astAlto:calc(var(--alto) + 128px)}body.t-claro{--astA:color-mix(in srgb,#007FC2 46%,var(--bg))}
 #astur{display:none}
-body.tab-hoy .cab:before,body.tab-hoy .cab .top>div:first-child{background:linear-gradient(180deg,transparent 0,transparent 30%,var(--bg) 100%) 0 0/100% var(--astAlto) no-repeat,repeating-linear-gradient(98deg,rgba(0,22,42,0) 0,rgba(0,22,42,.26) 62px,rgba(255,255,255,.02) 104px,rgba(255,255,255,.15) 146px,rgba(0,22,42,0) 200px) 0 0/202px var(--astAlto) repeat-x,var(--astA);animation:astTela 11s linear infinite}
-body.tab-hoy .cab:before{content:"";position:absolute;left:0;right:0;top:0;height:var(--astAlto);z-index:-1;pointer-events:none}
+body:is(.tab-hoy,.t-astur) .cab:before,body:is(.tab-hoy,.t-astur) .cab .top>div:first-child{background:linear-gradient(180deg,transparent 0,transparent 42%,var(--bg) 100%) 0 0/100% var(--astAlto) no-repeat,repeating-linear-gradient(98deg,rgba(0,22,42,0) 0,rgba(0,22,42,.26) 62px,rgba(255,255,255,.02) 104px,rgba(255,255,255,.15) 146px,rgba(0,22,42,0) 200px) 0 0/202px var(--astAlto) repeat-x,var(--astA);animation:astTela 11s linear infinite}
+body:is(.tab-hoy,.t-astur) .cab:before{content:"";position:absolute;left:0;right:0;top:0;height:var(--astAlto);z-index:-1;pointer-events:none}
 @keyframes astTela{to{background-position:0 0,202px 0,0 0}}
-body.tab-hoy .cab .top>div:first-child{padding-left:calc(50% - 59px)}
-body.tab-hoy #act{color:var(--txt);opacity:.92}
-body.tab-hoy #astur{display:block;position:absolute;left:calc(50% - 102px);bottom:calc(1px + max(0px,var(--alto) - 108px));width:38px;height:46px;padding:0;border:0;background:none;pointer-events:auto}#astur svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,25,45,.45))}
+body:is(.tab-hoy,.t-astur) .cab .top>div:first-child{padding-left:calc(50% - 59px)}
+body:is(.tab-hoy,.t-astur) #act{color:var(--txt);opacity:.92}
+body:is(.tab-hoy,.t-astur) #astur{display:block;position:absolute;left:calc(50% - 102px);bottom:calc(1px + max(0px,var(--alto) - 108px));width:38px;height:46px;padding:0;border:0;background:none;}#astur svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,25,45,.45))}
 body.mapaGrande #astur{display:none!important}
-@media (prefers-reduced-motion:reduce){body.tab-hoy .cab:before,body.tab-hoy .cab .top>div:first-child{animation:none}}
+@media (prefers-reduced-motion:reduce){body:is(.tab-hoy,.t-astur) .cab:before,body:is(.tab-hoy,.t-astur) .cab .top>div:first-child{animation:none}}
+/* v188: bandera a pantalla completa */
+body.t-astur:not(.tab-hoy){--astAlto:calc(var(--alto) + 58px)}
+.hoyHero .astur{cursor:pointer}
+#asturV{position:fixed;inset:0;z-index:2950;background:#06243B;animation:asE .3s}#asturV.va{opacity:0;transition:opacity .25s}@keyframes asE{from{opacity:0}}
+#asturV>svg{position:absolute;inset:0;width:100%;height:100%}.asIza{animation:asIza 2.2s cubic-bezier(.3,.1,.2,1)}@keyframes asIza{from{transform:translateY(66px)}to{transform:translateY(0)}}
+.asP{position:absolute;left:18px;right:18px;bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;flex-direction:column;gap:9px;align-items:stretch;text-align:center}.asP b{font-family:var(--tit);font-size:38px;font-weight:800;line-height:1;color:#FFD100;letter-spacing:-.5px;text-shadow:0 2px 8px rgba(0,20,35,.6);margin-bottom:4px}
+.asP button{min-height:50px;border:0;border-radius:999px;font-size:16px;font-weight:700}#asTema{background:#FFD100;color:#2A2000}#asX{background:rgba(4,28,46,.72);color:#fff}
+@media (prefers-reduced-motion:reduce){#asturV,.asIza{animation:none}}
 /* v187: bocadillo de cada perro y mapa de noche */
 .leaflet-tooltip.pillP.boc{display:block;border-radius:20px;padding:7px 14px 8px;background:rgb(13,35,42);color:#fff;border:0;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 6px 16px rgba(0,0,0,.45);-webkit-backdrop-filter:none;backdrop-filter:none}
 .leaflet-tooltip.pillP.boc:before{display:block;content:"";position:absolute;left:50%;width:12px;height:12px;margin:0 0 0 -6px;border:0;background:rgb(13,35,42);transform:rotate(45deg);border-radius:3px}.leaflet-tooltip.pillP.bcAr:before{top:auto;bottom:-5px}.leaflet-tooltip.pillP.bcAb:before{bottom:auto;top:-5px}
@@ -12781,8 +12789,8 @@ function aplicarOrdenTabs() {
 // (antes saltaba de golpe al levantar el dedo). Desde el borde (32 px) funciona también encima de un mapa.
 (function () {
   var sx = 0, sy = 0, st = 0, lx = 0, lt = 0, modo = 0, borde = false, sig = null, conts = [], ancho = 1, vel = 0;
-  var FUERA = { cab: 1, tabbar: 1, toast: 1, biciFab: 1, repaso: 1, guia: 1, wrap: 1, fotoOv: 1, pdfOv: 1, infSheet: 1, evSheet: 1, otroVivo: 1, ofrece: 1, navSel: 1, persBanner: 1, fotoIn: 1, sheet: 1, hojaF: 1, hojaT: 1 };
-  function enMenu(el) { for (var n = el; n && n !== document.body; n = n.parentNode) { if (n.id === 'navSel' || n.id === 'hojaT' || n.id === 'hojaF' || (n.classList && n.classList.contains('enHoja')) || n.id === 'sheet' || n.id === 'guia' || n.id === 'wrap' || n.id === 'persBanner' || n.id === 'infSheet' || n.id === 'evSheet' || (n.classList && n.classList.contains('tabbar'))) return true; } return false; }
+  var FUERA = { cab: 1, tabbar: 1, toast: 1, biciFab: 1, repaso: 1, guia: 1, wrap: 1, fotoOv: 1, pdfOv: 1, infSheet: 1, evSheet: 1, otroVivo: 1, ofrece: 1, navSel: 1, persBanner: 1, fotoIn: 1, sheet: 1, asturV: 1, hojaF: 1, hojaT: 1 };
+  function enMenu(el) { for (var n = el; n && n !== document.body; n = n.parentNode) { if (n.id === 'navSel' || n.id === 'asturV' || n.id === 'hojaT' || n.id === 'hojaF' || (n.classList && n.classList.contains('enHoja')) || n.id === 'sheet' || n.id === 'guia' || n.id === 'wrap' || n.id === 'persBanner' || n.id === 'infSheet' || n.id === 'evSheet' || (n.classList && n.classList.contains('tabbar'))) return true; } return false; }
   function esMapa(el) { for (var n = el; n && n !== document.body; n = n.parentNode) if (n.classList && n.classList.contains('leaflet-container')) return true; return false; }
   function bloquea(el) {
     for (var n = el; n && n !== document.body; n = n.parentNode) {
@@ -14295,7 +14303,7 @@ function escena(l, d, quieta) {
   var nn = llu ? 5 : (E.n * 3) % 4; g += '<g class="nube" style="animation-duration:' + Math.max(14, 60 - ((t && t.viento) || 10)) + 's" fill="#fff" opacity="' + (fase === 'noche' ? 0.1 : llu ? 0.35 : 0.42) + '">';
   for (var u = 0; u < nn; u++) { var cx = 196 + rz() * 176, cy = 22 + rz() * 84, ce = 0.6 + rz() * 0.7; g += '<path transform="translate(' + cx.toFixed(0) + ' ' + cy.toFixed(0) + ') scale(' + ce.toFixed(2) + ')" d="M-24 7C-32 7 -31 -4 -22 -3C-20 -13 -6 -14 -2 -7C4 -14 17 -10 16 -2C26 -4 28 7 19 7Z"/>'; } g += '</g>';
   var luz = fase === 'dia' ? '#5B7480' : '#FFD75E', Q = escPaisaje(E.sitio, C, { fase: fase, mes: mes, luz: luz, r: rz, gira: Math.max(2, 9 - ((t && t.viento) || 12) / 6).toFixed(1) });
-  g += Q.g + '<path d="M-5 196C40 168 96 176 142 192C190 208 236 196 282 206C326 214 360 206 395 198V300H-5Z" fill="' + (Q.m || C[4]) + '"/>' + (E.fiesta ? escFiesta(E, fase, d) : '');
+  g += Q.g + '<path d="M-5 196C40 168 96 176 142 192C190 208 236 196 282 206C326 214 360 206 395 198V300H-5Z" fill="' + (Q.m || C[4]) + '"/>' + (E.fiesta ? escFiesta(E, fase, d) : '') + asturEscena(id, fase, t && t.viento, quieta);
   g += '<path d="M-5 236C50 214 96 226 150 240C214 256 262 226 318 224C348 223 372 228 395 224V300H-5Z" fill="' + (Q.c || C[5]) + '"/>';
   var pt = [], f; for (f = -0.12; f <= 1.14; f += 0.03) pt.push(escCamino(f).map(function (v) { return v.toFixed(1); }).join(' '));
   g += '<path d="M' + pt.join('L') + '" fill="none" stroke="' + (Q.p || C[7]) + '" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="' + (fase === 'noche' ? '.5' : '.92') + '"/>';
@@ -14389,6 +14397,7 @@ function escAnda(c) { // los perros caminan hasta su sitio (una vez; con «reduc
 }
 // ---------- Aspecto: temas de color, forma y letra (se guarda y se aplica al abrir) ----------
 var TEMAS = {
+  asturias: { n: 'Asturias', v: { bg: '#06243B', card: '#0B3556', card2: '#134770', txt: '#F4F8FB', sub: '#A9C6DB', dim: '#86A9C2', acc: '#FFD100', accRGB: '255,209,0', accTxt: '#2A2000', hero1: '#0E3F66', hero2: '#0A2F4E', bar: '#082B47' } },
   costa: { n: 'Costa', v: { bg: '#0C2229', card: '#143039', card2: '#1D3F49', txt: '#F3F6EF', sub: '#A9C1C2', dim: '#83A0A3', acc: '#F4C430', accRGB: '244,196,48', accTxt: '#231C02', hero1: '#18363F', hero2: '#102B33', bar: '#0F2A32' } },
   pizarra: { n: 'Pizarra', v: { bg: '#11151A', card: '#1B2128', card2: '#242B33', txt: '#EEF2F5', sub: '#9AA6B2', dim: '#6B7681', acc: '#1EC8B8', accRGB: '30,200,184', accTxt: '#05211E', hero1: '#1E252D', hero2: '#171C22', bar: '#151A20' } },
   noche: { n: 'Noche', v: { bg: '#000000', card: '#101214', card2: '#191C1F', txt: '#F3F6F8', sub: '#8B969E', dim: '#59636B', acc: '#46D483', accRGB: '70,212,131', accTxt: '#04130A', hero1: '#121A16', hero2: '#0A0E0C', bar: '#07090A' } },
@@ -14404,7 +14413,7 @@ function aplicarTema() {
   var css = $('cssClaro'); if (css) css.media = T.claro ? 'all' : 'not all';
   ['bg', 'card', 'card2', 'txt', 'sub', 'dim', 'acc', 'accRGB', 'accTxt', 'hero1', 'hero2', 'bar'].forEach(function (k) { if (T.claro || T.v[k] == null) r.removeProperty('--' + k); else r.setProperty('--' + k, T.v[k]); });
   ['f-redondo', 'f-recto', 'f-burbuja', 'l-normal', 'l-redonda', 'l-diario', 't-claro'].forEach(function (c) { document.body.classList.remove(c); });
-  document.body.classList.add('f-' + a.f, 'l-' + a.l); if (T.claro) document.body.classList.add('t-claro');
+  document.body.classList.add('f-' + a.f, 'l-' + a.l); if (T.claro) document.body.classList.add('t-claro'); document.body.classList.toggle('t-astur', a.t === 'asturias');
 }
 function guardarTema(a) { a.r = 165; D.usr = D.usr || {}; D.usr.tema = a; try { localStorage.setItem('pp_tema', JSON.stringify(a)); } catch (e) {} COLA.push({ tipo: 'usr', cambios: { tema: a } }); }
 function pintarTema() {
@@ -14698,10 +14707,48 @@ function asturPiezas() { // puntos sobre la tela lisa (78 × 52), una vez
     [[f + 0.4, -2.5], [f + 0.4, 2.5], [f + 2.1, 0]].forEach(function (q) { var c = P(q[0], q[1]); disco(c[0], c[1], 2.1); });
   });
   disco(cx, cy, 3.7);
-  for (i = 0; i <= 14; i++) tela.push([78 * i / 14, 0]); for (i = 14; i >= 0; i--) tela.push([78 * i / 14, 52]);
+  for (i = 0; i <= 26; i++) tela.push([3 * i, 0]); for (i = 26; i >= 0; i--) tela.push([3 * i, 52]);
   var a = cx - 9.4, o = cx + 9.4, w = []; for (i = 0; i <= 12; i++) { w.push([o - 1.75 + 1.9 * Math.cos(Math.PI * 1.3 - i / 12 * Math.PI * 1.3), 33.6 + 2.5 * Math.sin(Math.PI * 1.3 - i / 12 * Math.PI * 1.3)]); }
   var w2 = w.map(function (p) { return [2 * o - p[0], p[1]]; }).reverse();
   return (AST_P = { tela: [tela], cruz: cruz, letras: [[[a, 25], [a, 28.6]], [[a - 3.6, 36.4], [a, 28.6], [a + 3.6, 36.4]], [[a - 2.2, 33.6], [a + 2.2, 33.6]], [[o, 25], [o, 30.5]], w.concat(w2)] });
+}
+// ----- v188 (petición del usuario: «algo más de bandera»): la bandera izada en el paisaje de Hoy y, al tocarla, a pantalla completa -----
+// OJO: nada que haya que tocar puede ir en la fila de la X (los primeros ~108 px): ahí la barra de Scriptable se queda con los toques. Por eso la cruz de la cabecera es solo adorno.
+// La tela, la cruz y las letras siguen la misma onda; medidas de la Ley 4/1990 (3 × 2, eje de la cruz a medio ancho del mástil, alfa a la izquierda).
+function asturTela(id, viento, quieta, noche) {
+  var P = asturPiezas(), v = Math.max(2, Math.min(45, viento == null ? 12 : viento)), A = 2 + v * 0.07, cae = Math.max(0, 9 - v * 0.7), T = (4.2 - v * 0.055).toFixed(2), N = 10, k, para = quieta;
+  try { para = para || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  var en = function (p, t) { var u = p[0] / 78; return p[0].toFixed(1) + ' ' + (p[1] + cae * u * u + A * Math.pow(u, 0.8) * Math.sin(2 * Math.PI * (u * 1.25 - t))).toFixed(1); };
+  var d = function (l, t, z) { return l.map(function (q) { return 'M' + q.map(function (p) { return en(p, t); }).join('L') + (z ? 'Z' : ''); }).join(''); };
+  var rep = '" repeatCount="indefinite" dur="' + T + 's"/>';
+  var pieza = function (l, z, attr) { var vs = []; if (!para) for (k = 0; k <= N; k++) vs.push(d(l, k / N, z)); return '<path d="' + d(l, 0.3, z) + '" ' + attr + (para ? '/>' : '><animate attributeName="d" values="' + vs.join(';') + rep + '</path>'); };
+  return '<defs><linearGradient id="' + id + 'a" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="62.4" y2="0" spreadMethod="repeat"><stop offset="0" stop-color="#001E38" stop-opacity="0"/><stop offset=".3" stop-color="#001E38" stop-opacity=".3"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset=".78" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#001E38" stop-opacity="0"/>' +
+    (para ? '' : '<animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="62.4 0' + rep) + '</linearGradient></defs>' +
+    pieza(P.tela, true, 'fill="#007FC2"') + pieza(P.cruz, true, 'fill="#FFD100" stroke="#FFD100" stroke-width=".5" stroke-linejoin="round"') + pieza(P.letras, false, 'fill="none" stroke="#FFD100" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"') + pieza(P.tela, true, 'fill="url(#' + id + 'a)"') + (noche ? pieza(P.tela, true, 'fill="#04141F" opacity=".25"') : '');
+}
+function asturMastil(h) { return '<path d="M-2 ' + h + 'V-3" stroke="#E9E4D6" stroke-width="3.4" stroke-linecap="round"/><path d="M-.9 ' + h + 'V-3" stroke="#8E9A9C" stroke-width="1.1"/><circle cx="-2" cy="-6" r="3.2" fill="#FFD100"/>'; }
+function asturEscena(id, fase, viento, quieta) { return '<g class="astur" transform="translate(300 88)"><ellipse cx="-1" cy="120" rx="9" ry="2.400" fill="#000" opacity=".2"/>' + asturMastil(120) + asturTela(id, viento, quieta, fase === 'noche') + '<rect x="-14" y="-16" width="104" height="92" fill="transparent"/></g>'; }
+window.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.hoyHero .astur')) { e.stopPropagation(); e.preventDefault(); asturVer(); } }, true); // antes que el mapa, que se abre al tocar el resto de la escena
+function asturCerrar() { var v = $('asturV'); if (v) { v.classList.add('va'); setTimeout(function () { v.remove(); }, 260); } }
+function asturVer() {
+  if ($('asturV')) return; var t = horaTiempo(), h = new Date(), S = escSol(h), x = h.getHours() + h.getMinutes() / 60, noche = x < S[0] - 0.5 || x > S[1] + 0.5, v = document.createElement('div'), r = instMezcla(77), g = '', i;
+  if (noche) for (i = 0; i < 46; i++) g += '<circle cx="' + (r() * 390).toFixed(0) + '" cy="' + (r() * 420).toFixed(0) + '" r="' + (0.6 + r()).toFixed(1) + '" fill="#fff" opacity="' + (0.3 + r() * 0.5).toFixed(2) + '"/>';
+  var C = noche ? ['#071A2C', '#1B4766', '#17384C', '#dfe9ee', '#0F3443', '#15403A', '#0C2B28'] : ['#1F6C93', '#A9D3DC', '#6E93A3', '#F4F8F8', '#2F86A0', '#5C9A63', '#3B7A4C'];
+  v.id = 'asturV'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', 'Bandera de Asturias');
+  v.innerHTML = '<svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="asV0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + C[0] + '"/><stop offset="1" stop-color="' + C[1] + '"/></linearGradient></defs><rect width="390" height="620" fill="url(#asV0)"/>' + g +
+    '<g transform="translate(0 -62)"><path d="M-10 610L40 520L78 556L128 462L176 540L214 492L262 566L312 470L356 536L400 500V640H-10Z" fill="' + C[2] + '"/><path d="M128 462L108 499L122 494L132 506L142 493L152 501ZM312 470L294 505L308 499L318 511L327 497L336 505ZM214 492L200 511L212 508L222 517L229 510Z" fill="' + C[3] + '" opacity=".9"/>' +
+    '<path d="M-5 604H395V700H-5Z" fill="' + C[4] + '"/><path d="M30 622h44M150 632h60M262 618h50M318 640h40M90 646h36" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".3"/>' +
+    '<path d="M-5 668C70 628 150 640 230 662C300 680 350 668 395 650V920H-5Z" fill="' + C[5] + '"/><path d="M-5 740C90 700 190 724 270 738C330 748 370 738 395 728V920H-5Z" fill="' + C[6] + '"/></g>' +
+    '<g transform="translate(46 210) scale(4)">' + asturMastil(105) + '<g class="asIza">' + asturTela('asV', t && t.viento != null ? Math.max(10, t.viento) : 14, false, false) + '</g></g>' +
+    D.perros.slice(0, 2).map(function (p, i) { return '<g transform="translate(' + (190 + i * 104) + ' ' + (640 + i * 6) + ') scale(1.700)"><ellipse rx="24" ry="3" fill="#000" opacity=".22"/>' + escPerro(escTipo(p), p.color) + '</g>'; }).join('') + '</svg>' +
+    '<div class="asP"><b>Puxa Asturies</b><button id="asTema">' + (temaActual().t === 'asturias' ? 'Volver a los colores de antes' : 'Vestir toda la app así') + '</button><button id="asX">Cerrar</button></div>';
+  document.body.appendChild(v); hablar('¡Puxa Asturies!', true);
+  v.onclick = function (e) { if (!e.target.closest || !e.target.closest('button')) asturCerrar(); };
+  $('asX').onclick = asturCerrar;
+  $('asTema').onclick = function () {
+    var n = temaActual(), si = n.t !== 'asturias'; if (si) { try { localStorage.setItem('pp_tema_antes', n.t); } catch (e) {} n.t = 'asturias'; } else { var b = ''; try { b = localStorage.getItem('pp_tema_antes') || ''; } catch (e) {} n.t = TEMAS[b] && b !== 'asturias' ? b : 'costa'; }
+    guardarTema(n); aplicarTema(); pintarTema(); asturCerrar(); toast(si ? 'Toda la app, con los colores de Asturias' : 'Colores de antes');
+  };
 }
 function asturCruz() {
   var P = asturPiezas(), N = 10, k, para = false; try { para = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
@@ -14711,7 +14758,7 @@ function asturCruz() {
 }
 (function () {
   var c = document.querySelector('.cab .top>div:first-child'); if (!c || $('astur')) return;
-  var b = document.createElement('button'); b.id = 'astur'; b.setAttribute('aria-label', 'Bandera de Asturias'); b.innerHTML = asturCruz(); b.onclick = function () { toast('¡Puxa Asturies!'); }; c.appendChild(b);
+  var b = document.createElement('div'); b.id = 'astur'; b.innerHTML = asturCruz(); c.appendChild(b); // solo adorno (v188): debajo de la barra de Scriptable no llegan los toques
 })();
 
 aplicarTema();

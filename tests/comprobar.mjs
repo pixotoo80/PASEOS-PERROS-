@@ -470,6 +470,17 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       return f.join(', ') || 'ok'
     })
     if (mapOk !== 'ok') mal('mapa y bocadillos: ' + mapOk); else bien('mapa del IGN con respaldo, y km y velocidad en el bocadillo (v187)')
+    // v188: la bandera se toca y se abre; nada que se toque queda debajo de la barra de Scriptable (108 px)
+    const banOk = await p.evaluate(async () => {
+      const f = [], esp = ms => new Promise(r => setTimeout(r, ms)), t0 = temaActual(), U0 = D.usr, st = document.createElement('style'); st.textContent = ':root{--alto:108px!important}'; document.head.appendChild(st)
+      for (const q of ['asturias', 'costa']) { guardarTema(Object.assign(temaActual(), { t: q })); aplicarTema(); for (const t of ['hoy', 'tiempo', 'paseos', 'salud', 'cartilla', 'collares', 'llamar']) { irTab(t); scrollTo(0, 0); await esp(60); const m = [...document.querySelectorAll('button,[role=button],input,a')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.height && b.offsetParent && !b.closest('#guia,.leaflet-container') && r.top + r.height / 2 < 106 && r.bottom > 0 }); if (m.length) f.push(t + ': ' + m.length + ' botones bajo la barra (' + (m[0].id || m[0].className) + ')') } }
+      irTab('hoy'); await esp(100); const b = document.querySelector('.hoyHero .astur'), T = TAB; if (!b) f.push('sin bandera'); else {
+        const R = b.getBoundingClientRect(), H = b.closest('.hoyHero').getBoundingClientRect(); if (R.right > H.right + 14 || R.top < H.top) f.push('se sale del paisaje'); COLA.length = 0
+        b.querySelector('rect').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); await esp(50); if (!document.getElementById('asturV')) f.push('no se abre'); if (TAB !== T) f.push('abre el mapa'); if (!COLA.some(m => m.tipo === 'hablar' && /Puxa/.test(m.txt))) f.push('no habla')
+        document.getElementById('asTema').click(); if (temaActual().t !== 'asturias' || !document.body.classList.contains('t-astur')) f.push('no viste la app'); await esp(320); if (document.getElementById('asturV')) f.push('no se cierra'); asturVer(); document.getElementById('asTema').click(); if (temaActual().t !== 'costa') f.push('no vuelve'); await esp(320) }
+      st.remove(); D.usr = U0; guardarTema(t0); aplicarTema(); COLA.length = 0; return f.join(', ') || 'ok'
+    })
+    if (banOk !== 'ok') mal('bandera: ' + banOk); else bien('la bandera se toca y se abre; ningún botón bajo la barra de Scriptable (v188)')
     // v150: cuánto tarda en pintarse cada pestaña (solo informativo)
     const tiempos = await p.evaluate(() => ['hoy', 'paseos', 'descanso', 'cartilla'].map(t => { const t0 = performance.now(); irTab(t); return t + ' ' + Math.round(performance.now() - t0) + ' ms' }).join(' · '))
     bien('tiempo en pintar: ' + tiempos)
