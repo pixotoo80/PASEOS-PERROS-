@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "170"
+const VERSION_APP = "171"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -15836,7 +15836,7 @@ async function principal() {
     if (!on) { if (vivo) { vivo.terminando = true; vivo.finT = vivo.finT || Date.now(); FIN_VIVOS.add(vivo.inicio) } cerrarMarcaVivo(); try { marcarDirecto(false) } catch (e) {} borrarCacheAbierta(); quitarAvisos(["guardiaVivo"]).catch(() => {}) } // v121: desde ya no empieza ninguna recogida nueva (las que van a medias se esperan)
     // v130: el rato del directo se cierra ya al tocar «terminar» (antes, solo tras la última recogida: si cerrabas la app justo después, quedaba abierto 6 h y los viajes de después se calculaban con las reglas del directo)
     try {
-      if (on && !vivo) { vivo = vivoNuevo(inicio); if (!vivo.reabierto) vivo.ultPedido = Date.now() - 15000 /* v169: recién empezado no hay recorrido que bajar: primero la posición de cada uno */; diagV.pos = {}; diagV.n = {}; diagV.err = ""; diagV.tPos = 0; diagV.tDatos = 0; diagV.sinRed = 0; VIVO_ON = true; ultRapido = 0; ultVivo = Date.now() - 10000 }
+      if (on && !vivo) { vivo = vivoNuevo(inicio); vivo.ultPedido = Date.now() - (vivo.reabierto ? 30000 : 15000) /* v169: recién empezado no hay recorrido que bajar: primero la posición de cada uno · v171: al retomar un paseo también; el recorrido de lo andado, medio minuto después */; diagV.pos = {}; diagV.n = {}; diagV.err = ""; diagV.tPos = 0; diagV.tDatos = 0; diagV.sinRed = 0; VIVO_ON = true; ultRapido = 0; ultVivo = Date.now() - 10000 }
       const tk = await login(), lista = await perrosCache(tk)
       if (on) {
         if (!inicio || Date.now() - inicio < 120000) { try { const u0 = leerUsr(); if (u0.yoNombre) sincCompartido([{ t: Date.now(), por: u0.yoNombre, txt: u0.yoNombre + " ha empezado un paseo con " + lista.map(p => p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase()).join(" y "), det: "Está en directo ahora mismo" }]).catch(() => {}) } catch (e) {} }

@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-25",
+"v": "171",
+"que": "Al volver a abrir la app con un paseo a medias, lo primero que sale es dónde está cada perro"
+},
+{
+"fecha": "2026-12-25",
 "v": "170",
 "que": "Con los perros parados ya no salen velocidades: el baile del GPS estando quietos marca 0"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-21",
 "v": "139",
 "que": "El chat con Claude ya no se queda callado: enseña lo que va haciendo, dice el error si algo falla (clave, saldo…), comprueba la clave al guardarla, tiene sugerencias y botón para deshacer cada cambio"
-},
-{
-"fecha": "2026-12-21",
-"v": "138",
-"que": "Un paseo en directo a paso de perro por una calle que marcaste en coche ya no se cuenta como coche (a Choco le quitaba 2,5 km el 21/12 por la tarde)"
 }
 ]
