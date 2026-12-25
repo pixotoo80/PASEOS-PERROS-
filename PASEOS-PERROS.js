@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "178"
+const VERSION_APP = "179"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5128,6 +5128,8 @@ body.t-claro .dirInicio,body.t-claro .vTop,body.t-claro .vHoja,body.t-claro .trC
 .diTit{font-family:var(--tit);font-size:24px;font-weight:700}
 .vTop .reloj{font-size:36px}
 #dirInicio .diPie{padding:0}
+.vBotones #vTodos{right:auto;left:0}
+.vcAp{border:0;border-radius:999px;background:var(--card2);color:var(--txt);font-family:inherit;font-size:11px;font-weight:600;line-height:1.2;padding:8px 9px;margin:4px 0 2px -2px;white-space:nowrap}.vcAp.on{background:none;color:var(--sub);padding-left:2px}
 [data-ver]{cursor:pointer;-webkit-tap-highlight-color:transparent}.vcP[data-ver]:active,.diP[data-ver]:active{opacity:.6}
 .toast{border-radius:12px;font-weight:600}
 body.tab-directo .toast{bottom:auto;top:calc(env(safe-area-inset-top) + 80px)}
@@ -5159,6 +5161,10 @@ body:not(.t-claro) #mdCal{--acc:#2F9296;--accRGB:47,146,150}
 .postF *,.pvS .nieve,.pvS .nube{animation:none!important}
 #postVer{position:fixed;inset:0;z-index:9500;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(4,14,18,.86)}#postVer.on{display:flex}
 .pvC{width:100%;max-width:460px;background:var(--card);border-radius:18px;overflow:hidden;padding-bottom:12px}.pvS{position:relative;height:min(72vw,340px)}
+.pvC{max-height:calc(100vh - 150px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.alB{display:block;width:100%;border:0;background:none;color:var(--txt);text-align:left;font:inherit;padding:10px 0 12px;border-top:1px solid var(--line2)}.alB b{display:block;font-family:var(--tit);font-size:19px}.alB span{font-size:13.5px;color:var(--sub)}
+.alT{font-family:var(--tit);font-size:19px;font-weight:700;padding:10px 16px 8px}.alG{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px;padding:0 16px 8px}.alC{font-size:12px;line-height:1.3;color:var(--txt);text-align:center}.alC.no{color:var(--dim)}
+.alS{display:flex;align-items:center;justify-content:center;position:relative;height:74px;border-radius:10px;overflow:hidden;background:var(--card2);margin-bottom:5px}.alA svg{height:58px}.alA .no svg{filter:brightness(0);opacity:.38}.alN{font-family:var(--tit);font-size:30px;color:var(--dim)}.alS *{animation:none!important}
 .pvT{font-family:var(--tit);font-size:23px;font-weight:700;line-height:1.15;padding:14px 16px 2px}.pvF{font-size:14px;color:var(--sub);padding:0 16px 8px}.pvP{display:flex;align-items:center;gap:8px;padding:5px 16px;font-size:16px}.pvP b{margin-left:auto}
 .pvB{display:grid;grid-template-columns:48px 1fr 1fr 48px;gap:8px;padding:12px 16px 4px}.pvB button{border:0;border-radius:10px;min-height:46px;background:var(--card2);color:var(--txt);font-size:15px;font-weight:600}.pvB [data-pv=comp]{background:var(--acc);color:var(--accTxt)}.pvB button:disabled{opacity:.35}.pvX{display:block;width:100%;border:0;background:none;color:var(--sub);font-size:15px;min-height:44px}
 .escT{position:absolute;left:18px;top:12px;text-shadow:0 1px 10px rgba(5,25,32,.45)}
@@ -9009,7 +9015,7 @@ function pintarCompacto(d) {
     var x = d ? (d.perros || []).filter(function (q) { return q.id === p.id; })[0] : null, v = velAhoraDe(p.id, x), e = estadoVel(v), u = VIVO.ult && VIVO.ult[p.id];
     var sinSenal = u && Date.now() / 1000 - u.t > 180;
     var cm = (typeof CMD !== 'undefined' && CMD[p.id]) || {};
-    return '<div class="vcP" data-ver="' + p.id + '" role="button" aria-label="Ver a ' + esc(nomC(p)) + ' en el mapa"' + (VIVO.sigue === p.id && seguirV ? ' style="background:' + p.color + '2B;border-radius:12px"' : '') + '><span class="vcDot" style="background:' + p.color + '"></span><div class="vcN"><b>' + esc(nomC(p)) + (u && !sinSenal ? ' ' + htmlSenal(u.prec, u.sensor, true) : '') + '</b><em>' + motivoVivo(p.id, u, sinSenal) + '</em></div>' +
+    return '<div class="vcP" data-ver="' + p.id + '" role="button" aria-label="Ver a ' + esc(nomC(p)) + ' en el mapa"' + (VIVO.sigue === p.id && seguirV ? ' style="background:' + p.color + '2B;border-radius:12px"' : '') + '><span class="vcDot" style="background:' + p.color + '"></span><div class="vcN"><b>' + esc(nomC(p)) + (u && !sinSenal ? ' ' + htmlSenal(u.prec, u.sensor, true) : '') + '</b><em>' + motivoVivo(p.id, u, sinSenal) + '</em>' + htmlAparte(p, u, sinSenal) + '</div>' +
       '<span class="vcKm">' + (x ? fmt(x.km, 2) : '0,00') + '<small> km</small></span>' +
       '<span class="vcV"' + (e ? ' style="color:' + e[1] + '"' : '') + '>' + (v != null ? fmt(v) : '–') + '<small> km/h</small></span>' +
       '<span class="vcBs"><button class="vcB' + (cm.led ? ' on' : '') + '" data-cmd="led" data-id="' + p.id + '" aria-label="Luz">💡</button><button class="vcB' + (cm.buzzer ? ' on' : '') + '" data-cmd="buzzer" data-id="' + p.id + '" aria-label="Pitido">🔔</button></span></div>';
@@ -9269,7 +9275,7 @@ function vigilarPaseo(d) {
   // 1) ¿Se ha quedado atrás? Uno quieto, y tú (y el otro) alejándoos
   if (YO && ahora - (YO.t || 0) < 60000) {
     D.perros.forEach(function (p) {
-      var u = VIVO.ult[p.id]; if (!u || ahora / 1000 - u.t > 90) return;
+      var u = VIVO.ult[p.id]; if (!u || ahora / 1000 - u.t > 90 || esAparte(p.id)) return;
       var a = G.anc[p.id];
       if (!a || distM([a.lat, a.lon], [u.lat, u.lon]) > 15) { G.anc[p.id] = { lat: u.lat, lon: u.lon, t: ahora }; return; }
       var quieto = (ahora - a.t) / 1000, dm = distM([YO.lat, YO.lon], [u.lat, u.lon]), prev = G.dPrev[p.id];
@@ -10052,6 +10058,7 @@ function pintarMapaVivo() {
   // v174: si has tocado a un perro, el mapa le sigue a él (aunque el otro vaya contigo)
   var elV = VIVO.sigue && VIVO.ult[VIVO.sigue]; if (elV) centro = [elV.lat, elV.lon];
   $('vCentrar').textContent = '◎ Seguir' + (elV && PERROS[VIVO.sigue] ? ' a ' + nomC(PERROS[VIVO.sigue]) : '');
+  pintarTodosB();
   $('vYo').textContent = yoErr || ((YO ? 'Punto azul = tú (' + haceTxt((YO.t || Date.now()) / 1000) + ') · ' : '') + (separacionTxt() || 'los datos de los perros salen solo de Tractive'));
   $('vCentrar').style.display = seguirV ? 'none' : '';
   if (seguirV && centro) {
@@ -10059,6 +10066,33 @@ function pintarMapaVivo() {
     else mapaV.panTo(centroVisible(centro), { animate: true, duration: 0.8 });
   }
 }
+// v179: un perro que va con otra persona: sigue contando y se ve en el mapa, pero la voz no avisa de que está lejos, atrás o parado.
+// Se guarda con la hora del paseo (si la app se cierra, sigue puesto) y se quita solo cuando vuelve a tu lado
+function apartes() { try { var a = JSON.parse(localStorage.getItem('pp_aparte') || '{}'); return a && VIVO && a.ini === VIVO.inicio ? a.l || {} : {}; } catch (e) { return {}; } }
+function esAparte(id) { return !!(VIVO && VIVO.activo && apartes()[id]); }
+function ponAparte(id, on) { if (!VIVO) return; var l = apartes(); if (!!l[id] === !!on) return; if (on) l[id] = 1; else delete l[id]; try { localStorage.setItem('pp_aparte', JSON.stringify({ ini: VIVO.inicio, l: l })); } catch (e) {} }
+function htmlAparte(p, u, viejo) {
+  if (!VIVO.activo || !u) return ''; var si = esAparte(p.id);
+  if (!si && (viejo || !YO || Date.now() - (YO.t || 0) > 120000 || distM([YO.lat, YO.lon], [u.lat, u.lon]) < 300)) return '';
+  return '<button class="vcAp' + (si ? ' on' : '') + '" data-aparte="' + p.id + '">' + (si ? 'Con otra persona ✕' : '¿Con otra persona?') + '</button>';
+}
+document.addEventListener('click', function (e) {
+  var b = e.target && e.target.closest ? e.target.closest('[data-aparte]') : null; if (!b || !VIVO) return;
+  var id = b.getAttribute('data-aparte'), on = !esAparte(id); ponAparte(id, on); if (on && VIVO.lejos) delete VIVO.lejos[id];
+  toast(on ? nomC(PERROS[id]) + ' va con otra persona: no te avisaré de que está lejos' : 'Vuelvo a avisarte si ' + nomC(PERROS[id]) + ' se aleja'); pintarCompacto(VIVO.datos);
+});
+// v179: todos a la vista (los perros y tú) cuando vais separados
+function puntosTodos() { var l = D.perros.map(function (p) { var u = VIVO && VIVO.ult[p.id]; return u ? [u.lat, u.lon] : null; }).filter(Boolean); if (YO) l.push([YO.lat, YO.lon]); return l; }
+function pintarTodosB() {
+  var b = $('vTodos'), l = puntosTodos(), lejos = l.some(function (a, i) { return l.some(function (q, j) { return j > i && distM(a, q) > 200; }); });
+  if (b) b.style.display = lejos ? '' : 'none';
+}
+function verTodos() {
+  var l = puntosTodos(); if (!mapaV || l.length < 2) return; seguirV = false; $('vCentrar').style.display = ''; mapaV.stop();
+  var ar = $('vTop').getBoundingClientRect().bottom, ab = $('vAbajo').getBoundingClientRect().top;
+  mapaV.fitBounds(l, { paddingTopLeft: [60, Math.round(ar + 40)], paddingBottomRight: [60, Math.round(Math.max(40, window.innerHeight - ab + 60))], maxZoom: 17, animate: false });
+}
+$('vTodos').onclick = verTodos;
 // v174: tocar a un perro (su fila) lleva el mapa a donde está. En el paseo, además, le sigue; antes de salir, solo lo enseña
 function verPerro(id) {
   var p = PERROS[id]; if (!p) return;
@@ -10372,8 +10406,10 @@ window.ponerVivo = function (d) {
       Object.keys(VIVO.ult).forEach(function (id) {
         var q = VIVO.ult[id], p = PERROS[id]; if (!p || !q || Date.now() / 1000 - q.t > 180) return;
         var dm = distM([YO.lat, YO.lon], [q.lat, q.lon]), L0 = VIVO.lejos[id];
-        if (dm > umD) { if (!L0 || dm > L0.d + 100 || Date.now() - L0.t > 120000) { VIVO.lejos[id] = { d: dm, t: Date.now() }; hablar(nomC(p) + ' está a ' + Math.round(dm / 10) * 10 + ' metros, hacia ' + haciaDe([YO.lat, YO.lon], [q.lat, q.lon])); } }
-        else if (L0 && dm < umD * 0.7) { delete VIVO.lejos[id]; hablar(nomC(p) + ' ya está cerca'); }
+        if (dm > umD) { // v179: tras 4 avisos seguidos se espacian a 10 min (Moa con la hermana a 1,9 km lo repetía cada 2 min); si dices que va con otra persona, ninguno
+          if (!esAparte(id) && (!L0 || (L0.n < 4 && dm > L0.d + 100) || Date.now() - L0.t > (L0.n < 4 ? 120000 : 600000))) { VIVO.lejos[id] = { d: dm, t: Date.now(), n: (L0 ? L0.n : 0) + 1 }; hablar(nomC(p) + ' está a ' + (dm < 1000 ? Math.round(dm / 10) * 10 + ' metros' : nVoz(dm / 1000) + ' kilómetros') + ', hacia ' + haciaDe([YO.lat, YO.lon], [q.lat, q.lon])); }
+        }
+        else if ((L0 || esAparte(id)) && dm < umD * 0.7) { delete VIVO.lejos[id]; ponAparte(id, false); hablar(nomC(p) + ' ya está cerca'); }
       });
     }
     vigilarPaseo(d);
@@ -10411,9 +10447,9 @@ window.ponerVivo = function (d) {
       var a = VIVO.act[x.id], km = x.km || 0;
       if (!a) { VIVO.act[x.id] = { km: km, t: ahoraT, est: 'espera' }; return; }
       if (km - a.km >= 0.03) {
-        if (a.est !== 'marcha') arrancan.push({ n: nomC(p), primera: a.est === 'espera' });
+        if (a.est !== 'marcha' && !esAparte(x.id)) arrancan.push({ n: nomC(p), primera: a.est === 'espera' });
         a.est = 'marcha'; a.km = km; a.t = ahoraT;
-      } else if (a.est === 'marcha' && ahoraT - a.t > 180000) { a.est = 'parado'; hablar(nomC(p) + ' se ha parado'); }
+      } else if (a.est === 'marcha' && ahoraT - a.t > 180000) { a.est = 'parado'; if (!esAparte(x.id)) hablar(nomC(p) + ' se ha parado'); }
     });
     if (arrancan.length) {
       var prim = arrancan.filter(function (z) { return z.primera; }).map(function (z) { return z.n; }), sig = arrancan.filter(function (z) { return !z.primera; }).map(function (z) { return z.n; });
@@ -14007,7 +14043,8 @@ function pintarPostales() {
   var h = '', i, hay = 0;
   for (i = 0; i < POST_N; i++) { var P = postDatos(iso(sumarDias(HOY, -i))); hay += P.km > 0 ? 1 : 0;
     h += '<button class="post" data-post="' + i + '" aria-label="' + esc(fechaCorta(P.dia)) + ', ' + fmt(P.km) + ' kilómetros"><span class="postD">' + escena(P.l, P.d, true) + '</span><b>' + fmt(P.km) + ' km</b><em>' + (i === 0 ? 'Hoy' : i === 1 ? 'Ayer' : esc(fechaCorta(P.dia))) + '</em></button>'; }
-  c.innerHTML = '<div class="postF">' + h + (POST_N < 32 ? '<button class="post postM" id="postMas">Ver más días</button>' : '') + '</div><button class="emMapa" id="postComp">Compartir la postal de hoy</button>';
+  c.innerHTML = '<div class="postF">' + h + (POST_N < 32 ? '<button class="post postM" id="postMas">Ver más días</button>' : '') + '</div><button class="alB" id="postAlb"></button><button class="emMapa" id="postComp">Compartir la postal de hoy</button>';
+  var AL = album(); $('postAlb').innerHTML = '<b>Álbum</b><span>' + AL.nS + ' de 13 sitios y ' + AL.nA + ' de 11 animales' + (AL.hoy ? '. El de hoy ya es vuestro' : '. Hoy aún por ganar') + '</span>'; $('postAlb').onclick = verAlbum;
   var tira = c.querySelector('.postF'); tira.scrollLeft = POST_X;
   tira.onscroll = function () { POST_X = tira.scrollLeft; };
   Array.prototype.forEach.call(c.querySelectorAll('[data-post]'), function (b) { b.onclick = function () { verPostal(+b.getAttribute('data-post')); }; });
@@ -14015,6 +14052,24 @@ function pintarPostales() {
   $('postComp').onclick = function () { compartirPostal(0); };
 }
 var POST_X = 0;
+// v179: álbum: el paisaje y el animal de un día se ganan si ese día alguno de los dos hace al menos lo que suele (o su objetivo). Empieza el 25/12/2026
+function album() {
+  var por = {}, ini = parse('2026-12-25'), d, r = { sitios: {}, anim: {}, dias: 0, hoy: false };
+  D.paseos.forEach(function (x) { if (x.estado === 'ok') { var k = x.perro + x.dia; por[k] = (por[k] || 0) + x.km; } });
+  for (d = ini; d <= HOY; d = sumarDias(d, 1)) {
+    var dia = iso(d), bien = D.perros.some(function (p) { var k = por[p.id + dia] || 0, m = objetivoDe(p.id), i, t = 0; if (!k) return false; if (!m) { for (i = 1; i <= 30; i++) t += por[p.id + iso(sumarDias(d, -i))] || 0; m = Math.max(2, t / 30); } return k >= m; });
+    if (!bien) continue; var E = escDia(d); r.dias++; if (!r.sitios[E.sitio]) r.sitios[E.sitio] = dia; if (!r.anim[E.animal]) r.anim[E.animal] = dia; if (dia === iso(HOY)) r.hoy = true;
+  }
+  r.nS = Object.keys(r.sitios).length; r.nA = Object.keys(r.anim).length; return r;
+}
+function verAlbum() {
+  var v = $('postVer'); if (!v) { v = document.createElement('div'); v.id = 'postVer'; document.body.appendChild(v); }
+  var A = album(), falta = '<span class="alN">?</span>', may = function (t) { return mayus(t.replace(/^una? /, '')); };
+  v.innerHTML = '<div class="pvC"><div class="pvT">Álbum de ' + esc(nombresJuntos(D.perros.map(nomC))) + '</div><div class="pvF">Los días que alguno hace al menos lo que suele, ganáis el sitio y el animal de ese día. ' + (A.hoy ? 'El de hoy ya es vuestro.' : 'El de hoy aún está por ganar.') + '</div>' +
+    '<div class="alT">Sitios, ' + A.nS + ' de 13</div><div class="alG">' + ESC_SITIOS.map(function (n, i) { var q = A.sitios[i]; return '<div class="alC' + (q ? '' : ' no') + '"><span class="alS">' + (q ? escena([], escHoraDe(q), true) : falta) + '</span>' + (q ? esc(n) : 'Por descubrir') + '</div>'; }).join('') + '</div>' +
+    '<div class="alT">Animales, ' + A.nA + ' de 11</div><div class="alG alA">' + ESC_ANIM.map(function (n, i) { var q = A.anim[i]; return '<div class="alC' + (q ? '' : ' no') + '"><span class="alS"><svg viewBox="-40 -52 80 60" aria-hidden="true">' + escAnimal(i) + '</svg></span>' + (q ? esc(may(n)) : 'Por ver') + '</div>'; }).join('') + '</div><button class="pvX" data-pv="x">Cerrar</button></div>';
+  v.classList.add('on'); v.onclick = function (e) { if (e.target === v || (e.target.closest && e.target.closest('[data-pv]'))) { v.classList.remove('on'); v.innerHTML = ''; } };
+}
 function verPostal(i) { // en grande, con flechas para pasar de un día a otro
   var v = $('postVer'); if (!v) { v = document.createElement('div'); v.id = 'postVer'; document.body.appendChild(v); }
   var P = postDatos(iso(sumarDias(HOY, -i)));
@@ -14324,7 +14379,7 @@ body.mapaGrande .biciFab{display:none}
 <div id="vivo"><div id="mapaVivo"></div><div class="dirInicio" id="dirInicio"></div>
 <div class="vTop" id="vTop"><div class="vTopL"><span class="live" id="vLive"><i></i>EN DIRECTO</span><h3 id="vTit">Paseo en directo</h3></div><div class="reloj" id="vReloj">00:00</div></div>
 <div class="vAbajo" id="vAbajo">
-<div class="vBotones"><button id="vAct" class="vact"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>Actualizar ubicación</button><button id="vCapa" class="vmini">🗺</button><button id="vNota" class="vmini">🎙</button><button id="vFoto" class="vmini">📷</button><button id="vMarca" class="vmini">📍</button><button id="vSalida" class="vmini">🚩</button><button id="vCentrar" class="vcentrar" style="display:none">◎ Seguir</button></div>
+<div class="vBotones"><button id="vAct" class="vact"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>Actualizar ubicación</button><button id="vCapa" class="vmini">🗺</button><button id="vNota" class="vmini">🎙</button><button id="vFoto" class="vmini">📷</button><button id="vMarca" class="vmini">📍</button><button id="vSalida" class="vmini">🚩</button><button id="vTodos" class="vcentrar" style="display:none">⤢ Ver a todos</button><button id="vCentrar" class="vcentrar" style="display:none">◎ Seguir</button></div>
 <div class="vMarcas" id="vMarcas"><button data-mk="agua">💧 Agua</button><button data-mk="peligro">⚠️ Peligro</button><button data-mk="bonito">⭐ Bonito</button><button data-mk="perros">🐕 Perro suelto</button><button data-mk="veneno">☠️ Veneno</button><button data-mk="procesionaria">🐛 Procesionaria</button><button data-mk="cazadores">🦺 Cazadores</button></div>
 <div class="vHoja"><button class="vAsa" id="vAsa" aria-label="Plegar o desplegar los datos"></button>
 <div class="vTiempo" id="vTiempo"></div><div class="vResumen" id="vResumen" style="display:none"></div><div class="vCompacto" id="vCompacto"></div><button class="vDet" id="vDet">Ver todos los datos ▾</button><div class="vDiag" id="vDiag"></div><div class="vgrid" id="vGrid"></div>
@@ -14411,7 +14466,7 @@ function sistemaChat() {
   let arr = ""
   try { arr = (leerJSON(fm.joinPath(DIR, "arreglos.json"), []) || []).slice(0, 12).map(x => "v" + x.v + ": " + x.que).join("\n") } catch (e) {}
   return "Eres Claude dentro de la app de iPhone PASEOS PERROS (versión " + VERSION_APP + ") de David. La app cuenta los km que andan sus perros Choco (bodeguero andaluz, macho) y Moa (podenca, hembra) con los collares GPS Tractive. Respondes en español, corto y claro (se lee en el móvil), sin tecnicismos.\n\n" +
-    "La app tiene 5 pestañas: Hoy (escena con los dos perros andando hacia lo que suelen hacer: cada día otro paisaje y otro animal, con días señalados; postales de los días anteriores para compartir; el plan del día que aprende sola de sus horarios, tareas, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
+    "La app tiene 5 pestañas: Hoy (escena con los dos perros andando hacia lo que suelen hacer: cada día otro paisaje y otro animal, con días señalados; postales de los días anteriores para compartir y un álbum de sitios y animales que se ganan andando; el plan del día que aprende sola de sus horarios, tareas, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
     "Puedes hacer de todo con la app. Primero decide qué pide David:\n\n" +
     "A) PREGUNTAS SOBRE LA APP (cómo funciona algo, por qué hace algo, qué hace un botón): mira el código con leer_codigo (busca por palabras de la pantalla o nombres de funciones) y contesta claro, sin tecnicismos ni trozos de código salvo que los pida.\n\n" +
     "A2) MEJORAR O CAMBIAR LA APP: lo programas tú. Lee antes el código implicado con leer_codigo y, si toca cómo se cuentan los km o qué es coche/paseo, busca el tema en APRENDIZAJES.md. Haz cambios pequeños y exactos con cambiar_codigo, sigue el estilo del código (la pantalla, JS_PANEL, es JavaScript antiguo: var y function, sin «=>» ni comillas invertidas ni «${»). Si David pidió ese cambio concreto, publícalo con publicar_version; si es idea tuya, dile en una o dos frases qué cambiarías y pregunta antes. Si es vago («mejora la app»), propón 3 mejoras concretas que aún no tenga y pregunta cuáles. Reglas fijas: el repositorio es público, nunca escribas coordenadas, direcciones ni datos personales; no toques el inicio de sesión de Tractive, las claves ni autoActualizar; nunca cambies VERSION_ANALISIS (recalcula todo el historial y deja la pantalla en negro); si cambias cómo se decide paseo/coche/km, sube también REGLAS_RECIENTES. Si el cambio es muy grande (más de unos 10 cambios) o toca el directo o la recogida de datos de Tractive, mejor pásalo con avisar_programador para la revisión automática (cada 2 horas, con pruebas en un iPhone simulado). Al terminar dile qué ha cambiado y que cierre y abra la app.\n\n" +

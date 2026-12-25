@@ -263,6 +263,26 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       return f.join(', ') || 'ok'
     })
     if (escOk !== 'ok') mal('escena del día: ' + escOk); else bien('la escena cambia cada día sin repetirse en 2860; postales, compartir y descanso')
+    // v179: perro con otra persona, ver a todos y álbum
+    const apOk = await p.evaluate(async () => {
+      const f = [], V0 = VIVO, Y0 = YO, N0 = Date.now, a = D.perros[0].id, b = D.perros[1].id, hab = re => COLA.filter(m => m.tipo === 'hablar' && re.test(m.txt)).length; let av = 0
+      try {
+        Date.now = () => N0() + av; irTab('directo'); abrirVivo(Date.now() - 60000); await new Promise(r => setTimeout(r, 300)); if (document.getElementById('vivo').classList.contains('det')) document.getElementById('vDet').click()
+        const paso = lat => { const t = Date.now() / 1000; YO = { lat: 40, lon: -3, t: Date.now() }; [[a, 40], [b, lat]].forEach(z => { VIVO.ult[z[0]] = { id: z[0], lat: z[1], lon: -3, t, prec: 5 } }); ponerVivo({ perros: [{ id: a, km: 0.2, ruta: [] }, { id: b, km: 0.2, ruta: [] }] }); pintarMapaVivo() }
+        COLA.length = 0; for (let i = 0; i < 30; i++) { paso(40.017); av += 60000 } // media hora a 1,9 km
+        const nom = nomC(D.perros[1]), re = new RegExp(nom + ' está a 1,9 kilómetros'), n = hab(re); if (n < 4 || n > 7) f.push('avisos de lejos en 30 min: ' + n)
+        const w = document.documentElement.scrollWidth - document.documentElement.clientWidth; if (w > 1) f.push('se sale ' + w + ' px')
+        if (!document.getElementById('vTodos').offsetParent) f.push('no sale «Ver a todos»'); document.getElementById('vTodos').click(); if (seguirV) f.push('ver a todos no suelta el mapa')
+        const bt = () => document.querySelector('#vCompacto [data-aparte="' + b + '"]'); if (!bt() || document.querySelector('#vCompacto [data-aparte="' + a + '"]')) f.push('botón de aparte'); for (let k = 0; k < 2; k++) { const B = bt().getBoundingClientRect(), K = bt().closest('.vcP').querySelector('.vcKm').getBoundingClientRect(); if (B.right > K.left + 1) f.push('el botón pisa los km ' + Math.round(B.right - K.left) + ' px'); if (!k) bt().click() } if (VIVO.sigue === b) f.push('el botón mueve el mapa')
+        COLA.length = 0; for (let i = 0; i < 30; i++) { paso(40.017); av += 60000 } if (hab(/está a/)) f.push('sigue avisando aparte'); if (!bt()) f.push('no se puede quitar')
+        paso(40.0002); if (esAparte(b) || !hab(/ya está cerca/)) f.push('al volver no se quita'); if (bt()) f.push('botón estando cerca'); if (document.getElementById('vTodos').offsetParent) f.push('ver a todos estando juntos')
+      } catch (e) { f.push(e.message) }
+      Date.now = N0; YO = Y0; VIVO = V0; COLA.length = 0; localStorage.removeItem('pp_aparte'); document.getElementById('vivo').classList.remove('on'); D.paseos = D.paseos.filter(x => !x.vivo); irTab('hoy'); await new Promise(r => setTimeout(r, 300))
+      const H0 = HOY, P0 = D.paseos; HOY = new Date(2027, 0, 20); D.paseos = []; for (let i = 0; i < 27; i++) if (i % 2) D.paseos.push({ perro: a, dia: iso(new Date(2026, 11, 25 + i)), km: 5, estado: 'ok' }); const A = album(); if (A.dias !== 13 || !A.nS || !A.nA) f.push('álbum ' + JSON.stringify([A.dias, A.nS, A.nA])); HOY = H0; D.paseos = P0
+      verAlbum(); if (document.querySelectorAll('#postVer .alC').length !== 24) f.push('álbum sin casillas'); document.querySelector('#postVer .pvX').click()
+      return f.join(', ') || 'ok'
+    })
+    if (apOk !== 'ok') mal('v179: ' + apOk); else bien('perro con otra persona, ver a todos y álbum')
     // v176: sin un directo en marcha la app no habla sola
     const vozOk = await p.evaluate(() => {
       const V0 = VIVO, n = () => COLA.filter(m => m.tipo === 'hablar').length, f = []; COLA.length = 0

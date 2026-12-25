@@ -1,6 +1,21 @@
 [
  {
   "fecha": "2026-12-25",
+  "v": "179",
+  "que": "Si uno de los perros va con otra persona, tócalo en Directo y la voz deja de avisarte de que está lejos"
+ },
+ {
+  "fecha": "2026-12-25",
+  "v": "179",
+  "que": "Botón «Ver a todos» en Directo: cuando vais separados, el mapa os enseña a los dos perros y a ti a la vez"
+ },
+ {
+  "fecha": "2026-12-25",
+  "v": "179",
+  "que": "Álbum en Postales: los días que hacen al menos lo que suelen, ganáis el sitio y el animal de ese día"
+ },
+ {
+  "fecha": "2026-12-25",
   "v": "178",
   "que": "El dibujo de Hoy cambia cada día: 13 paisajes, 11 animales, flores y cielos distintos, y sorpresas en Navidad, Reyes, San Juan y los cumpleaños de Choco y Moa"
  },
@@ -183,20 +198,5 @@
   "fecha": "2026-12-21",
   "v": "150",
   "que": "Menos avisos sueltos (lo que no corre prisa llega junto a las 20:00), la copia de iCloud se ve en verde en Hoy cuando está al día y Salud y Actividad abren más rápido"
- },
- {
-  "fecha": "2026-12-21",
-  "v": "149",
-  "que": "Salud más clara: arriba cómo está cada perro en una frase (y si hay algo a vigilar), y en la cartilla un resumen de lo importante; el detalle queda plegado"
- },
- {
-  "fecha": "2026-12-21",
-  "v": "148",
-  "que": "Resumen al terminar el directo (con imagen para compartir sin mapa), aviso si un perro se queda mucho rato parado lejos de casa, esta semana frente a la anterior y vuestras costumbres (mejor día y hora para pasear)"
- },
- {
-  "fecha": "2026-12-21",
-  "v": "147",
-  "que": "En «¿Cuadran los km?», si hoy un perro lleva mucho menos que el otro, aviso con un botón «Revisar» que abre el trayecto sospechoso"
  }
 ]
