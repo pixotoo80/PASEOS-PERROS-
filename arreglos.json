@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-25",
+"v": "172",
+"que": "Cuando el collar manda posiciones de tarde en tarde, los perros andando ya no salen como «Quieto» a 0 km/h"
+},
+{
+"fecha": "2026-12-25",
 "v": "171",
 "que": "Al volver a abrir la app con un paseo a medias, lo primero que sale es dónde está cada perro"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-21",
 "v": "139",
 "que": "Un trayecto que mezcla coche por la carretera y paseo (como el de esta tarde junto al aparcamiento) se parte: la carretera no cuenta y el paseo sí"
-},
-{
-"fecha": "2026-12-21",
-"v": "139",
-"que": "El chat con Claude ya no se queda callado: enseña lo que va haciendo, dice el error si algo falla (clave, saldo…), comprueba la clave al guardarla, tiene sugerencias y botón para deshacer cada cambio"
 }
 ]

@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "171"
+const VERSION_APP = "172"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -3219,7 +3219,7 @@ async function vivoDatos(tok, lista, inicio, rastro, sinPedir, pausas, hasta) {
       for (let i = pts.length - 2; i >= 0 && b.time - pts[i].time <= 60; i--) { a2 = pts[i]; if (b.time - pts[i].time >= 15) break }
       const dt2 = b.time - a2.time
       if (dt > 0 && Date.now() / 1000 - b.time < 120) velAct = dt2 > 0 ? distanciaKm(a2.latlong, b.latlong) / (dt2 / 3600) : distanciaKm(a.latlong, b.latlong) / (dt / 3600)
-      if (velAct && !pts.some(z => b.time - z.time <= 60 && distanciaKm(z.latlong, b.latlong) * 1000 >= 18)) velAct = 0 // v170: el baile del GPS estando quieto no es velocidad
+      if (velAct && !pts.some(z => b.time - z.time <= Math.max(60, dt) && distanciaKm(z.latlong, b.latlong) * 1000 >= 18)) velAct = 0 // v170: el baile del GPS estando quieto no es velocidad · v172: con posiciones cada 3 min (sin modo en vivo) se mira la anterior, aunque sea de hace más de 1 min
     }
     const u = pts.length ? pts[pts.length - 1] : actual
     res.push({
@@ -10062,13 +10062,13 @@ window.ponerPos = function (l) {
     // v170: «están parados y marca velocidades»: el collar declara ±0-1 m, pero quieto la posición baila 5-15 m. Solo hay velocidad si en
     // el último minuto se ha separado 18 m o más de donde está ahora (andando a 1,5 km/h ya son 25 m; dando vueltas cerca también cuenta)
     var QM = (VIVO.qm = VIVO.qm || {})[q.id] = (VIVO.qm[q.id] || []).filter(function (z) { return q.t - z[0] <= 60; });
-    var seMueve = QM.some(function (z) { return distM([z[1], z[2]], [q.lat, q.lon]) >= 18; }) || (!QM.length && u && q.t - u.t <= 180 && distM([u.lat, u.lon], [q.lat, q.lon]) >= 18);
+    var seMueve = QM.some(function (z) { return distM([z[1], z[2]], [q.lat, q.lon]) >= 18; }) || (!QM.length && u && q.t - u.t <= 600 && distM([u.lat, u.lon], [q.lat, q.lon]) >= 18); // v172: sin modo en vivo el collar manda cada ~190 s: con 180 salían andando como «Quieto» a 0 km/h
     // Si se mueve pero el filtro duda (posiciones cada 20 s o más), la velocidad es lo que se ha alejado en ese minuto
     var vLejos = QM.reduce(function (m, z) { var d = distM([z[1], z[2]], [q.lat, q.lon]); return d >= 18 && q.t > z[0] ? m || d / (q.t - z[0]) * 3.6 : m; }, 0) || (u && q.t > u.t ? distM([u.lat, u.lon], [q.lat, q.lon]) / (q.t - u.t) * 3.6 : 0);
     QM.push([q.t, q.lat, q.lon]);
     // Posición filtrada (la cruda se guarda por si hace falta)
     var kf = VIVO.activo ? kfVivo(q.id, q) : null;
-    if (kf && kf.salto) { VIVO.saltos = (VIVO.saltos || 0) + 1; return; }
+    if (kf && kf.salto) { QM.pop(); VIVO.saltos = (VIVO.saltos || 0) + 1; return; } // v172: un salto descartado no cuenta para «se mueve»
     if (kf && kf.n >= 2) { q.latR = q.lat; q.lonR = q.lon; q.lat = kf.lat; q.lon = kf.lon; if (kf.prec != null) q.precF = kf.prec; }
     var malo = false; // todas las posiciones cuentan, también las de wifi o red móvil
     if (VIVO.activo && !malo) {
