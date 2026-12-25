@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "174"
+const VERSION_APP = "175"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1823,7 +1823,7 @@ function versionValida(v, inicio, fin) { const suf = sufijoBici(inicio, fin); re
 // Ahora, cuando cambian las reglas (REGLAS_RECIENTES), las últimas SEMANAS_REGLAS semanas se recalculan una vez con los
 // puntos ya guardados en el iPhone (sin pedir nada a Tractive). El historial antiguo no se toca (pantalla en negro).
 // SUBE REGLAS_RECIENTES CADA VEZ QUE CAMBIE CÓMO SE DECIDE PASEO / COCHE / KM.
-const REGLAS_RECIENTES = "173"
+const REGLAS_RECIENTES = "175"
 const SEMANAS_REGLAS = 3
 function semanaReciente(inicio) { return inicio.getTime() >= lunes(new Date()).getTime() - 7 * 86400000 * (SEMANAS_REGLAS - 1) }
 async function semanaAnalizada(tok, perro, inicio) {
@@ -3095,6 +3095,10 @@ function cerebroReglas(paseos) {
       if (scA >= 0.7 && scA > spA && ((x.kmNo || 0) >= Math.max(0.2, 0.1 * x.km) || (dirA ? x.estadoA === "coche" : vmA > 12))) { x.estado = "coche"; x.estado0 = "coche"; x.aprendido = "coche"; x.cerebro = null; x.motivoA = x.motivo || ""; x.motivo = "Aprendido: va por una ruta que marcaste en coche"; continue }
     }
     if (x.dia < desde || x.estadoA !== "ok" || x.carretera || x.enLugar || x.bici || !x.ruta || x.ruta.length < 2) continue
+    // v175: en directo (posiciones seguidas, vas con ellos) y a paso de perro (≤8 km/h en marcha), las pistas no lo hacen coche:
+    // Moa, 25/12 12:37, 40 min y 2,37 km a 3,6 km/h salía «Cerebro: ruta que ya conoces en coche · sin zigzag» (2+1 = umbral).
+    // Igual que el aprendiz y la regla Aprendido (v138): en directo manda la velocidad.
+    if ((enDirecto(x.inicio) || enDirecto(x.fin)) && (x.velMedia || 0) > 0 && x.velMedia <= 8) { x.estado = "ok"; x.estado0 = "ok"; x.cerebro = null; if (x.motivo && x.motivo.indexOf("Cerebro") === 0) x.motivo = ""; continue }
     const pistas = []
     let puntos = 0
     const pon = (p, txt) => { puntos += p; pistas.push([p, txt]) }

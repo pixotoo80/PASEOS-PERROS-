@@ -51,6 +51,10 @@ limpia(); { const { l, m } = escena(); pon(corrige(m))
   if (!quieto) { nuevoP.fin -= 600; pasa(l); mira('si ese trayecto se parte distinto, no hereda lo decidido (v163)', nuevoP.estado === 'coche', nuevoP.motivo) } }
 // 3) en directo nunca quita km (La Roda, detrás de la furgoneta)
 limpia(); { const { l, m } = escena(); pon(corrige(m)); const x = tray(0.6, 30, 24, 'ok', { velMax: 30 }); l.push(x); globalThis.DIR_T = t => t >= x.inicio && t <= x.fin; pasa(l); globalThis.DIR_T = null; mira('corriendo en directo a 24 km/h sigue contando', T.aprPanel().listo && x.estado === 'ok') }
+// 3b) v175: en directo y a paso de perro por una ruta conocida de coche, recta y sin zigzag: sigue siendo paseo (Moa 25/12 12:37)
+limpia(); { const l = base(), c = tray(30, 10, 30, 'coche', { kmNo: 3 }); c.fuerte = 1; const x = tray(1, 40, 3.6, 'ok'); x.km = 2.37; x.ruta = c.ruta.slice(); x.n = 140; c.km = 2.4; l.push(c, x)
+  globalThis.DIR_T = t => t >= x.inicio && t <= x.fin; pasa(l); globalThis.DIR_T = null; mira('en directo a 3,6 km/h por una ruta de coche sigue contando', x.estado === 'ok', x.motivo)
+  pasa(l); mira('sin directo, esas pistas siguen valiendo', x.estado === 'coche', x.motivo) }
 // 4) correcciones contradictorias: no se fía de sí mismo
 limpia(); { const l = base(), m = l.filter((x, k) => k % 3 === 0); m.forEach((x, k) => x.real = az(0, 1) > 0.5 ? 'ok' : 'coche'); pon(corrige(m)); pasa(l); const A = T.aprPanel(); mira('con correcciones sin sentido no decide', !A.listo, A.bien + ' de ' + A.n) }
 // 5) no aprende de lo que corrige Claude
