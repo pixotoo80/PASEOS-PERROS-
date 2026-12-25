@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 const yo = new URL(import.meta.url).pathname
-const CASOS = ['normal', 'bloqueado', 'corte', 'dormida', 'cortefinal', 'finrecarga']
+const CASOS = ['normal', 'bloqueado', 'corte', 'dormida', 'cortefinal', 'finrecarga', 'rafaga', 'cupo', 'solovivo', 'aprende', 'aprende2']
 if (!process.env.CASO) {
   const guion = path.resolve(process.argv[2] || path.join(path.dirname(yo), '..', 'PASEOS-PERROS.js')); let mal = 0
   for (const c of CASOS) { let t; try { t = execFileSync(process.execPath, [yo], { env: { ...process.env, CASO: c, GUION: guion }, timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim().split('\n').pop() } catch (e) { t = 'MAL ' + String(e.stdout || '').slice(-300) + String(e.stderr || e.message).slice(0, 500) } if (!/^OK/.test(t)) mal++; console.log(c.padEnd(11) + t) }
@@ -28,9 +28,14 @@ globalThis.config = { runsInApp: true }; globalThis.args = { queryParameters: {}
 globalThis.Location = { setAccuracyToBest() {}, setAccuracyToTenMeters() {}, setAccuracyToKilometer() {}, current: async () => { throw new Error('x') }, reverseGeocode: async () => [] }
 const nunca = new Promise(() => {}); const ini = T0 + MIN
 let cola = [{ t: ini, m: { tipo: 'vivo', on: true, inicio: ini } }], VIVO = 0, km = null, nPos = 0, ult429 = 0
-const bloq = () => CASO === 'finrecarga' ? now > T0 + 70.05 * MIN && now < T0 + 70.7 * MIN : CASO !== 'normal' && now > T0 + 4 * MIN && now < T0 + 60 * MIN // finrecarga: la pantalla se recarga mientras recoge lo último tras terminar
+const bloq = () => CASO === 'finrecarga' ? now > T0 + 70.05 * MIN && now < T0 + 70.7 * MIN : !/^(normal|rafaga|cupo|solovivo|aprende|aprende2)$/.test(CASO) && now > T0 + 4 * MIN && now < T0 + 60 * MIN // finrecarga: la pantalla se recarga mientras recoge lo último tras terminar
 const corta = () => (CASO === 'corte' && now > T0 + 5 * MIN && now < T0 + 8 * MIN) || (CASO === 'cortefinal' && now > T0 + 69.5 * MIN && now < T0 + 72 * MIN) || (CASO === 'finrecarga' && now > T0 + 69.9 * MIN && now < T0 + 74 * MIN)
 const pos = t => { const s = Math.floor((t - ini) / 4000) * 4; return { time: Math.floor(ini / 1000) + s, latlong: [10 + s * 1.2 / 111195, 10], pos_uncertainty: 5, sensor_used: 'GPS' } } // recto a 1,2 m/s
+// v166: collar de verdad: sin el modo en vivo (dura 5 min) solo manda una posición cada 190 s. Y Tractive corta por ráfagas (dos preguntas en menos de 2 s: v166, la causa del 0,00),
+// por cupo (más de 12 por minuto) o solo la orden del modo en vivo durante los 3 primeros minutos
+const REAL = /^(rafaga|cupo|solovivo|aprende|aprende2)$/.test(CASO), vivoDe = {}, guardadas = { a: [], b: [] }, HP = []; let ultCorte = 0, cortes = 0, vivoT = 0
+const cortaReal = u => { while (HP.length && HP[0] < now - 60000) HP.shift(); const r = CASO === 'solovivo' ? /live_tracking\/on/.test(u) && now < T0 + 4 * MIN : /cupo|aprende2/.test(CASO) ? HP.length >= +(process.env.CUPO || (CASO === 'cupo' ? 12 : 8)) : HP.some(t => t > now - +(process.env.RAF || (CASO === 'aprende' ? 5200 : 2000))); if (r) { cortes++; ultCorte = now } else HP.push(now); return r }
+let ultC = ini; const collar = () => { for (; ultC <= now; ultC += 4000) for (const id of ['a', 'b']) { const l = guardadas[id], u = l.length ? l[l.length - 1] : null; if ((vivoDe[id] || 0) > ultC || !u || pos(ultC).time - u.time >= 190) l.push(pos(ultC)) } }
 globalThis.WebView = class {
   loadHTML() { if (bloq()) return nunca; VIVO = 0; return Promise.resolve() } loadFile() { if (bloq()) return nunca; VIVO = 0; return Promise.resolve() } present() { return nunca }
   evaluateJavaScript(c) {
@@ -53,6 +58,15 @@ globalThis.Request = class {
     return new Promise((ok, no) => poner(300, () => {
       if (!/tractive/.test(this.url)) return no(new Error('sin red'))
       if (corta()) { ult429 = now; this.response = { statusCode: 429, headers: {} }; return ok({}) }
+      if (REAL) {
+        if (now >= ini) collar()
+        if (cortaReal(this.url)) { this.response = { statusCode: 429, headers: {} }; return ok({}) }
+        this.response = { statusCode: 200, headers: {} }
+        const id = (this.url.match(/\/(?:tracker|device_pos_report|device_hw_report)\/([ab])\b/) || [])[1], w = this.url.match(/time_from=(\d+)&time_to=(\d+)/)
+        if (/live_tracking\/on/.test(this.url)) { vivoDe[id] = now + 5 * MIN; if (!vivoT && vivoDe.a && vivoDe.b) vivoT = now; return ok({ pending: true }) }
+        if (/device_pos_report/.test(this.url)) { nPos++; return ok(guardadas[id][guardadas[id].length - 1] || pos(ini)) }
+        if (w) return ok([guardadas[id].filter(x => x.time >= +w[1] && x.time <= +w[2])])
+      }
       this.response = { statusCode: 200, headers: {} }
       const v = this.url.match(/time_from=(\d+)&time_to=(\d+)/)
       if (/device_pos_report/.test(this.url)) { nPos++; return ok(pos(Math.max(ini, now))) }
@@ -87,5 +101,9 @@ while (now < T0 + 80 * MIN) {
 }
 const real = m => (m * MIN - MIN) / 1000 * 1.2 / 1000, k = nota.c.km || 0, fin = km ? Math.min(...km) : 0
 const durante = nota.b.nPos - nota.a.nPos, bien = k > real(61) * 0.93 && fin > real(70) * 0.95 && fin < real(70) * 1.02 && (CASO === 'dormida' || durante > 100) && nPos - nota.e.nPos <= 4 // tras terminar (fuera del directo la app solo mira la posición cada 2 min) no se vuelve a preguntar a Tractive (el paseo terminado no revive)
+if (REAL) {
+  const seg = vivoT ? Math.round((vivoT - ini) / 1000) : -1, n10 = guardadas.a.filter(x => x.time * 1000 < ini + 60 * MIN).length, L = JSON.parse(F['/d/tractive_km/limites_tractive.json'] || '{}'), apr = /aprende/.test(CASO), bienR = seg >= 0 && seg <= (CASO === 'solovivo' || apr ? 330 : 60) && (!apr || cortes <= 15) && k > real(61) * 0.93 && fin > real(70) * 0.95 && n10 > (CASO === 'solovivo' || apr ? 750 : 820) && nota.a.km > real(10) * 0.75
+  process.stdout.write((bienR ? 'OK ' : 'MAL ') + 'los dos en vivo a los ' + seg + ' s · posiciones del collar en 60 min: ' + n10 + ' · cortes: ' + cortes + ' (último a los ' + Math.round((ultCorte ? ultCorte - ini : 0) / MIN) + ' min) · aprendido: cada ' + (L.sep / 1000) + ' s y ' + L.tope + '/min' + ' · a los 9 min: ' + (nota.a.km || 0).toFixed(2) + ' de ' + real(10).toFixed(2) + ' km · al terminar: ' + fin.toFixed(2) + ' de ' + real(70).toFixed(2) + '\n'); process.exit(bienR ? 0 : 1)
+}
 process.stdout.write((bien ? 'OK ' : 'MAL ') + 'posiciones pedidas con el móvil guardado: ' + durante + ' · 1 min tras mirarlo: ' + k.toFixed(2) + ' de ' + real(61).toFixed(2) + ' km · al terminar: ' + fin.toFixed(2) + ' de ' + real(70).toFixed(2) + ' km' + (nPos - nota.e.nPos > 4 ? ' · EL PASEO TERMINADO HA VUELTO A EMPEZAR' : '') + '\n')
 process.exit(bien ? 0 : 1)

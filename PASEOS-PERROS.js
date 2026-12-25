@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "165"
+const VERSION_APP = "166"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -174,13 +174,66 @@ const HIST_PET = [], HIST_PRIO = []
 let VIVO_ON = false
 let EN_MARCHA = false // v113: algún collar se está moviendo ahora (se actualiza cada 2 min en vez de cada 5)
 let PAUSA_CMD = 0 // v80: al pulsar luz o sonido, el directo deja de preguntar unos segundos para que la orden pase la primera
-async function turno(prio) {
+// v166: UNA SOLA FILA. Tractive corta si le llegan dos preguntas pegadas (los dos collares a la vez): uno de los dos salía siempre cortado,
+// el modo en vivo no se encendía y el paseo se quedaba a 0,00. Ahora nunca van dos juntas: al menos 2,5 s entre una y otra
+// (más si Tractive no aguanta eso: ver limites()) y en el directo como mucho 12 por minuto. Luz y sonido se cuelan los primeros.
+const SEPARA_MS = 2500, TOPE_DIRECTO = 12
+// v166 (idea de David): Tractive no publica su límite, así que la app lo APRENDE. Guarda dos cosas en limites_tractive.json:
+// la separación entre preguntas (sep) y cuántas por minuto (tope). En cada corte mira qué lo ha causado: si iban pegadas, separa más
+// (medio segundo; un segundo si corta varias veces seguidas); si iban separadas pero eran muchas en el último minuto, baja el tope.
+// Tras 100 seguidas sin cortes afina hacia el valor que falló, por mitades, hasta quedarse a 0,5 s o a 1 pregunta: ese es el límite.
+// Un corte sin explicación (p. ej. lo gastó la app de Tractive) no enseña nada. Nunca baja de 2,5 s ni sube de 24 por minuto.
+const F_LIMITES = () => fm.joinPath(DIR, "limites_tractive.json"), PET_T = []
+let LIM_C = null
+function limites() {
+  if (LIM_C) return LIM_C
+  const o = leerJSON(F_LIMITES(), null) || {}, n = (v, d, a, b) => typeof v === "number" && isFinite(v) ? Math.min(b, Math.max(a, v)) : d
+  LIM_C = { sep: n(o.sep, SEPARA_MS, SEPARA_MS, 15000), sepMalo: n(o.sepMalo, 0, 0, 15000), tope: n(o.tope, 24, 5, 24), topeMalo: n(o.topeMalo, 0, 0, 30), bien: o.bien || 0, seguidos: o.seguidos || 0, cortes: o.cortes || 0, t: o.t || 0 }
+  if (LIM_C.t && Date.now() - LIM_C.t > 30 * 86400000) { LIM_C.sepMalo = 0; LIM_C.topeMalo = 0; LIM_C.t = 0 } // al mes, lo que falló deja de contar por si Tractive ha cambiado
+  return LIM_C
+}
+function aprenderLimite(corte) {
+  const L = limites()
+  if (!corte) {
+    L.bien++
+    if (L.bien >= 20) L.seguidos = 0
+    if (L.bien % 100 === 0) {
+      // solo se afina si queda hueco entre lo que falló y lo que va bien
+      if (L.sepMalo && L.sep - L.sepMalo > 500) { L.sep = Math.max(SEPARA_MS, Math.round((L.sep + L.sepMalo) / 2)); traza("Límite de Tractive: pruebo cada " + (L.sep / 1000).toFixed(2) + " s") }
+      else if (L.topeMalo && L.topeMalo - L.tope > 1) { L.tope++; traza("Límite de Tractive: pruebo " + L.tope + " por minuto") }
+      else if (L.bien % 1000 === 0 && L.tope < TOPE_DIRECTO) { L.tope++; traza("Límite de Tractive: mil preguntas sin cortes, pruebo " + L.tope + " por minuto") } // por si aquel corte lo causó otra cosa
+    }
+    if (L.bien % 20 === 0) guardarJSON(F_LIMITES(), L)
+    return
+  }
+  const ah = Date.now(), T = PET_T.filter(t => t > ah - 62000), k = T.length, dt = k > 1 ? T[k - 1] - T[k - 2] : 1e9
+  L.bien = 0; L.cortes++
+  if (dt <= L.sep * 1.25 && k <= 5 || dt < L.sep * 0.9) { L.seguidos++; L.sepMalo = Math.max(L.sepMalo, Math.min(dt, L.sep)); L.sep = Math.min(15000, Math.max(L.sep, L.sepMalo) + (L.seguidos > 2 ? 1000 : 500)); L.t = ah }
+  else if (k > 5) { L.seguidos++; L.topeMalo = L.topeMalo ? Math.min(L.topeMalo, k) : k; L.tope = Math.max(5, Math.min(L.tope, k - 1)); L.t = ah }
+  guardarJSON(F_LIMITES(), L)
+  traza("Límite de Tractive: corte con " + k + " en el último minuto y " + (dt / 1000).toFixed(1) + " s desde la anterior → cada " + (L.sep / 1000).toFixed(1) + " s, " + L.tope + " por minuto")
+}
+let proxPet = 0, ultPet = 0, cortePet = 0
+async function hueco(ya) {
+  if (ya) { const t = Math.max(Date.now(), ultPet + 1000); ultPet = t; PET_T.push(t); proxPet = Math.max(proxPet, t + limites().sep); if (t > Date.now()) await esperar(t - Date.now()); return }
+  for (;;) {
+    const L = limites(), m = Date.now() - 60000; while (PET_T.length && PET_T[0] < m) PET_T.shift()
+    if (L.topeMalo && PET_T.length >= L.tope) { await esperar(Math.min(5000, PET_T[0] - m + 50)); if (CANCELADO) throw new Error("cancelado"); continue } // ya se sabe cuántas por minuto aguanta: no se pasa de ahí
+    const sep = L.sep, t = Math.max(Date.now(), proxPet, cortePet)
+    proxPet = t + sep
+    if (t > Date.now()) await esperar(t - Date.now())
+    if (CANCELADO) throw new Error("cancelado")
+    if (Date.now() >= cortePet) break // si mientras esperaba ha habido un corte, vuelve a la fila
+  }
+  ultPet = Date.now(); PET_T.push(ultPet)
+}
+async function turno(prio, ya) {
   if (CANCELADO) throw new Error("cancelado")
   if (!prio) pausaSiDirecto()
   // Dos carriles con su propio límite por minuto: el directo y los botones (luz, sonido…) no esperan a que
   // termine la actualización de fondo (antes contaban juntos y al empezar el paseo había que esperar casi un minuto)
-  const H = prio ? HIST_PRIO : HIST_PET, lim = prio ? Math.round(30 / ritmo()) : (VIVO_ON ? 4 : Math.round(50 / ritmo()))
-  for (let k = 0; k < 60; k++) {
+  const H = prio ? HIST_PRIO : HIST_PET, lim = prio ? Math.min(limites().tope, VIVO_ON ? TOPE_DIRECTO : 20) : (VIVO_ON ? 4 : limites().tope)
+  for (let k = 0; k < 60 && !ya; k++) {
     const ahora = Date.now()
     while (H.length && H[0] < ahora - 60000) H.shift()
     if (H.length < lim) break
@@ -188,14 +241,17 @@ async function turno(prio) {
     if (CANCELADO) throw new Error("cancelado")
   }
   H.push(Date.now())
-  if (prio) return // el directo y los botones van por su carril, sin esperar a la fila general
+  if (prio) return hueco(ya) // el directo y los botones van por su carril, sin esperar a la fila general
   // Con el directo puesto, lo demás va más despacio para dejarle sitio
   const pausa = VIVO_ON ? Math.max(AJUSTES.pausaPeticionesMs, 10000) : AJUSTES.pausaPeticionesMs
   const t = Math.max(Date.now(), proximoTurno)
   proximoTurno = t + pausa
   if (t > Date.now()) await esperar(t - Date.now())
+  pausaSiDirecto()
+  await hueco()
 }
 function errorLimite(req) {
+  cortePet = Date.now() + 8000 // lo que estuviera en la fila también espera
   const e = new Error("Tractive pide esperar (demasiadas peticiones)")
   e.limite = true
   try {
@@ -209,6 +265,7 @@ function errorLimite(req) {
 let PETS = null
 let SIN_RESP = 0
 function contarPeticion(corte) {
+  if (corte || Date.now() - SIN_RESP > 50) { try { aprenderLimite(!!corte) } catch (e) {} }
   try {
     const hoy = isoDia(new Date())
     if (!PETS || PETS.dia !== hoy) { PETS = leerJSON(F_PETS, null); if (!PETS || PETS.dia !== hoy) PETS = { dia: hoy, n: 0, cortes: 0, ayer: PETS && PETS.dia ? { n: PETS.n, cortes: PETS.cortes } : null } }
@@ -216,11 +273,11 @@ function contarPeticion(corte) {
     if (corte || PETS.n % 10 === 0) guardarJSON(F_PETS, PETS)
   } catch (e) {}
 }
-function petsHoy() { try { const hoy = isoDia(new Date()); const p = PETS && PETS.dia === hoy ? PETS : leerJSON(F_PETS, null); return p && p.dia === hoy ? { n: p.n, cortes: p.cortes, ayer: p.ayer || null } : { n: 0, cortes: 0 } } catch (e) { return null } }
+function petsHoy() { try { const hoy = isoDia(new Date()); const p = PETS && PETS.dia === hoy ? PETS : leerJSON(F_PETS, null); return p && p.dia === hoy ? { n: p.n, cortes: p.cortes, ayer: p.ayer || null, lim: limites() } : { n: 0, cortes: 0 } } catch (e) { return null } }
 async function get(ruta, tok, prio) {
   // Solo va por el carril rápido lo que lo pide (directo, botones, login). Antes, con el directo puesto, también se colaba
   // la descarga del historial (todas las «positions») y le quitaba los turnos al directo
-  await turno(prio || /\/command\//.test(ruta))
+  await turno(prio || /\/command\//.test(ruta), /\/command\/(led|buzzer)/.test(ruta))
   const req = new Request(API + ruta)
   req.headers = { "X-Tractive-Client": CLIENTE, "Authorization": "Bearer " + tok.access_token }
   req.timeoutInterval = 30 // si Tractive no contesta en 30 s, se corta en vez de quedarse colgado
@@ -375,13 +432,8 @@ function aligerar(datos) {
 // Si Tractive dice cuánto esperar (Retry-After), se le hace caso. Los fallos de hace más de 1 h no cuentan.
 const MAX_BLOQUEO_MS = 10 * 60000
 let TENSO_C = null
-// v78: RITMO APRENDIDO. La app aprende cuántas peticiones aguanta Tractive con tu cuenta: cada vez que corta,
-// apunta que hay que ir un 25 % más despacio (hasta 3 veces más lento); cada media hora de directo sin cortes,
-// vuelve a acelerar un 10 % (nunca más rápido que lo normal). Se guarda en el iPhone y se recuerda para siempre.
-const F_RITMO = fm.joinPath(DIR, "ritmo.json")
-let RITMO_C = null
-function ritmo() { if (RITMO_C && Date.now() - RITMO_C.t < 30000) return RITMO_C.f; let f = 1; try { f = (leerJSON(F_RITMO, {}) || {}).f || 1 } catch (e) {} f = Math.min(3, Math.max(1, f)); RITMO_C = { t: Date.now(), f }; return f }
-function ritmoCambiar(x, por) { try { const o = leerJSON(F_RITMO, {}) || {}; const a = Math.min(3, Math.max(1, o.f || 1)); o.f = +Math.min(3, Math.max(1, a * x)).toFixed(3); o.t = Date.now(); o.h = (o.h || []).concat([{ t: Date.now(), f: o.f, por }]).slice(-30); guardarJSON(F_RITMO, o); RITMO_C = null; if (o.f !== a) traza("Ritmo aprendido: " + a.toFixed(2) + " → " + o.f.toFixed(2) + " (" + por + ")") } catch (e) {} }
+// v166: sale de lo aprendido en limites(): 1 = lo normal del directo; más = se pregunta menos veces, para que quepa todo (también el modo en vivo)
+function ritmo() { const L = limites(); return Math.min(3, Math.max(1, TOPE_DIRECTO / L.tope, L.sep / 5000)) }
 function tractiveTenso() { if (TENSO_C && Date.now() - TENSO_C.t < 10000) return TENSO_C.v; let v = false; try { const s = leerJSON(F_SYNC, {}); v = !!(s.t429 && Date.now() - s.t429 < 20 * 60000) } catch (e) {} TENSO_C = { t: Date.now(), v }; return v }
 function bloqueado() {
   const s = leerJSON(F_SYNC, {})
@@ -395,7 +447,6 @@ function anotarLimite(e) {
   s.fallos = (s.fallos || 0) + 1
   const min = [1, 2, 5, 10][Math.min(s.fallos, 4) - 1]
   s.tFallo = Date.now(); s.t429 = Date.now(); TENSO_C = null; s.retryAfter = e.espera || 0
-  ritmoCambiar(1.1, "Tractive cortó al actualizar")
   s.bloqueadoHasta = Date.now() + Math.max(min * 60000, (e.espera || 0) * 1000)
   guardarJSON(F_SYNC, s)
   return s.bloqueadoHasta
@@ -3042,15 +3093,23 @@ async function estadoCollares(tok, lista) {
 }
 
 // ------------------------- EN DIRECTO -------------------------
-async function vivoComando(tok, lista, on) {
+const LIVE_T = {} // v166: cuándo recibió cada collar la orden del modo en vivo
+function estVivo(id) { const c = ((leerJSON(F_ESTC, {}) || {})[id] || {}).h; return { live: Date.now() - (LIVE_T[id] || 0) < 300000, ahorro: !!(c && c.power_saving_zone_id), bateria: c ? c.battery_level : undefined } }
+// v166: de uno en uno (antes los dos a la vez, con 4 preguntas de golpe). Si Tractive corta a medias, el que ya lo tiene no se repite: solo se pide el que falta.
+async function vivoComando(tok, lista, on, soloFaltan) {
   const est = {}
-  // Los dos collares a la vez: el modo en vivo se enciende antes
-  await Promise.all(lista.map(async p => {
-    const e = { live: false, ahorro: false }
-    try { const t0 = Date.now(), o = await get("/tracker/" + p.id + "/command/live_tracking/" + (on ? "on" : "off"), tok, true); if (o == null && SIN_RESP >= t0) throw new Error("Tractive no contesta"); e.live = true } /* v156: sin respuesta, el modo en vivo NO está puesto */ catch (er) { if (er.auth || er.limite) throw er; e.error = er.message }
-    if (on) { try { const h = await get("/device_hw_report/" + p.id, tok, true); e.ahorro = !!(h && h.power_saving_zone_id); if (h) { e.bateria = h.battery_level } } catch (er) {} }
-    est[p.id] = e
-  }))
+  for (const p of lista) {
+    const e = est[p.id] = estVivo(p.id)
+    if (on && soloFaltan && Date.now() - (LIVE_T[p.id] || 0) < 60000) { e.live = true; continue }
+    e.live = false
+    try { const t0 = Date.now(), o = await get("/tracker/" + p.id + "/command/live_tracking/" + (on ? "on" : "off"), tok, true); if (o == null && SIN_RESP >= t0) throw new Error("Tractive no contesta"); e.live = true; LIVE_T[p.id] = on ? Date.now() : 0 } /* v156: sin respuesta, el modo en vivo NO está puesto */ catch (er) { if (er.auth || er.limite) throw er; e.error = er.message }
+  }
+  // La batería y la zona de ahorro no corren prisa: solo si lo guardado tiene más de 10 min y Tractive no está cortando
+  if (on && !tractiveTenso()) for (const p of lista) {
+    const EC = leerJSON(F_ESTC, {}) || {}, ec = EC[p.id]
+    if (ec && Date.now() - ec.t < 600000) continue
+    try { const h = await get("/device_hw_report/" + p.id, tok, true); if (h) { est[p.id].ahorro = !!h.power_saving_zone_id; est[p.id].bateria = h.battery_level; EC[p.id] = { t: Date.now(), d: ec ? ec.d : null, h: { battery_level: h.battery_level, battery_state: h.battery_state, time: h.time, power_saving_zone_id: h.power_saving_zone_id || null } }; guardarJSON(F_ESTC, EC) } } catch (er) { break }
+  }
   return est
 }
 // v117: un collar «congelado» en el directo: en los últimos 4 min no se aleja más de 25 m mientras el otro, que ha pasado
@@ -3068,12 +3127,22 @@ function congeladoVivo(rA, rB, ahoraS) {
   const juntos = (rB || []).some(q => q.time >= desde && distanciaKm(a.u.latlong, q.latlong) * 1000 <= 150)
   return { a, b, congelado: juntos && a.max <= 25 && b.max >= 150 && b.rec >= 150 }
 }
+let ORDEN_V = 0
 async function vivoDatos(tok, lista, inicio, rastro, sinPedir, pausas, hasta) {
   const res = [], finD = hasta || Date.now() // v159: al terminar, solo hasta que se tocó «terminar» (los reintentos tras un corte llegan minutos después: se colaban el coche o la vuelta)
   res.fallos = {} // v154: collares cuyo recorrido no se pudo bajar (antes el fallo se callaba y salía 0,00 km)
   // Se piden las posiciones de los dos collares a la vez
   // v54: con «sinPedir» no se pregunta a Tractive: se cuenta con lo ya recogido (así se puede recalcular cada pocos segundos sin gastar peticiones)
-  const todasPts = sinPedir ? lista.map(() => []) : await Promise.all(lista.map(p => posiciones(tok, p.id, inicio - 60000, finD, true).then(l => l.filter(puntoValido)).catch(e => { if (e.auth || e.limite) throw e; res.fallos[p.id] = e.message; return [] })))
+  // v166: un collar detrás de otro (empezando cada vez por uno distinto); si Tractive corta al segundo, lo del primero ya vale
+  const todasPts = lista.map(() => [])
+  if (!sinPedir) {
+    const orden = lista.map((_, i) => i); if (ORDEN_V++ % 2) orden.reverse()
+    for (const i of orden) {
+      const p = lista[i]
+      if (res.limite) { res.fallos[p.id] = "Tractive pide esperar"; continue }
+      try { todasPts[i] = (await posiciones(tok, p.id, inicio - 60000, finD, true)).filter(puntoValido) } catch (e) { if (e.auth) throw e; res.fallos[p.id] = e.message; if (e.limite) res.limite = e }
+    }
+  }
   for (let ip = 0; ip < lista.length; ip++) {
     const p = lista[ip]
     let pts = todasPts[ip]
@@ -3087,7 +3156,7 @@ async function vivoDatos(tok, lista, inicio, rastro, sinPedir, pausas, hasta) {
     // v119: lo de los ratos en pausa no cuenta (café, esperar…): se quita para los km del directo
     if (pausas && pausas.length) pts = pts.filter(q => !pausas.some(z => q.time * 1000 > z[0] && q.time * 1000 < z[1]))
     // v54: lo bajado del historial se guarda en el rastro, para que los recálculos rápidos lo sigan contando
-    if (rastro && !sinPedir && pts.length) rastro[p.id] = pts.slice()
+    if (rastro && !sinPedir && !res.fallos[p.id] && pts.length) rastro[p.id] = pts.slice()
     const actual = r.length ? r[r.length - 1] : null
     const todos = pts.length >= 2 ? analizar(pts, 800) : [], ok = todos.filter(t => t.estado === "ok")
     let km = ok.reduce((a, t) => a + t.km, 0), mov = ok.reduce((a, t) => a + t.mov, 0), maxO = 0, pasosO = []
@@ -6237,7 +6306,7 @@ function textoCopia() {
   var dias = (Date.now() - t) / 86400000;
   return { txt: '💾 Copia en iCloud: <b>' + haceTxt(t / 1000) + '</b> ' + (dias > 3 ? '⚠️' : '✅') + (dias > 3 ? ' · hace días que no se copia: abre Más › Ajustes › Copia de seguridad y toca «Probar»' : '') + (K.faltan ? ' · historial antiguo: quedan ' + K.faltan + ' archivos, va solo' : ''), vieja: dias > 3, dias: dias, t: t };
 }
-function pintarCopiaLin() { try { var e = $('copiaLin'); if (!e) return; var P = AHORA && AHORA.pets; e.innerHTML = textoCopia().txt + (P ? '<br>📡 Preguntas a Tractive hoy: <b>' + P.n + '</b> · ' + (P.cortes ? '⚠️ <b>' + P.cortes + (P.cortes === 1 ? ' corte' : ' cortes') + '</b> por pedir demasiado' : 'sin cortes ✅') + (P.ayer ? ' · ayer ' + P.ayer.n + (P.ayer.cortes ? ' (' + P.ayer.cortes + ' cortes)' : '') : '') : ''); } catch (e) {} }
+function pintarCopiaLin() { try { var e = $('copiaLin'); if (!e) return; var P = AHORA && AHORA.pets; e.innerHTML = textoCopia().txt + (P ? '<br>📡 Preguntas a Tractive hoy: <b>' + P.n + '</b> · ' + (P.cortes ? '⚠️ <b>' + P.cortes + (P.cortes === 1 ? ' corte' : ' cortes') + '</b> por pedir demasiado' : 'sin cortes ✅') + (P.ayer ? ' · ayer ' + P.ayer.n + (P.ayer.cortes ? ' (' + P.ayer.cortes + ' cortes)' : '') : '') + (P.lim ? '<br>🧠 Límite aprendido: una pregunta cada <b>' + fmt(P.lim.sep / 1000, 1) + ' s</b>, como mucho <b>' + Math.min(12, P.lim.tope) + ' por minuto</b> en el paseo' : '') : ''); } catch (e) {} }
 function batBajas() { return ((AHORA && AHORA.collares) || []).filter(function (x) { return PERROS[x.id] && x.bateria != null && x.bateria <= 35 && !x.cargando; }).map(function (x) { return nomC(PERROS[x.id]) + ' al ' + x.bateria + ' %'; }); }
 function kmEstimado(l) { return l.reduce(function (s, x) { var seg = x.n > 1 ? (x.fin - x.inicio) / x.n : 999; return s + x.km / factorEst(seg); }, 0); }
 function pintarPerrosDia(r) {
@@ -8865,7 +8934,7 @@ function pintarCompacto(d) {
 function motivoVivo(id, u, sinSenal) {
   var e = (VIVO.est || {})[id];
   if (e && e.ahorro && (!u || Date.now() / 1000 - u.t > 60)) return 'en casa (ahorro)';
-  if (e && !e.live) return 'sin directo';
+  if (e && !e.live && (!u || Date.now() / 1000 - u.t > 60)) return 'falta encender su modo en vivo';
   if (VIVO.diag && VIVO.diag.sinRed) return 'tu móvil no llega a Tractive';
   if (!u) return VIVO.inicio && Date.now() - (VIVO.abierto || VIVO.inicio) > 120000 ? 'sin datos del collar' : 'esperando…';
   if (u.t * 1000 < VIVO.inicio - 30000) { var mn = Math.round((Date.now() / 1000 - u.t) / 60); return 'esperando · última de hace ' + (mn < 60 ? mn + ' min' : Math.round(mn / 60) + ' h'); }
@@ -14838,7 +14907,7 @@ async function principal() {
         // Al entrar en Directo se despiertan ya los collares (tardan en encender el GPS): al pulsar «empezar» ya van mandando
         if (!vivo && !VIVO_ON && Date.now() - ultPre > 240000 && !bloqueado()) {
           ultPre = Date.now()
-          ;(async () => { try { const tk = await login(), l = await perrosCache(tk); await vivoComando(tk, l, true); traza("Collares despertados al entrar en Directo") } catch (e) { ultPre = 0 } })()
+          ;(async () => { try { const tk = await login(), l = await perrosCache(tk); await vivoComando(tk, l, true, true); traza("Collares despertados al entrar en Directo") } catch (e) { ultPre = 0 } })()
         }
       }
       else if (m.tipo === "vivoPausa") { if (vivo) { if (m.on) { vivo.pausa = Date.now(); traza("Directo en pausa") } else if (vivo.pausa) { (vivo.pausas = vivo.pausas || []).push([vivo.pausa, Date.now()]); vivo.pausa = 0; vivo.liveOn = 0; ultVivo = 0; ultRapido = 0; traza("Directo: sigue tras la pausa") } } }
@@ -15057,7 +15126,7 @@ async function principal() {
       else if (m.tipo === "pdf") await prepararPdf(m)
       else if (m.tipo === "pdfListo") await guardarPdf(m)
       else if (m.tipo === "vivoYa" && vivo) {
-        try { const tk = await login(); const ev = await vivoComando(tk, await perrosCache(tk), true); if (abierto) await js("vivoEstado(" + JSON.stringify(ev) + ")") } catch (e) {}
+        try { const tk = await login(); const ev = await vivoComando(tk, await perrosCache(tk), true, true); if (abierto) await js("vivoEstado(" + JSON.stringify(ev) + ")") } catch (e) {}
         ultVivo = 0; ultRapido = 0 // la siguiente vuelta pide todo: posición de los collares, recorrido y tu ubicación
       }
     }
@@ -15423,14 +15492,16 @@ async function principal() {
   async function mandarDiag() { if (abierto && vivo) await js("vivoDiag(" + JSON.stringify(Object.assign({}, diagV, { pausa: pausaVivo > Date.now() ? pausaVivo : 0, bloqueo: bloqueado() })) + ")") }
   // Tras un 429 se espera cada vez más (30 s, 1, 2, 4 y hasta 5 min): si se reintenta siempre a los 30 s, Tractive no levanta nunca el bloqueo
   async function limiteVivo(e) {
-    fallosVivo++; if (vivo) vivo.cortes = (vivo.cortes || 0) + 1
+    fallosVivo++; if (vivo) { vivo.cortes = (vivo.cortes || 0) + 1; vivo.ultCorte = Date.now() }
     try { const s0 = leerJSON(F_SYNC, {}) || {}; s0.t429 = Date.now(); guardarJSON(F_SYNC, s0); TENSO_C = null } catch (x) {}
-    ritmoCambiar(1.25, "Tractive cortó en el directo") // v75: el resto del directo va más despacio un rato
     const ms = Math.min(120000, 30000 * Math.pow(2, Math.min(fallosVivo, 5) - 1)) // v158: 30 s, 1 y 2 min (si Tractive dice cuánto esperar, se le hace caso)
     pausaVivo = Date.now() + Math.max(ms, (e.espera || 0) * 1000)
     traza("Directo: Tractive corta (" + fallosVivo + "), espera " + Math.round((pausaVivo - Date.now()) / 1000) + " s")
-    if (vivo) { vivo.tras429 = true; vivo.ritmoT = 0 } // v77: al volver se prueba primero solo la posición; el modo en vivo se renueva a su hora (antes se reenviaba de golpe y Tractive volvía a cortar)
-    if (abierto) await js("vivoAviso(" + JSON.stringify("⏳ Tractive pide ir más despacio · vuelvo a probar a las " + horaCorta(pausaVivo) + " (intento " + fallosVivo + ")") + ")")
+    if (vivo) { vivo.tras429 = true } // v77: al volver se prueba primero solo la posición; el modo en vivo se renueva a su hora (antes se reenviaba de golpe y Tractive volvía a cortar)
+    if (!abierto) return
+    const est = {}; for (const p of (leerJSON(F_PERROS, {}) || {}).lista || []) est[p.id] = estVivo(p.id)
+    await js("vivoEstado(" + JSON.stringify(est) + ")") // v166: se ve en cada perro si aún le falta el modo en vivo
+    await js("vivoAviso(" + JSON.stringify("⏳ Tractive pide ir más despacio · vuelvo a probar en " + Math.round((pausaVivo - Date.now()) / 1000) + " s (intento " + fallosVivo + "). Lo que anden mientras tanto se recupera después.") + ")")
   }
   // v117: «a Choco no lo cuenta desde 0,38»: su collar seguía mandando posiciones con hora nueva pero SIEMPRE en el
   // mismo sitio (sin GPS: wifi, antena o zona de ahorro) mientras Moa avanzaba a su lado. Sus km no subían y nadie avisaba.
@@ -15508,8 +15579,12 @@ async function principal() {
     const V = vivo // v121: si el directo se cierra mientras se espera a Tractive, vivo pasa a null: no seguir con él
     try {
       const tk = await login(), lista = await perrosCache(tk), out = []
-      // Los dos collares a la vez (antes uno detrás de otro)
-      const qs = await Promise.all(lista.map(p => get("/device_pos_report/" + p.id, tk, true).catch(e => { if (e.auth || e.limite) throw e; diagV.err = "Posición de " + p.nombre + ": " + e.message; return null })))
+      const qs = lista.map(() => null), orden = lista.map((_, i) => i); let corte = null
+      if (V.vuelta = !V.vuelta) orden.reverse()
+      for (const i of orden) { // v166: uno detrás de otro
+        try { qs[i] = await get("/device_pos_report/" + lista[i].id, tk, true) } catch (e) { if (e.auth) throw e; if (e.limite) { corte = e; break } diagV.err = "Posición de " + lista[i].nombre + ": " + e.message }
+        if (vivo !== V || G !== genVivo) return
+      }
       if (vivo !== V || G !== genVivo) return
       for (let ip = 0; ip < lista.length; ip++) {
         const p = lista[ip], q = qs[ip]
@@ -15521,14 +15596,14 @@ async function principal() {
       }
       if (abierto && out.length) await js("ponerPos(" + JSON.stringify(out) + ")")
       if (vivo !== V) return
+      if (corte) throw corte // lo del otro collar ya está apuntado
       // v133: si Tractive no contesta, se dice (antes parecía que todo iba bien y solo ponía «esperando…»)
       if (qs.some(q => !q) && Date.now() - SIN_RESP < 15000) diagV.err = "No llego a Tractive (sin cobertura en el móvil o Tractive no contesta). Sigo intentándolo."
       try { await vigilarArranque(tk, lista, out) } catch (e) {}
       if (vivo !== V) return
-      diagV.tPos = Date.now(); fallosVivo = 0; vivo.tras429 = false
+      diagV.tPos = Date.now(); if (Date.now() - (vivo.ultCorte || 0) > 180000) fallosVivo = 0; vivo.tras429 = false // v166: la cuenta de cortes no vuelve a cero por una sola respuesta buena (salía siempre «intento 1»)
       diagV.sinRed = qs.every(q => !q) && Date.now() - SIN_RESP < 60000 ? (diagV.sinRed || Date.now()) : 0 // v154: el que no llega es el móvil, no el collar
       if (!qs.some(q => !q) && /^No llego a Tractive/.test(diagV.err)) diagV.err = ""
-      if (!vivo.ritmoT) vivo.ritmoT = Date.now(); if (Date.now() - vivo.ritmoT > 1800000) { vivo.ritmoT = Date.now(); if (!tractiveTenso()) ritmoCambiar(0.9, "media hora sin cortes") }
       // Si los collares llevan 90 s sin mandar posiciones nuevas, se les vuelve a pedir el modo en vivo
       // (antes solo una vez al principio; si se les caía a mitad del paseo, ya no se recuperaba)
       // v117: el silencio se mira por collar: antes bastaba con que UNO mandara posiciones para no reintentar el del otro
@@ -15559,7 +15634,7 @@ async function principal() {
     // Tractive apaga el modo en vivo pasado un rato: se le vuelve a pedir cada 4 min mientras dure el paseo
     if (!vivo.tras429 && Date.now() - (vivo.liveOn || 0) > 240000) {
       try {
-        const tk = await login(); const ev = await vivoComando(tk, await perrosCache(tk), true); if (abierto) await js("vivoEstado(" + JSON.stringify(ev) + ")")
+        const tk = await login(); const ev = await vivoComando(tk, await perrosCache(tk), true, true); if (abierto) await js("vivoEstado(" + JSON.stringify(ev) + ")")
         V.liveOn = Date.now() - (Object.keys(ev).some(k => !ev[k].live) ? 210000 : 0) // v156: si algún collar no recibió la orden, otra vez a los 30 s (antes, 4 min)
       } catch (e) {
         if (e.limite) { await limiteVivo(e); if (G === genVivo) vivoEnCurso = false; return }
@@ -15570,7 +15645,7 @@ async function principal() {
     if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // en paralelo: antes cada recogida esperaba hasta 8 s al GPS del móvil
     try {
       const tk = await login(), lista = await perrosCache(tk)
-      const pedir = final || (!vivo.tras429 && Date.now() - (vivo.ultPedido || 0) > (vivo.fallo ? 15000 * ritmo() : (tractiveTenso() ? 90000 : 50000) * ritmo() * (vivo.todosQuietos ? 2 : 1))) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
+      const pedir = final || (!vivo.tras429 && Date.now() - (vivo.ultPedido || 0) > (vivo.fallo ? 20000 * ritmo() : Math.min(100000, 60000 * ritmo()) * (vivo.todosQuietos ? 2 : 1))) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
       if (final && vivo.pausa) { (vivo.pausas = vivo.pausas || []).push([vivo.pausa, Date.now()]); vivo.pausa = 0 }
       const d = await vivoDatos(tk, lista, vivo.inicio, vivo.rastro, !pedir, vivo.pausas, final ? vivo.finT : 0)
       if (vivo !== V || G !== genVivo) return // el paseo ya se cerró (o es otro), o el vigilante soltó esta recogida (v157): estos datos ya no valen
@@ -15583,7 +15658,7 @@ async function principal() {
         vivo.fallo = mal.length > 0
       }
       noBajar(vivo, d)
-      if (final) V.finOk = true
+      if (final && !d.limite) V.finOk = true
       if (pedir || V.tras429) diagnosticoCero(V, d, tk, lista, final).catch(() => {}) // v158: también con Tractive cortando (antes justo entonces no avisaba)
       if (final || Date.now() - (vivo.rastroT || 0) > 15000) guardarRastro(vivo)
       vivo.ultD = d
@@ -15596,7 +15671,8 @@ async function principal() {
         const u0 = leerUsr(), nomP = p => p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase()
         escribirDirecto({ por: u0.yoNombre || "Alguien", inicio: vivo.inicio, t: Date.now(), yo: ultYo, perros: d.map(x => { const p = lista.find(q => q.id === x.id); return { n: p ? nomP(p) : "", km: +(x.km || 0).toFixed(2), lat: x.ultimo ? x.ultimo.lat : null, lon: x.ultimo ? x.ultimo.lon : null } }) })
       }
-      diagV.tDatos = Date.now(); if (pedir) { fallosVivo = 0; vivo.tras429 = false } // v158: solo si de verdad se ha preguntado a Tractive
+      diagV.tDatos = Date.now(); if (pedir && !d.limite) { if (Date.now() - (vivo.ultCorte || 0) > 180000) fallosVivo = 0; vivo.tras429 = false } // v158: solo si de verdad se ha preguntado a Tractive
+      if (d.limite) throw d.limite // v166: lo del collar que sí contestó ya está contado
     } catch (e) {
       diagV.err = e.limite ? "Tractive pide ir más despacio" : e.auth ? "Sesión caducada, vuelvo a entrar" : "Recorrido: " + e.message
       anotarError(e.limite ? "Directo · recorrido (límite de Tractive)" : "Directo · recorrido", e)
@@ -15670,9 +15746,9 @@ async function principal() {
       const r = V.rastro[p.id] || [], sen = {}; for (const q of r) { const k = q.sensor_used || "GPS"; sen[k] = (sen[k] || 0) + 1 }
       const hace = t => t ? Math.round((Date.now() / 1000 - t) / 60) + " min" : "nunca"
       partes.push(nomBonito(p.nombre) + ": " + r.length + " posiciones (" + (Object.keys(sen).map(k => k + " " + sen[k]).join(", ") || "ninguna") + "), última hace " + hace(r.length ? r[r.length - 1].time : 0) +
-        ", collar conectó hace " + hace(h && h.time) + ", batería " + (h && h.battery_level != null ? h.battery_level + " %" : "?") + (h && h.power_saving_zone_id ? ", en ahorro" : "") + (d.fallos[p.id] ? ", recorrido sin bajar" : ""))
+        ", collar conectó hace " + hace(h && h.time) + ", modo en vivo " + (LIVE_T[p.id] ? "hace " + Math.round((Date.now() - LIVE_T[p.id]) / 60000) + " min" : "SIN PONER") + ", batería " + (h && h.battery_level != null ? h.battery_level + " %" : "?") + (h && h.power_saving_zone_id ? ", en ahorro" : "") + (d.fallos[p.id] ? ", recorrido sin bajar" : ""))
     }
-    anotarError("Directo · a cero" + (final ? " al terminar" : ""), new Error(min + " min · reintentos " + (V.reintentos || 0) + " · cortes " + (V.cortes || 0) + (V.tras429 ? " · Tractive cortando" : "") + " · app dormida " + Math.round((V.dormido || 0) / 60000) + " min" + (V.reabierto ? " · app reabierta" : "") + " · " + partes.join(" / ")))
+    anotarError("Directo · a cero" + (final ? " al terminar" : ""), new Error(min + " min · reintentos " + (V.reintentos || 0) + " · cortes " + (V.cortes || 0) + " · límite aprendido " + (limites().sep / 1000).toFixed(1) + " s y " + limites().tope + "/min" + (V.tras429 ? " · Tractive cortando" : "") + " · app dormida " + Math.round((V.dormido || 0) / 60000) + " min" + (V.reabierto ? " · app reabierta" : "") + " · " + partes.join(" / ")))
     await enviarErroresGH(true, true)
   }
   let cadenaVivo = Promise.resolve()
@@ -15690,7 +15766,7 @@ async function principal() {
       if (on) {
         if (!inicio || Date.now() - inicio < 120000) { try { const u0 = leerUsr(); if (u0.yoNombre) sincCompartido([{ t: Date.now(), por: u0.yoNombre, txt: u0.yoNombre + " ha empezado un paseo con " + lista.map(p => p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase()).join(" y "), det: "Está en directo ahora mismo" }]).catch(() => {}) } catch (e) {} }
         if (!vivo) vivo = vivoNuevo(inicio)
-        VIVO_ON = true; { const a = leerJSON(F_VIVO, null); if (!(a && a.inicio === vivo.inicio && a.perros)) guardarJSON(F_VIVO, { inicio: vivo.inicio }) }; try { marcarDirecto(true, vivo.inicio) } catch (e) {} ultVivo = 0; ultRapido = 0; const ev = await vivoComando(tk, lista, true); if (vivo && Object.keys(ev).some(k => !ev[k].live)) vivo.liveOn = Date.now() - 210000; await js("vivoEstado(" + JSON.stringify(ev) + ")")
+        VIVO_ON = true; { const a = leerJSON(F_VIVO, null); if (!(a && a.inicio === vivo.inicio && a.perros)) guardarJSON(F_VIVO, { inicio: vivo.inicio }) }; try { marcarDirecto(true, vivo.inicio) } catch (e) {} ultVivo = 0; ultRapido = 0; const ev = await vivoComando(tk, lista, true, true); if (vivo && Object.keys(ev).some(k => !ev[k].live)) vivo.liveOn = Date.now() - 210000; await js("vivoEstado(" + JSON.stringify(ev) + ")")
         traza("Directo encendido")
         luzAuto().catch(e => anotarError("Luces", e)) }
       else if (vivo) { vivo.terminando = true; while (vivoEnCurso) await esperar(200); await tickVivo(true); for (let i = 0; i < 3 && vivo && (vivo.fallo || !vivo.finOk); i++) { await esperar(Math.min(120000, Math.max(5000, pausaVivo - Date.now()))); await tickVivo(true) } /* v158: si Tractive corta justo al terminar, se espera y se vuelve a pedir (antes el paseo acababa a 0,00) */ try { marcarDirecto(false) } catch (e) {}
@@ -15776,7 +15852,7 @@ async function principal() {
     if (!vivo.terminando && Date.now() - (vivo.guardiaT || 0) > 60000) { vivo.guardiaT = Date.now(); avisar("guardiaVivo", "⏸️ El directo se ha parado", "iOS ha dormido la app a mitad de paseo y los km del directo no avanzan. Toca para seguir: se recupera lo andado.", new Date(Date.now() + 240000)).catch(() => {}) }
     // v120: si los dos llevan 3 min quietos, se pregunta a Tractive 3 veces menos (ahorra batería del móvil y de los collares)
     const lentoV = vivo.todosQuietos && Date.now() - vivo.inicio > 180000 ? 3 : 1
-    const cada = (tractiveTenso() ? 15000 : (Date.now() - vivo.inicio < 180000 ? 8000 : 10000)) * ritmo() * lentoV // v75: antes 6-8 s (10 s con límite): Tractive cortaba a menudo
+    const cada = Math.min(60000, (Date.now() - vivo.inicio < 180000 ? 15000 : 20000) * ritmo() * lentoV) /* v166: 6 por minuto entre los dos; el recorrido entero (cada 4 s) llega con el historial cada minuto */ // v75: antes 6-8 s (10 s con límite): Tractive cortaba a menudo
     const tocaR = Date.now() - (vivo.ultPedido || 0) > 8000 && Date.now() - ultRapido > cada
     // v158: tras un corte, solo rapidoVivo vuelve a preguntar a Tractive: pasa el primero (antes tickVivo se le colaba siempre y no se salía del corte)
     if (tocaR && (vivo.tras429 || (ultRapido && Date.now() - ultRapido > 2 * cada))) rapidoVivo().catch(() => {})

@@ -1,6 +1,16 @@
 [
 {
 "fecha": "2026-12-25",
+"v": "166",
+"que": "El paseo en directo ya no se queda a cero: la app pregunta a Tractive por un perro y luego por el otro, nunca a la vez, que era lo que provocaba los cortes"
+},
+{
+"fecha": "2026-12-25",
+"v": "166",
+"que": "La app aprende sola cuántas preguntas aguanta Tractive y se queda justo ahí; en Más ves la cifra que ha aprendido"
+},
+{
+"fecha": "2026-12-25",
 "v": "165",
 "que": "Diseño nuevo de toda la app: Choco y Moa andan por la costa según sus km, con el cielo, la luna y la lluvia de ahora; tarjetas lisas y listas plegadas"
 },
@@ -188,15 +198,5 @@
 "fecha": "2026-12-21",
 "v": "134",
 "que": "Si paseas a un solo perro, la app ya no avisa cada 5 minutos de que el collar del que se queda en casa no manda posiciones"
-},
-{
-"fecha": "2026-12-21",
-"v": "133",
-"que": "Si al empezar un paseo en directo los collares no mandan nada en 2 minutos, la app te avisa en voz y con una notificación, dice la causa probable y vuelve a pedir el modo en vivo cada minuto"
-},
-{
-"fecha": "2026-12-20",
-"v": "132",
-"que": "El resumen diario que manda la app para revisarla ya incluye los paseos del día (antes a veces salía sin ellos)"
 }
 ]
