@@ -1,4 +1,5 @@
 [
+  {"fecha": "2026-12-25", "v": "185", "que": "Los avisos de la prensa ya no leen noticias que no van de perros (agresiones «en manada» o batidas para buscar a personas)"},
   {"fecha": "2026-12-25", "v": "184", "que": "En Más vuelve a salir lo nuevo de cada versión, siempre a la vista, con un botón para ver las anteriores"},
   {"fecha": "2026-12-25", "v": "184", "que": "Un punto en la pestaña Más te avisa cuando hay mejoras que aún no has visto"},
   {"fecha": "2026-12-25", "v": "183", "que": "En el directo la voz te dice por qué zona vas, al empezar y cuando cambias. Toca el nombre arriba para oírlo cuando quieras"},
@@ -37,11 +38,5 @@
   {"fecha": "2026-12-24", "v": "161", "que": "A Strava ya no se suben viajes en coche ni ratos corriendo detrás de la furgoneta, y en Más › Strava salen los que ya se subieron por error para borrarlos"},
   {"fecha": "2026-12-24", "v": "161", "que": "La copia en iCloud ya se apunta bien, guarda primero lo importante (cartilla, ajustes y correcciones) y, si falla, dice por qué"},
   {"fecha": "2026-12-24", "v": "160", "que": "Un paseo en directo de más de 15 km ya no se queda sin contar por «largo», y correr detrás de la furgoneta por una calle que marcaste en coche ya no parte el paseo ni le quita km"},
-  {"fecha": "2026-12-24", "v": "159", "que": "Al terminar un paseo en directo con Tractive cortando, ya no se suman los km de después (coche o vuelta), y el paseo terminado ya no vuelve a encenderse solo si la pantalla se recarga"},
-  {"fecha": "2026-12-24", "v": "158", "que": "El directo ya no se queda a cero al llevar el móvil bloqueado: los datos se recogen aparte de la pantalla y, si el iPhone duerme la app, al volver se recupera todo solo, sin cerrar y abrir"},
-  {"fecha": "2026-12-24", "v": "157", "que": "Al desbloquear el móvil en mitad de un paseo en directo, la app ya no cree que se ha atascado ni hace dos recogidas a la vez"},
-  {"fecha": "2026-12-23", "v": "156", "que": "El directo ya no se queda parado cuando el móvil está bloqueado y la pantalla no contesta; si algo se atasca, se suelta solo y sigue"},
-  {"fecha": "2026-12-23", "v": "155", "que": "Si un paseo en directo lleva 10 minutos y sigue a cero, la app manda sola el motivo para poder arreglarlo, sin que tengas que pasar capturas"},
-  {"fecha": "2026-12-23", "v": "154", "que": "Si el iPhone cierra la app a mitad de paseo, al volver ya no se pierden los km ni el recorrido, y si falla la conexión con Tractive lo dice y lo reintenta en vez de poner 0,00 km"},
-  {"fecha": "2026-12-22", "v": "153", "que": "Si en mitad de un paseo los perros corren un rato por un camino junto a una carretera, esos metros ya cuentan como paseo y no como coche"}
+  {"fecha": "2026-12-24", "v": "159", "que": "Al terminar un paseo en directo con Tractive cortando, ya no se suman los km de después (coche o vuelta), y el paseo terminado ya no vuelve a encenderse solo si la pantalla se recarga"}
 ]
