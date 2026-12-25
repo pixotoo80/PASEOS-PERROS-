@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "185"
+const VERSION_APP = "186"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -380,6 +380,8 @@ const F_PETS = fm.joinPath(DIR, "peticiones.json")    // v122: cuántas pregunta
 const F_DIRECTOS = fm.joinPath(DIR, "directos.json")  // v123: km de cada directo al terminar y qué pasó (para compararlo luego con lo guardado)
 const F_ESTADO = fm.joinPath(DIR, "estado.json")     // última batería y posición de cada collar (para el widget y Siri)
 const F_SITIOS = fm.joinPath(DIR, "sitios.json")     // nombres de los sitios donde se han parado (se buscan una vez)
+// v186: los nombres guardados con «(otro municipio)» venían mal del iPhone: se borran y se vuelven a buscar solos
+function limpiarSitiosMal() { try { const S = leerJSON(F_SITIOS, {}), m = Object.keys(S).filter(k => /\([^)]*\)/.test(String(S[k]))); if (m.length) { m.forEach(k => delete S[k]); guardarJSON(F_SITIOS, S) } } catch (e) {} }
 const F_PERROS = fm.joinPath(DIR, "perros.json")
 const F_LUGARES = fm.joinPath(DIR, "lugares.json")
 const F_SALUD = fm.joinPath(DIR, "salud.json")
@@ -1327,6 +1329,36 @@ function prediccionBateria(l) {
 }
 
 // ------------------------- TIEMPO Y CALOR (Open-Meteo, gratis y sin clave) -------------------------
+// ---------- v186: cómo se llama el sitio donde estás ----------
+// El nombre lo da CartoCiudad (callejero oficial del Instituto Geográfico Nacional, abierto y sin clave): pueblo, municipio y provincia de la dirección más cercana.
+// El del iPhone (Apple) se equivoca de municipio cerca de los límites y de las rías, y a veces da «Sitio (Otro municipio)»: solo se usa si el IGN no contesta.
+const NOMBRE_USO = { "As Figueras": "Figueras", "A Caridá": "La Caridad", "Castro-Urdiales": "Castro Urdiales" } // el oficial → el que se usa
+function nombreUsual(x) {
+  let t = String(x || "").replace(/\s*\([^)]*\)/g, "").trim()
+  if (t.includes("/")) { const p = t.split("/").map(q => q.trim()); t = p.find(q => PUEBLOS.some(z => z[0] === q)) || p[0] }
+  if (t && t === t.toUpperCase()) t = t.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/ (De|Del|La|Las|Los|El|Y)(?= )/g, m => m.toLowerCase())
+  return NOMBRE_USO[t] || t
+}
+async function nombreDe(lat, lon) {
+  const ign = (async () => {
+    try {
+      const r = new Request("https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode?lon=" + lon.toFixed(5) + "&lat=" + lat.toFixed(5)); r.timeoutInterval = 8
+      const j = await r.loadJSON(); if (!j || !j.muni) return null
+      const lejos = j.lat != null && j.lng != null && distanciaKm([lat, lon], [+j.lat, +j.lng]) > 1.5 // en pleno monte: vale el municipio, no el pueblo
+      return { pob: lejos ? "" : nombreUsual(j.poblacion), muni: nombreUsual(j.muni), prov: nombreUsual(j.province || j.comunidadAutonoma) }
+    } catch (e) { return null }
+  })()
+  const ap = Promise.race([Location.reverseGeocode(lat, lon, "es_ES"), esperar(5000).then(() => null)]).then(g => g && g[0]).catch(() => null)
+  const [i, q] = [await ign, await ap]
+  if (!i && !q) return null
+  const crudo = [q && q.subLocality, q && q.locality].map(x => String(x || "")), aoi = q && q.areasOfInterest && q.areasOfInterest[0] || ""
+  let o = i
+  if (!o) {
+    const cerca = PUEBLOS.map(p => [distanciaKm([lat, lon], [p[1], p[2]]), p[0]]).sort((a, b) => a[0] - b[0])[0]
+    o = crudo.some(x => /\(/.test(x)) ? { pob: cerca && cerca[0] < 3 ? cerca[1] : "", muni: "", prov: "" } : { pob: nombreUsual(crudo[0]), muni: nombreUsual(crudo[1]), prov: nombreUsual(q.administrativeArea) }
+  }
+  return { pob: o.pob, muni: o.muni, prov: o.prov, aoi: /^(playa|parque|monte|cabo|faro|mirador|área recreativa|area recreativa|embalse|laguna|bosque)\b/i.test(aoi) && !/\(/.test(aoi) ? aoi : "", ap: q || null }
+}
 // ---------- v183: peligros de la zona donde estás: lobos (GBIF, datos abiertos) y prensa de la región ----------
 // Nada de esto pregunta a Tractive. Lobos: registros de los últimos 6 años a menos de 15 km (se guardan 30 días por cuadrícula). Prensa: canales RSS públicos, cada 12 h;
 // solo se guardan titulares que hablan de un peligro para los perros y, si nombran un sitio conocido, con su posición para ordenarlos por cercanía.
@@ -1377,6 +1409,7 @@ async function peligrosDe(lat, lon, region, forzar) {
     return { t: ahora, k, lobos: (P.lobos[k] || {}).l || null, region: reg, noticias: [].concat(...fuentes.map(f => (P.prensa[f[1]] || {}).l || [])), fuentes: fuentes.map(f => ({ n: f[0], u: f[1], mal: (P.prensa[f[1]] || {}).mal || "" })) }
   } finally { peligrosEnCurso = false }
 }
+limpiarSitiosMal()
 async function tiempoEn(lat, lon) {
   const T = leerJSON(F_TIEMPO, null)
   if (T && Date.now() - T.t < 3600000 && distanciaKm([T.lat, T.lon], [lat, lon]) < 10) return T
@@ -5393,6 +5426,8 @@ body.tab-hoy #act{color:var(--txt);opacity:.92}
 body.tab-hoy #astur{display:block;position:absolute;left:calc(50% - 102px);bottom:calc(1px + max(0px,var(--alto) - 108px));width:38px;height:46px;padding:0;border:0;background:none;pointer-events:auto}#astur svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,25,45,.45))}
 body.mapaGrande #astur{display:none!important}
 @media (prefers-reduced-motion:reduce){body.tab-hoy .cab:before,body.tab-hoy .cab .top>div:first-child{animation:none}}
+/* v186 */
+#mapaVivo .leaflet-control-scale-line{background:rgba(10,24,28,.78);color:#fff;border:0;border-radius:999px;padding:3px 12px;text-shadow:none;font-size:12px;text-align:center}
 /* v184: lo nuevo de cada versión, en Más */
 .nuevoV{background:var(--card);border-radius:var(--rad);padding:18px 18px 16px;margin:10px 0 14px}.nvT{display:flex;align-items:center;gap:10px}.nvT .i{width:24px;height:24px;color:var(--acc);flex:none}.nvT b{flex:1;font-family:var(--tit);font-size:18px}.nvT span,.nvA span{color:var(--sub);font-size:13px}
 .nuevoV ul{list-style:none;margin:8px 0 0;padding:0}.nuevoV li{position:relative;padding:6px 0 6px 18px;font-size:15px;line-height:1.4}.nuevoV li:before{content:"";position:absolute;left:2px;top:14px;width:7px;height:7px;border-radius:50%;background:var(--acc)}
@@ -14382,9 +14417,9 @@ function zonaAhora() {
   });
   if (n === '*casa') return { k: 'casa', n: 'Casa', casa: true };
   if (!n) zonas().forEach(function (z) { if (!n && z.nombre && !soso.test(z.nombre.trim()) && z.poly && z.poly.length >= 3 && enPoliP(ll, z.poly)) n = z.nombre.trim(); });
-  if (!n && g) n = g.aoi || g.sub || g.loc || '';
+  var of = ''; if (!n && g) { of = g.aoi || g.sub || g.loc || ''; n = ((D.usr || {}).nombresZona || {})[of] || of; }
   if (!n) return null;
-  return { k: n.toLowerCase(), n: n, pueblo: pueblo && n.toLowerCase().indexOf(pueblo.toLowerCase()) < 0 ? pueblo : '' };
+  return { k: n.toLowerCase(), n: n, of: of, pueblo: pueblo && n.toLowerCase().indexOf(pueblo.toLowerCase()) < 0 ? pueblo : '' };
 }
 function zonaFrase(z) { return z.casa ? 'estás en casa' : 'estás por la zona ' + (/^el /i.test(z.n) ? 'del ' + z.n.slice(3) : 'de ' + z.n) + (z.pueblo ? ', en ' + z.pueblo : ''); }
 function zonaPaso() {
@@ -14409,7 +14444,7 @@ function pintarZona() { var e = $('vTit'); if (!e || !VIVO) return; var z = VIVO
   });
 })();
 // ---------- v183 (petición del usuario): peligros de la zona: lobos, prensa y vuestras marcas, lo más cercano primero ----------
-var PZ = null;
+var PZ = null, PZ_ED = false;
 window.ponerPeligros = function (o) { PZ = o; try { pintarPorZona(); peligroPaso(); } catch (e) {} return 'ok'; };
 function kmTxt(km, voz) { return km < 1 ? 'menos de un kilómetro' : Math.round(km) + (voz ? (Math.round(km) === 1 ? ' kilómetro' : ' kilómetros') : ' km'); }
 function lobosCerca() {
@@ -14438,11 +14473,13 @@ function peligroPaso() {
 }
 function pintarPorZona() {
   var c = $('porZona'); if (!c) return; if (TAB !== 'hoy') return;
+  if (document.activeElement && /^pz(Nom|Nuevo)$/.test(document.activeElement.id || '')) return; // no borrar lo que está escribiendo
   var W = lobosCerca(), N = noticiasZona(), M = marcasZona(), z = zonaAhora(), av = (W && W.n && W.km <= 12 ? 1 : 0) + M.length + N.filter(function (q) { return q.c && q.c.km <= 25; }).length;
   $('porZonaSub').textContent = av ? av + (av === 1 ? ' aviso cerca' : ' avisos cerca') : '';
   if (diferir('zonaCard', pintarPorZona)) return;
   var fila = function (i, t, s, x) { return '<div class="pzF"' + (x || '') + '><span class="pzI">' + icoT(i) + '</span><div><b>' + t + '</b>' + (s ? '<em>' + s + '</em>' : '') + '</div></div>'; }, h = '';
   h += fila('donde', z ? esc(z.n) : YO ? 'Buscando la zona' : 'No sé dónde estás', z && z.pueblo ? esc(z.pueblo) : YO ? '' : 'Activa la ubicación de Scriptable');
+  if (z && z.of) h += PZ_ED ? '<div class="pzA"><input id="pzNom" maxlength="40" value="' + esc(z.n) + '"><button id="pzNomOk">Guardar</button></div>' : '<button class="emMapa" id="pzNomEd">✏️ No se llama así</button>';
   if (W) h += W.n ? fila('paseos', 'Zona de lobo', W.n + (W.n === 1 ? ' registro' : ' registros') + ' a menos de 15 km. El más cercano, a ' + kmTxt(W.km) + '; el último, de ' + W.ult) : fila('paseos', 'Sin registros de lobo cerca', 'En 15 km y los últimos 6 años. No asegura que no haya');
   M.forEach(function (q) { h += fila('sos', TXT_MARCA[q.m.tipo] + (q.m.nota ? ': ' + esc(q.m.nota) : ''), 'Marcado por vosotros, a ' + (q.km < 1 ? Math.round(q.km * 100) * 10 + ' m' : fmt(q.km) + ' km')); });
   h += '<div class="pzT">En la prensa</div>';
@@ -14456,6 +14493,8 @@ function pintarPorZona() {
   Array.prototype.forEach.call(c.querySelectorAll('[data-pzu]'), function (e) { e.onclick = function () { abrirUrl(e.getAttribute('data-pzu')); }; });
   var guarda = function (l) { D.usr = D.usr || {}; D.usr.diarios = l; COLA.push({ tipo: 'usr', cambios: { diarios: l } }); COLA.push({ tipo: 'peligros' }); pintarPorZona(); };
   Array.prototype.forEach.call(c.querySelectorAll('[data-pzq]'), function (e) { e.onclick = function () { guarda(mios.filter(function (_, i) { return i !== +e.getAttribute('data-pzq'); })); }; });
+  if ($('pzNomEd')) $('pzNomEd').onclick = function () { PZ_ED = true; pintarPorZona(); $('pzNom').focus(); };
+  if ($('pzNomOk')) $('pzNomOk').onclick = function () { var v = $('pzNom').value.trim(), m = Object.assign({}, (D.usr || {}).nombresZona); if (v && v !== z.of) m[z.of] = v; else delete m[z.of]; $('pzNom').blur(); PZ_ED = false; D.usr = D.usr || {}; D.usr.nombresZona = m; COLA.push({ tipo: 'usr', cambios: { nombresZona: m } }); pintarPorZona(); toast('Guardado: ' + (v || z.of)); };
   $('pzAdd').onclick = function () { var u = $('pzNuevo').value.trim(); if (!/^https:\/\/[^\s"'<>]+\.[^\s"'<>]+$/.test(u)) { toast('Pega una dirección que empiece por https://'); return; } if (mios.indexOf(u) < 0) guarda(mios.concat([u])); toast('Diario añadido'); };
 }
 // ---------- v181: Cuadro de mandos: teclas, hojas, iconos y explicaciones ----------
@@ -15791,7 +15830,7 @@ async function principal() {
           if (l) {
             ultYo = { lat: +l.latitude.toFixed(5), lon: +l.longitude.toFixed(5), t: Date.now() }; guardarJSON(F_YO, ultYo)
             await jsT("ponerYo(" + JSON.stringify({ lat: l.latitude, lon: l.longitude, prec: l.horizontalAccuracy, t: Date.now() }) + ")")
-            try { const g = await Promise.race([Location.reverseGeocode(l.latitude, l.longitude, "es_ES"), esperar(5000).then(() => null)]), q = g && g[0]; if (q) await jsT("typeof ponerYoLugar==='function'&&ponerYoLugar(" + JSON.stringify([q.locality || q.subLocality || q.name, q.administrativeArea].filter(Boolean).join(", ")) + ")") } catch (e) {}
+            try { const q = await nombreDe(l.latitude, l.longitude); if (q) await jsT("typeof ponerYoLugar==='function'&&ponerYoLugar(" + JSON.stringify([q.pob || q.muni, q.prov].filter(Boolean).join(", ")) + ")") } catch (e) {}
             tuUbicacion(false).catch(() => {}) // y luego, con más precisión
           } else await jsT("typeof tyError==='function'&&tyError('El iPhone no da tu ubicación ahora mismo')")
         } catch (e) { await jsT("typeof tyError==='function'&&tyError(" + JSON.stringify("Scriptable no tiene permiso de ubicación: Ajustes › Privacidad › Localización › Scriptable › «Al usar la app»") + ")") }
@@ -16316,7 +16355,7 @@ async function principal() {
       if (abierto && hayPanel && l) await jsT("ponerYo(" + JSON.stringify({ lat: l.latitude, lon: l.longitude, prec: l.horizontalAccuracy, t: Date.now() }) + ")")
       // v53: nombre del sitio donde estás (para la pestaña Tiempo); se busca como mucho cada 10 min o si te has movido
       if (l && abierto && hayPanel && (!lugarYo || Date.now() - lugarYo.t > 600000 || distanciaKm([lugarYo.lat, lugarYo.lon], [l.latitude, l.longitude]) > 2 || (vivo && Date.now() - lugarYo.t > 40000 && distanciaKm([lugarYo.lat, lugarYo.lon], [l.latitude, l.longitude]) > 0.15))) { // v183: en el directo, cada 150 m y 40 s como mucho, para decir la zona
-        try { const g = await Promise.race([Location.reverseGeocode(l.latitude, l.longitude, "es_ES"), esperar(5000).then(() => null)]), q = g && g[0]; if (q) { lugarYo = { lat: l.latitude, lon: l.longitude, t: Date.now(), n: [q.locality || q.subLocality || q.name, q.administrativeArea].filter(Boolean).join(", "), reg: q.administrativeArea || "", z: { lat: l.latitude, lon: l.longitude, aoi: (q.areasOfInterest && q.areasOfInterest[0]) || "", sub: q.subLocality || "", loc: q.locality || "" } } } } catch (e) {}
+        try { const q = await nombreDe(l.latitude, l.longitude); if (q) { lugarYo = { lat: l.latitude, lon: l.longitude, t: Date.now(), n: [q.pob || q.muni, q.prov].filter(Boolean).join(", "), reg: q.prov, z: { lat: l.latitude, lon: l.longitude, aoi: q.aoi, sub: q.pob, loc: q.muni } } } } catch (e) {}
       }
       if (lugarYo && abierto && hayPanel) await jsT("typeof ponerYoLugar==='function'&&ponerYoLugar(" + JSON.stringify(lugarYo.n) + ")")
       if (lugarYo && lugarYo.z && abierto && hayPanel) { await jsT("typeof zonaVivo==='function'&&zonaVivo(" + JSON.stringify(lugarYo.z) + ")"); if (!pelPaso || Date.now() - pelPaso.t > 3600000 || distanciaKm([pelPaso.lat, pelPaso.lon], [lugarYo.lat, lugarYo.lon]) > 3) mirarPeligros(false).catch(() => {}) }
@@ -16335,12 +16374,11 @@ async function principal() {
       if (S[k]) continue
       const [la, lo] = k.split(",").map(Number)
       try {
-        const g = await Promise.race([Location.reverseGeocode(la, lo, "es_ES"), esperar(6000).then(() => null)])
-        const p = g && g[0]
+        const N = await nombreDe(la, lo), p = N && N.ap
         if (!p) continue
         const sitio = (p.areasOfInterest && p.areasOfInterest[0]) || (p.name && !/^\d/.test(p.name) ? p.name : null) || [p.thoroughfare, p.subThoroughfare].filter(Boolean).join(" ")
-        const zona = p.subLocality || p.locality || ""
-        nuevos[k] = S[k] = [sitio, zona && zona !== sitio ? zona : ""].filter(Boolean).join(" · ") || "Sin nombre"
+        const zona = N.pob || N.muni
+        nuevos[k] = S[k] = [nombreUsual(sitio), zona && zona !== nombreUsual(sitio) ? zona : ""].filter(Boolean).join(" · ") || "Sin nombre"
       } catch (e) {}
     }
     if (Object.keys(nuevos).length) { guardarJSON(F_SITIOS, S); if (abierto && hayPanel) await js("ponerSitios(" + JSON.stringify(nuevos) + ")") }

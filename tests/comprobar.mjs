@@ -28,6 +28,19 @@ function sintaxis(nombre, codigo) {
   catch (e) { mal('sintaxis ' + nombre + ': ' + String(e.stderr || e.message).split('\n').slice(0, 5).join(' ')) }
 }
 sintaxis('script.mjs', src)
+// v186: nombre del sitio: manda el callejero oficial; el de Apple con «(otro municipio)» no se usa nunca
+try {
+  const z = src.slice(src.indexOf('const NOMBRE_USO ='), src.indexOf('// ---------- v183: peligros de la zona')) + src.slice(src.indexOf('const PUEBLOS ='), src.indexOf('const RE_PELIGRO'))
+  const hace = (ign, ap) => new Function('Request', 'Location', 'esperar', 'distanciaKm', z + ';return nombreDe')(class { async loadJSON() { if (!ign) throw new Error('x'); return ign } }, { reverseGeocode: async () => { if (!ap) throw new Error('x'); return [ap] } }, () => new Promise(() => {}), (a, b) => Math.hypot((a[0] - b[0]) * 111, (a[1] - b[1]) * 80))
+  const mal2 = { subLocality: 'Sitio (Ribadeo)', locality: 'Ribadeo', administrativeArea: 'Galicia', areasOfInterest: ['Sitio (Ribadeo)'] }, v = o => o && [o.pob, o.muni, o.prov, o.aoi].join('|'), casos = [
+    [await hace({ poblacion: 'As Figueras', muni: 'Castropol', province: 'Asturias', lat: 43.531, lng: -7.031 }, mal2)(43.53, -7.03), 'Figueras|Castropol|Asturias|'],
+    [await hace({ poblacion: 'X', muni: 'Castropol', province: 'Asturias', lat: 43.6, lng: -7.02 }, null)(43.5, -7.02), '|Castropol|Asturias|'],
+    [await hace(null, mal2)(43.53, -7.03), 'Castropol|||'],
+    [await hace({ poblacion: 'XIXÓN/GIJÓN', muni: 'Gijón/Xixón', province: 'Asturias', lat: 43.54, lng: -5.66 }, { areasOfInterest: ['Playa de San Lorenzo'] })(43.54, -5.66), null],
+    [await hace(null, null)(43, -5), null]]
+  const f = []; casos.forEach((c, i) => { if (i === 3) { if (!/\|Gijón\|Asturias\|Playa de San Lorenzo$/.test(v(c[0]))) f.push(i + ': ' + v(c[0])) } else if (v(c[0]) !== c[1]) f.push(i + ': ' + v(c[0])) })
+  if (f.length) mal('nombre del sitio: ' + f.join(', ')); else bien('el nombre del sitio respeta el municipio (v186)')
+} catch (e) { mal('nombre del sitio: ' + e.message) }
 // v183: lector de prensa y sitios
 try {
   const z = src.slice(src.indexOf('const PUEBLOS ='), src.indexOf('let peligrosEnCurso'))
@@ -423,7 +436,8 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
         if (n(/^Estás por la zona de La Roda, en Tapia\.$/) !== 1) f.push('no dice la primera zona'); if (n(/^Ahora estás por la zona de Serantes, en Tapia\.$/) !== 1) f.push('no dice el cambio')
         if (n(/zona de lobo.*mayo de 2025/) !== 1) f.push('lobos ' + n(/zona de lobo/)); if (n(/prensa/) !== 1 || n(/en Aquí, a 3 kilómetros/) !== 1) f.push('prensa'); if (dichas.length > 6) f.push('habla demasiado')
         if (f.length) f.push(d); dichas.length = 0; paso(40.1, 30, ['X', 'Y']); if (dichas.some(t => /casa/i.test(t))) f.push('dice casa'); VIVO.pausa = 1; dichas.length = 0; paso(40.02, 200, ['Otra', 'Tapia']); if (dichas.length) f.push('habla en pausa')
-        VIVO = null; irTab('hoy'); YO = { lat: 40, lon: -3, t: Date.now(), prec: 10 }; pintarPorZona(); abreHoja('zonaCard'); const T = [...document.querySelectorAll('#porZona .pzF b')].map(b => b.textContent)
+        VIVO = null; irTab('hoy'); YO = { lat: 40.02, lon: -3, t: Date.now(), prec: 10 }; ZGEO = { lat: 40.02, lon: -3, aoi: '', sub: 'Oficial', loc: 'Tapia' }; abreHoja('zonaCard'); pintarPorZona(); document.getElementById('pzNomEd').click(); document.getElementById('pzNom').value = 'El nuestro'; document.getElementById('pzNomOk').click(); if (zonaAhora().n !== 'El nuestro') f.push('no cambia el nombre'); cierraHoja(true)
+        YO = { lat: 40, lon: -3, t: Date.now(), prec: 10 }; pintarPorZona(); abreHoja('zonaCard'); const T = [...document.querySelectorAll('#porZona .pzF b')].map(b => b.textContent)
         if (T.indexOf('Perros sueltos <b>') < 0 || T.indexOf('Perros sueltos <b>') > T.indexOf('Lobos en la región') || T.indexOf('Lobos lejos') >= 0) f.push('orden: ' + T.join('/')); if (document.getElementById('zonaCard').scrollWidth > innerWidth) f.push('se sale'); cierraHoja(true)
       } catch (e) { f.push(e.message) }
       Date.now = N0; VIVO = V0; YO = Y0; LUG = L0; D.usr = U0; PZ = null; ZGEO = null; COLA.length = 0; localStorage.removeItem('pp_peligros'); pintarPorZona(); return f.join(', ') || 'ok'

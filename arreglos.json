@@ -1,4 +1,6 @@
 [
+  {"fecha": "2026-12-25", "v": "186", "que": "El nombre de la zona sale ahora del callejero oficial (Instituto Geográfico Nacional): ya no confunde un lado de la ría con el otro ni te pone en el municipio de al lado"},
+  {"fecha": "2026-12-25", "v": "186", "que": "Si un sitio no se llama como lo llamáis vosotros, cámbialo en «Por la zona», botón «No se llama así», y la voz usará el tuyo"},
   {"fecha": "2026-12-25", "v": "185", "que": "Los avisos de la prensa ya no leen noticias que no van de perros (agresiones «en manada» o batidas para buscar a personas)"},
   {"fecha": "2026-12-25", "v": "184", "que": "En Más vuelve a salir lo nuevo de cada versión, siempre a la vista, con un botón para ver las anteriores"},
   {"fecha": "2026-12-25", "v": "184", "que": "Un punto en la pestaña Más te avisa cuando hay mejoras que aún no has visto"},
