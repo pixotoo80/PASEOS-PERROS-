@@ -429,6 +429,17 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       Date.now = N0; VIVO = V0; YO = Y0; LUG = L0; D.usr = U0; PZ = null; ZGEO = null; COLA.length = 0; localStorage.removeItem('pp_peligros'); pintarPorZona(); return f.join(', ') || 'ok'
     })
     if (zonOk !== 'ok') mal('zona y peligros: ' + zonOk); else bien('la voz dice la zona y los peligros cercanos, sin repetirse (v183)')
+    // v184: lo nuevo de la versión sale siempre en Más, y el punto avisa hasta que se ve
+    const nueOk = await p.evaluate(async () => {
+      const f = [], A0 = D.app, b = document.querySelector('.tabbar button[data-tab="collares"]'); D.app = '900'; localStorage.removeItem('pp_visto_v'); irTab('hoy')
+      ponerArreglos([{ fecha: '2026-12-25', v: '901', que: 'Aún no' }, { fecha: '2026-12-25', v: '900', que: 'Mejora <uno>' }, { fecha: '2026-12-24', v: '899', que: 'Anterior' }])
+      if (!b || !b.classList.contains('hayNuevo')) f.push('no sale el punto'); irTab('collares'); await new Promise(r => setTimeout(r, 200)); const c = document.getElementById('nuevoV')
+      if (!c.offsetHeight || !/versión 900/.test(c.textContent) || !/Mejora <uno>/.test(c.textContent) || /Aún no|Anterior(?!es)/.test(c.textContent)) f.push('contenido: ' + c.textContent); if (b.classList.contains('hayNuevo')) f.push('el punto no se quita')
+      document.getElementById('nvMas').click(); if (!/Versión 899/.test(c.textContent)) f.push('no salen las anteriores'); document.getElementById('nvMas').click(); const d = document.getElementById('tk_collares'); if (d && d.getBoundingClientRect().top < c.getBoundingClientRect().bottom) f.push('las teclas quedan encima')
+      D.app = A0; MEJ = []; localStorage.removeItem('pp_mejoras'); localStorage.removeItem('pp_visto_v'); pintarNuevo(); irTab('hoy'); return f.join(', ') || 'ok'
+    })
+    if (nueOk !== 'ok') mal('lo nuevo en Más: ' + nueOk); else bien('lo nuevo de cada versión sale en Más (v184)')
+    if (!JSON.parse(fs.readFileSync(path.join(RAIZ, 'arreglos.json'), 'utf8')).some(a => a.v === fs.readFileSync(path.join(RAIZ, 'version.txt'), 'utf8').trim())) mal('arreglos.json no cuenta nada de esta versión: en Más no saldría lo nuevo')
     // v150: cuánto tarda en pintarse cada pestaña (solo informativo)
     const tiempos = await p.evaluate(() => ['hoy', 'paseos', 'descanso', 'cartilla'].map(t => { const t0 = performance.now(); irTab(t); return t + ' ' + Math.round(performance.now() - t0) + ' ms' }).join(' · '))
     bien('tiempo en pintar: ' + tiempos)
