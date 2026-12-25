@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "179"
+const VERSION_APP = "180"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -13872,7 +13872,7 @@ function escCamino(f) { // punto del camino para f de 0 a 1
 }
 function escPerro(tipo, color) { // mirando a la derecha; pies en y=0
   var P = function (d, c, w) { return '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/>'; }, F = function (d, c) { return '<path d="' + d + '" fill="' + c + '"/>'; };
-  if (tipo === 'podenco') { var a = '#D08A4E', b = '#F6EFE2', o = '#A9683A';
+  if (tipo === 'podenco') { var a = '#FBF7EE', b = '#D08A4E', o = '#DDD2C0'; // v180: Moa es blanca con lo demás canela (estaba al revés, lo dijo David)
     return '<g class="ptB">' + P('M-17 -23L-21 -12L-18 -1', o, 3.4) + P('M12 -21L8 -11L10 -1', o, 3.2) + '</g>' + P('M-19 -30C-29 -33 -33 -44 -26 -50', a, 3) + P('M-26 -50C-25 -51 -24 -51 -23 -50', b, 3) +
       F('M-20 -33C-10 -36 4 -34 14 -37C20 -37 21 -27 17 -22C10 -16 0 -22 -8 -23C-14 -19 -22 -20 -22 -27Z', a) + F('M13 -35C20 -35 20 -26 16 -22C12 -18 7 -20 6 -23C11 -25 13 -29 13 -35Z', b) +
       '<g class="ptA">' + P('M-15 -23L-10 -12L-14 -1', a, 3.6) + P('M-13.7 -4L-14 -1', b, 3.6) + P('M14 -21L18 -11L17 -1', a, 3.4) + P('M17.4 -5L17 -1', b, 3.4) + '</g>' +
