@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "190"
+const VERSION_APP = "191"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -7173,14 +7173,15 @@ function iniciarMapa() {
   $('mapaCerrar').onclick = function () { mapaGrande(false); };
   $('zMas').onclick = function () { mapa.zoomIn(); };
   $('zMenos').onclick = function () { mapa.zoomOut(); };
+  // v191: con la ficha de un recorrido abierta, 🔥 y ⚡ no cambiaban nada a la vista (las rutas del día estaban quitadas): primero se cierra la ficha
   $('zCalor').onclick = function () {
-    CALOR = !CALOR; this.style.background = CALOR ? '#FFE3D6' : '';
+    cerrarFichaR(); CALOR = !CALOR; this.style.background = CALOR ? '#FFE3D6' : '';
     if (CALOR && VELMAP) { VELMAP = false; $('zVel').style.background = ''; }
     toast(CALOR ? '🔥 Mapa de calor: donde más han pasado, más intenso' : 'Mapa normal');
     pintarMapa(rango(S.tipo, S.off), paseosEn(rango(S.tipo, S.off), true));
   };
   $('zVel').onclick = function () {
-    VELMAP = !VELMAP; this.style.background = VELMAP ? '#FFF3C4' : '';
+    cerrarFichaR(); VELMAP = !VELMAP; this.style.background = VELMAP ? '#FFF3C4' : '';
     if (VELMAP && CALOR) { CALOR = false; $('zCalor').style.background = ''; }
     toast(VELMAP ? '⚡ Ruta por colores: de verde (al paso) a rojo (corriendo)' : 'Colores de cada perro');
     pintarMapa(rango(S.tipo, S.off), paseosEn(rango(S.tipo, S.off), true));
@@ -9970,7 +9971,7 @@ function pintarDiario(r) {
       var s = lineaDia(b.getAttribute('data-p'), r.ia)[+b.getAttribute('data-i')];
       if (!s) return;
       if (s.x) { seleccionar(s.x); return; }
-      if (s.ll && mapa) { mapaGrande(true); setTimeout(function () { mapa.setView(s.ll, 17); L.popup({ className: 'popPaseo' }).setLatLng(s.ll).setContent('<div class="popP"><b>' + (s.sitio ? esc(s.sitio) : 'Quietos aquí') + '</b><div>' + hora(s.ini) + '–' + hora(s.fin) + ' · ' + dur(s.fin - s.ini) + '</div></div>').openOn(mapa); }, 250); }
+      if (s.ll && mapa) { cerrarFichaR(); mapaGrande(true); setTimeout(function () { mapa.setView(s.ll, 17); L.popup({ className: 'popPaseo' }).setLatLng(s.ll).setContent('<div class="popP"><b>' + (s.sitio ? esc(s.sitio) : 'Quietos aquí') + '</b><div>' + hora(s.ini) + '–' + hora(s.fin) + ' · ' + dur(s.fin - s.ini) + '</div></div>').openOn(mapa); }, 250); }
     };
   });
 }
