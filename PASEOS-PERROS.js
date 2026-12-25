@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "181"
+const VERSION_APP = "182"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5332,6 +5332,17 @@ body.tab-directo>.biciFab{right:14px!important;width:48px!important;min-width:48
 .rModo,.rModo button{border-radius:999px!important}
 body.tab-paseos .acciones{gap:7px}body.tab-paseos .acciones .refresh,body.tab-paseos .acciones .biciFab{width:44px!important;height:44px!important;min-width:44px!important}body.tab-paseos .acciones .seg button{flex-basis:42px}body.tab-paseos .acciones .seg button.on{flex-basis:auto}
 body.t-claro .tabbar{box-shadow:0 0 0 1px rgba(20,40,60,.08),0 10px 24px -6px rgba(20,40,60,.28)!important}body.t-claro .acciones .vivoBtn{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 0 rgba(20,40,60,.2)!important}body.t-claro .tabbar button.tabDir{box-shadow:0 0 0 6px var(--bg),0 8px 16px -4px rgba(20,40,60,.35)}
+/* v182: la cabecera de Hoy es la bandera de Asturias: tela azul con pliegues que se va fundiendo con el fondo de la app */
+:root{--astA:color-mix(in srgb,#007FC2 74%,var(--bg));--astAlto:calc(var(--alto) + 92px)}body.t-claro{--astA:color-mix(in srgb,#007FC2 46%,var(--bg))}
+#astur{display:none}
+body.tab-hoy .cab:before,body.tab-hoy .cab .top>div:first-child{background:linear-gradient(180deg,transparent 0,transparent 30%,var(--bg) 100%) 0 0/100% var(--astAlto) no-repeat,repeating-linear-gradient(98deg,rgba(0,22,42,0) 0,rgba(0,22,42,.26) 62px,rgba(255,255,255,.02) 104px,rgba(255,255,255,.15) 146px,rgba(0,22,42,0) 200px) 0 0/202px var(--astAlto) repeat-x,var(--astA);animation:astTela 11s linear infinite}
+body.tab-hoy .cab:before{content:"";position:absolute;left:0;right:0;top:0;height:var(--astAlto);z-index:-1;pointer-events:none}
+@keyframes astTela{to{background-position:0 0,202px 0,0 0}}
+body.tab-hoy .cab .top>div:first-child{padding-left:calc(50% - 59px)}
+body.tab-hoy #act{color:var(--txt);opacity:.92}
+body.tab-hoy #astur{display:block;position:absolute;left:calc(50% - 102px);bottom:calc(1px + max(0px,var(--alto) - 108px));width:38px;height:46px;padding:0;border:0;background:none;pointer-events:auto}#astur svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,25,45,.45))}
+body.mapaGrande #astur{display:none!important}
+@media (prefers-reduced-motion:reduce){body.tab-hoy .cab:before,body.tab-hoy .cab .top>div:first-child{animation:none}}
 @media (max-width:350px){.tk{height:84px;padding:12px 11px 10px;border-radius:22px}.tk b{font-size:13px}.pd .v{font-size:26px}}
 @media (prefers-reduced-motion:reduce){.card.enHoja,#hojaT,#hojaF{animation:none}}
 `
@@ -14428,6 +14439,37 @@ new MutationObserver(function (ms) {
 Array.prototype.forEach.call(document.querySelectorAll('button'), function (b) { try { iconosEn(b); } catch (e) {} });
 var irTabV = irTab; irTab = function (t, m) { irTabV(t, m); repasoT(); };
 setTimeout(function () { try { colocaSeg(TAB); } catch (e) {} repasoT(); }, 0);
+
+// ----- v182 (petición del usuario): la cabecera de Hoy es la bandera de Asturias, fundida con el color de la app -----
+// Azul y amarillo de la Ley 4/1990 (Pantone 829 y 109); alfa mayúscula a la izquierda y omega minúscula a la derecha. La cruz va junto al título, nunca en las
+// esquinas: ahí Scriptable pone su X. La tela es CSS (CSS_ASTUR); la cruz se mece con la misma onda, dibujada en 10 momentos.
+var AST_P = null;
+function asturPiezas() { // puntos sobre la tela lisa (78 × 52), una vez
+  if (AST_P) return AST_P;
+  var cx = 26, cy = 22.4, cruz = [], T = 2 * Math.PI, tela = [], i;
+  var pon = function (l) { var a = 0; l.forEach(function (p, k) { var q = l[(k + 1) % l.length]; a += p[0] * q[1] - q[0] * p[1]; }); cruz.push(a < 0 ? l.reverse() : l); }; // todas en el mismo sentido o se comerían entre sí
+  var disco = function (x, y, r) { var l = []; for (var k = 0; k < 12; k++) l.push([x + r * Math.cos(k * T / 12), y + r * Math.sin(k * T / 12)]); pon(l); };
+  [[0, -1, 13.7], [-1, 0, 13.2], [1, 0, 13.2], [0, 1, 21]].forEach(function (b) { // brazos que se abren hacia la punta, con sus tres lóbulos
+    var x = b[0], y = b[1], L = b[2], P = function (d, w) { return [cx + x * d - y * w, cy + y * d + x * w]; }, f = L - 4.2;
+    pon([P(0, -1.5), P(f * 0.5, -1.7), P(f, -2.5), P(f, 2.5), P(f * 0.5, 1.7), P(0, 1.5)]);
+    [[f + 0.4, -2.5], [f + 0.4, 2.5], [f + 2.1, 0]].forEach(function (q) { var c = P(q[0], q[1]); disco(c[0], c[1], 2.1); });
+  });
+  disco(cx, cy, 3.7);
+  for (i = 0; i <= 14; i++) tela.push([78 * i / 14, 0]); for (i = 14; i >= 0; i--) tela.push([78 * i / 14, 52]);
+  var a = cx - 9.4, o = cx + 9.4, w = []; for (i = 0; i <= 12; i++) { w.push([o - 1.75 + 1.9 * Math.cos(Math.PI * 1.3 - i / 12 * Math.PI * 1.3), 33.6 + 2.5 * Math.sin(Math.PI * 1.3 - i / 12 * Math.PI * 1.3)]); }
+  var w2 = w.map(function (p) { return [2 * o - p[0], p[1]]; }).reverse();
+  return (AST_P = { tela: [tela], cruz: cruz, letras: [[[a, 25], [a, 28.6]], [[a - 3.6, 36.4], [a, 28.6], [a + 3.6, 36.4]], [[a - 2.2, 33.6], [a + 2.2, 33.6]], [[o, 25], [o, 30.5]], w.concat(w2)] });
+}
+function asturCruz() {
+  var P = asturPiezas(), N = 10, k, para = false; try { para = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  var d = function (l, t, z) { return l.map(function (q) { return 'M' + q.map(function (p) { return p[0].toFixed(1) + ' ' + (p[1] + 1.1 * Math.sin(2 * Math.PI * (p[0] / 46 - t))).toFixed(1); }).join('L') + (z ? 'Z' : ''); }).join(''); };
+  var pieza = function (l, z, attr) { var vs = []; for (k = 0; k <= N; k++) vs.push(d(l, k / N, z)); return '<path d="' + vs[3] + '" ' + attr + (para ? '/>' : '><animate attributeName="d" dur="5s" repeatCount="indefinite" values="' + vs.join(';') + '"/></path>'); };
+  return '<svg viewBox="10.5 6.500 31 39" aria-hidden="true">' + pieza(P.cruz, true, 'fill="#FFD100"') + pieza(P.letras, false, 'fill="none" stroke="#FFD100" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"') + '</svg>';
+}
+(function () {
+  var c = document.querySelector('.cab .top>div:first-child'); if (!c || $('astur')) return;
+  var b = document.createElement('button'); b.id = 'astur'; b.setAttribute('aria-label', 'Bandera de Asturias'); b.innerHTML = asturCruz(); b.onclick = function () { toast('¡Puxa Asturies!'); }; c.appendChild(b);
+})();
 
 aplicarTema();
 iniciarMapa();

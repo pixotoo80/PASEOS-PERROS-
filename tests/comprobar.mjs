@@ -393,6 +393,13 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       irTab('hoy'); return f.join(', ') || 'ok'
     })
     if (teclasOk !== 'ok') mal('teclas y hojas: ' + teclasOk); else bien('teclas y hojas: todas se abren, caben y se cierran (v181)')
+    // v182: la cabecera de Hoy es la bandera de Asturias; la cruz no pisa el título ni las esquinas (la X de Scriptable) y solo sale en Hoy
+    const astOk = await p.evaluate(() => {
+      const f = [], a = document.getElementById('astur'), t = document.getElementById('act'), v = t.innerHTML; irTab('hoy')
+      for (const x of [v, 'Actualizado hace 12 min']) { t.innerHTML = x; const A = a.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(t); const B = r.getBoundingClientRect(); if (!A.width) f.push('no se ve'); if (A.right > B.left) f.push('pisa el título'); if (A.left < 60 || B.right > innerWidth - 60) f.push('en la esquina de la X') }
+      t.innerHTML = v; if (/NaN|undefined/.test(a.innerHTML)) f.push('dibujo roto'); irTab('salud'); if (a.offsetWidth) f.push('sale fuera de Hoy'); irTab('hoy'); return f.join(', ') || 'ok'
+    })
+    if (astOk !== 'ok') mal('bandera de Asturias: ' + astOk); else bien('la bandera de Asturias está en la cabecera de Hoy, sin pisar nada')
     // v150: cuánto tarda en pintarse cada pestaña (solo informativo)
     const tiempos = await p.evaluate(() => ['hoy', 'paseos', 'descanso', 'cartilla'].map(t => { const t0 = performance.now(); irTab(t); return t + ' ' + Math.round(performance.now() - t0) + ' ms' }).join(' · '))
     bien('tiempo en pintar: ' + tiempos)
