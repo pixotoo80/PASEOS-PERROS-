@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "186"
+const VERSION_APP = "187"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5426,6 +5426,12 @@ body.tab-hoy #act{color:var(--txt);opacity:.92}
 body.tab-hoy #astur{display:block;position:absolute;left:calc(50% - 102px);bottom:calc(1px + max(0px,var(--alto) - 108px));width:38px;height:46px;padding:0;border:0;background:none;pointer-events:auto}#astur svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,25,45,.45))}
 body.mapaGrande #astur{display:none!important}
 @media (prefers-reduced-motion:reduce){body.tab-hoy .cab:before,body.tab-hoy .cab .top>div:first-child{animation:none}}
+/* v187: bocadillo de cada perro y mapa de noche */
+.leaflet-tooltip.pillP.boc{display:block;border-radius:20px;padding:7px 14px 8px;background:rgb(13,35,42);color:#fff;border:0;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 6px 16px rgba(0,0,0,.45);-webkit-backdrop-filter:none;backdrop-filter:none}
+.leaflet-tooltip.pillP.boc:before{display:block;content:"";position:absolute;left:50%;width:12px;height:12px;margin:0 0 0 -6px;border:0;background:rgb(13,35,42);transform:rotate(45deg);border-radius:3px}.leaflet-tooltip.pillP.bcAr:before{top:auto;bottom:-5px}.leaflet-tooltip.pillP.bcAb:before{bottom:auto;top:-5px}
+.bcN,.bcD{position:relative;display:flex;align-items:center;gap:6px}.bcN b{font-size:12.5px;font-weight:700}.boc .bcN em{font-style:normal;font-size:11.5px;color:#A9BDC2}.bcD{gap:14px;margin-top:1px;align-items:baseline}
+.boc .bcD span{color:#C5D3D6;font-size:12px;font-weight:600;border:0;padding:0}.boc .bcD b{font-family:var(--tit);font-size:20px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:-.3px}.boc .bcD span.v b{color:#7EE2A8}.boc .bcD span.no b{color:#8FA3A8}
+.topoNoche{filter:invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.75)}
 /* v186 */
 #mapaVivo .leaflet-control-scale-line{background:rgba(10,24,28,.78);color:#fff;border:0;border-radius:999px;padding:3px 12px;text-shadow:none;font-size:12px;text-align:center}
 /* v184: lo nuevo de cada versión, en Más */
@@ -7164,7 +7170,7 @@ function iniciarMapa() {
     b.onclick = function () { ponerCapa(b.getAttribute('data-c')); };
   });
 }
-// Fondos del mapa (todos de Esri, sin clave): Mapa (callejero), Claro y Oscuro (estilo lienzo, muy limpios), Satélite (con carreteras y nombres) y Relieve
+// Fondos del mapa: Mapa y Oscuro (topográfico del IGN), Satélite (fotos aéreas del IGN con carreteras y nombres), Claro y Calles (Esri, sin clave)
 var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
 // Cada trozo de mapa se busca primero en el iPhone (zonas bajadas para cuando no hay cobertura) y, si no está, en internet
 var TileLocal = null;
@@ -7172,7 +7178,14 @@ function esri(ruta, o) {
   o = o || {}; o.maxZoom = 20; if (!o.maxNativeZoom) o.maxNativeZoom = 19;
   if (!TileLocal && L.TileLayer && L.TileLayer.extend) TileLocal = L.TileLayer.extend({
     createTile: function (coords, done) {
-      var img = document.createElement('img'), self = this, remoto = this.getTileUrl(coords), local = 'teselas/' + this.options.clave + '/' + coords.z + '_' + coords.x + '_' + coords.y + '.jpg', probado = false;
+      var img = document.createElement('img'), self = this, remoto = this.getTileUrl(coords), z = this._getZoomForUrl(), n = z + '_' + coords.x + '_' + coords.y + '.jpg', local = 'teselas/' + this.options.clave + '/' + n, probado = false;
+      if (this.options.ign) { // v187: primero el IGN; si falla o no hay cobertura, el trozo bajado al iPhone, y si no, Esri. Fuera de España, Esri directamente
+        var esr = ESRI + this.options.respaldo + '/MapServer/tile/' + z + '/' + coords.y + '/' + coords.x, l = [], hay = location.protocol === 'file:' && ZONAS_HAY;
+        if (hay && navigator.onLine === false) l.push(local); if (enEspana(z, coords.x, coords.y)) l.push(remoto); if (hay && l[0] !== local) l.push(local); l.push(esr);
+        img.alt = ''; img.setAttribute('role', 'presentation'); img.onload = function () { self._tileOnLoad(done, img); };
+        img.onerror = function () { if (l.length) img.src = l.shift(); else self._tileOnError(done, img, new Error('sin mapa')); };
+        img.src = l.shift(); return img;
+      }
       img.alt = ''; img.setAttribute('role', 'presentation');
       img.onload = function () { self._tileOnLoad(done, img); };
       img.onerror = function () { if (!probado) { probado = true; img.src = remoto; } else self._tileOnError(done, img, new Error('sin mapa')); };
@@ -7183,14 +7196,24 @@ function esri(ruta, o) {
   o.clave = ruta.replace(/[^A-Za-z0-9]/g, '_');
   return TileLocal ? new TileLocal(ESRI + ruta + '/MapServer/tile/{z}/{y}/{x}', o) : L.tileLayer(ESRI + ruta + '/MapServer/tile/{z}/{y}/{x}', o);
 }
+// v187 (petición del usuario: «el mejor mapa que se pueda obtener»): Instituto Geográfico Nacional, abierto (CC BY 4.0) y sin clave, comprobado hasta el zoom 20.
+// Mapa = topográfico MTN (pistas, senderos, curvas de nivel, bosque, casas y nombres); satélite = fotos aéreas PNOA; oscuro = el topográfico con los colores dados la vuelta.
+function enEspana(z, x, y) { var n = Math.pow(2, z), lo = (x + 0.5) / n * 360 - 180, la = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + 0.5) / n))) * 180 / Math.PI; return (la > 35.8 && la < 44 && lo > -9.5 && lo < 4.6 && !(la < 41.8 && lo < -7.6) && !(la > 43.5 && lo > -1.4)) || (la > 27.4 && la < 29.6 && lo > -18.4 && lo < -13.2); }
+function ign(serv, capa, respaldo, o) {
+  esri('World_Street_Map'); // deja preparada la clase
+  o = Object.assign({ maxZoom: 20, maxNativeZoom: 20, ign: true, respaldo: respaldo, clave: respaldo.replace(/[^A-Za-z0-9]/g, '_') }, o || {});
+  var u = 'https://www.ign.es/wmts/' + serv + '?layer=' + capa + '&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}';
+  return TileLocal ? new TileLocal(u, o) : L.tileLayer(u, o);
+}
+function topoIGN(o) { return ign('mapa-raster', 'MTN', 'World_Street_Map', Object.assign({ attribution: '© Instituto Geográfico Nacional' }, o || {})); }
 var ZONAS_HAY = !!(window.DATOS && window.DATOS.zonasMapa && window.DATOS.zonasMapa.length);
 try { if (window.DATOS && window.DATOS.zonasMapa) ZONAS = window.DATOS.zonasMapa; } catch (e) {}
 function nuevaCapa(n) {
   if (n === 'claro') return L.layerGroup([esri('Canvas/World_Light_Gray_Base', { maxNativeZoom: 16, attribution: '© Esri · OpenStreetMap' }), esri('Canvas/World_Light_Gray_Reference', { maxNativeZoom: 16 })]);
-  if (n === 'oscuro') return L.layerGroup([esri('Canvas/World_Dark_Gray_Base', { maxNativeZoom: 16, attribution: '© Esri · OpenStreetMap' }), esri('Canvas/World_Dark_Gray_Reference', { maxNativeZoom: 16 })]);
-  if (n === 'sat') return L.layerGroup([esri('World_Imagery', { attribution: '© Esri' }), esri('Reference/World_Transportation', { opacity: 0.85 }), esri('Reference/World_Boundaries_and_Places')]);
-  if (n === 'relieve') return esri('World_Topo_Map', { attribution: '© Esri' });
-  return esri('World_Street_Map', { attribution: '© Esri · OpenStreetMap' });
+  if (n === 'oscuro') return topoIGN({ className: 'topoNoche' });
+  if (n === 'sat') return L.layerGroup([ign('pnoa-ma', 'OI.OrthoimageCoverage', 'World_Imagery', L.Browser && L.Browser.retina ? { attribution: '© PNOA, IGN', tileSize: 128, zoomOffset: 1, maxNativeZoom: 19 } : { attribution: '© PNOA, IGN' }), esri('Reference/World_Transportation', { opacity: 0.6 }), esri('Reference/World_Boundaries_and_Places')]);
+  if (n === 'relieve') return esri('World_Street_Map', { attribution: '© Esri · OpenStreetMap' }); // «Calles»
+  return topoIGN();
 }
 // Mapa a pantalla completa: más sitio para mover, ampliar y tocar trayectos
 function mapaGrande(on) {
@@ -9102,6 +9125,8 @@ function ladoEtiqueta(pid, lat, lon, posDe) {
 }
 // Etiqueta de un perro en el mapa: punto de su color, nombre y velocidad (o desde cuándo está quieto)
 function htmlPill(p, txt, enMarcha, km) { return '<i style="background:' + p.color + '"></i><b>' + esc(nomC(p)) + '</b>' + (txt ? '<span' + (enMarcha ? ' class="v"' : '') + '>' + esc(txt) + '</span>' : '') + (km != null ? '<span class="k">' + esc(km) + '</span>' : ''); }
+// v187: bocadillo del directo: km en grande y velocidad siempre a la vista (0 si está quieto, raya si el collar no manda)
+function htmlBoc(p, km, v, sub) { return '<div class="bcN"><i style="background:' + p.color + '"></i><b>' + esc(nomC(p)) + '</b>' + (sub ? '<em>' + esc(sub) + '</em>' : '') + '</div><div class="bcD"><span><b>' + fmt(km || 0, 2) + '</b> km</span><span class="' + (v == null ? 'no' : v >= 1 ? 'v' : '') + '"><b>' + (v == null ? '–' : fmt(v < 1 ? 0 : v, 1)) + '</b> km/h</span></div>'; }
 function haceCorto(min) { return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + (min % 60) : ''); }
 // Velocidad antes de salir: con las dos últimas posiciones que manda el collar (cada vez que se actualiza el estado)
 var POS_PREV = {}, VEL_AH = {};
@@ -9285,7 +9310,7 @@ function cambiarCapaV() {
   CAPA_V = (CAPA_V + 1) % CAPAS_V.length;
   mapaV.eachLayer(function (l) { if (l !== capaV && l !== capaPrev && l !== capaMarcas && (l instanceof L.TileLayer || (l instanceof L.LayerGroup && !(l instanceof L.FeatureGroup) && l.getLayers().some(function (q) { return q instanceof L.TileLayer; })))) mapaV.removeLayer(l); });
   nuevaCapa(CAPAS_V[CAPA_V]).addTo(mapaV);
-  toast({ mapa: '🗺 Mapa', sat: '🛰 Satélite', relieve: '⛰ Relieve', oscuro: '🌙 Oscuro' }[CAPAS_V[CAPA_V]]);
+  toast({ mapa: '⛰ Topográfico', sat: '🛰 Foto aérea', relieve: '🏘 Calles', oscuro: '🌙 Noche' }[CAPAS_V[CAPA_V]]);
 }
 $('vCapa').onclick = function () { if (VIVO) VIVO.capaManual = true; cambiarCapaV(); };
 // ---------- Carreras en libertad ----------
@@ -10267,10 +10292,11 @@ function pintarMapaVivo() {
       var vA = velAhoraDe(p.id, null), rbA = VIVO.rumbo && VIVO.rumbo[p.id];
       var ladoV = ladoEtiqueta(p.id, u.lat, u.lon, function (id) { return VIVO.ult[id]; });
       if (VIVO.activo || viejo) {
-        var tv = viejo ? '📍 ' + haceCorto(Math.round((ahora - u.t) / 60)) : (vA != null ? (vA < 1 ? 'quieto' : fmt(vA) + ' km/h') : '— km/h');
-        if (!viejo && VIVO.congelado && VIVO.congelado[p.id]) tv = '⚠️ sin GPS';
+        var tv = viejo ? 'hace ' + haceCorto(Math.round((ahora - u.t) / 60)) : vA != null && vA < 1 ? 'quieto' : '';
+        if (!viejo && VIVO.congelado && VIVO.congelado[p.id]) tv = 'sin GPS';
         var dv = ((VIVO.datos || {}).perros || []).filter(function (z) { return z.id === p.id; })[0];
-        c.pin.unbindTooltip().bindTooltip(htmlPill(p, tv, !viejo && vA != null && vA >= 1, dv ? fmt(dv.km || 0, 2) + ' km' : null), { permanent: true, direction: ladoV.direction, offset: ladoV.offset, className: 'pillP' });
+        if (!viejo && vA == null && dv && dv.velAct != null) vA = dv.velAct;
+        c.pin.unbindTooltip().bindTooltip(htmlBoc(p, dv && dv.km, viejo ? null : vA, tv), { permanent: true, direction: ladoV.direction, offset: ladoV.offset, className: 'pillP boc ' + (ladoV.direction === 'bottom' ? 'bcAb' : 'bcAr') });
       } else c.pin.unbindTooltip().bindTooltip(txt, { direction: 'top', offset: [0, -14], className: 'velTip' });
       try { var elP = c.pin.getElement && c.pin.getElement(), fP = elP && elP.querySelector('.pinF'); if (fP) { fP.style.display = rbA != null && vA != null && vA >= 1 ? '' : 'none'; fP.style.transform = 'rotate(' + Math.round(rbA || 0) + 'deg)'; } } catch (e) {}
       // Círculo de precisión: lo seguro que está el filtro de dónde está el perro
@@ -12236,7 +12262,7 @@ function dibujarMD(animar) {
   MD.anim = requestAnimationFrame(paso);
 }
 function cambiarCapaMD() {
-  var orden = ['mapa', 'sat', 'relieve'], nom = { mapa: '🗺 Calles', sat: '🛰 Satélite', relieve: '⛰ Relieve' };
+  var orden = ['mapa', 'sat', 'relieve'], nom = { mapa: '⛰ Topográfico', sat: '🛰 Foto aérea', relieve: '🏘 Calles' };
   MD.capa = orden[(orden.indexOf(MD.capa) + 1) % orden.length];
   if (MD.tiles) MD.mapa.removeLayer(MD.tiles); MD.tiles = nuevaCapa(MD.capa).addTo(MD.mapa); MD.tiles.bringToBack && MD.tiles.bringToBack();
   toast(nom[MD.capa]);
@@ -14855,7 +14881,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="medCard"><h2>Retos y medallas</h2><div id="med"></div></div>
 <div class="card" id="lugStatCard"><h2>Vuestros sitios <span class="sub">ranking del periodo</span></h2><div id="lugStat"></div></div>
 <div class="card ahora" id="ahoraCard"><h2>Ahora <span class="sub" id="ahoraSub"></span></h2><div id="ahora"><div class="dim">Preguntando a los collares…</div></div></div>
-<div class="card" id="mapaCard"><h2><span id="mapaTit">Recorridos</span> <span style="display:flex;align-items:center"><button class="lugBtn" id="edDiaBtn" style="display:none">✏️ Editar</button><button class="lugBtn" id="lugBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Lugar</button></span></h2><div class="mapaWrap"><div id="mapa"></div><button class="mapaCerrar" id="mapaCerrar" aria-label="Cerrar el mapa grande">✕</button><div class="mapaTit2" id="mapaTit2"></div><button class="mapaAbrir" id="mapaAbrir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Ver en grande</button><div class="zoomBtns"><button id="zMas" aria-label="Acercar">+</button><button id="zMenos" aria-label="Alejar">−</button><button id="zCalor" aria-label="Mapa de calor">🔥</button><button id="zVel" aria-label="Velocidad por colores">⚡</button><button id="zAjustar" aria-label="Ver la ruta entera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><div class="capas capasMapa"><button data-c="mapa">Mapa</button><button data-c="claro">Claro</button><button data-c="oscuro">Oscuro</button><button data-c="sat">Satélite</button><button data-c="relieve">Relieve</button></div><div id="lugForm"></div><div id="editForm"></div><div class="vacio" id="mapaVacio" style="display:none;padding:10px 0 0"></div><div class="hint" id="mapaHint"></div></div>
+<div class="card" id="mapaCard"><h2><span id="mapaTit">Recorridos</span> <span style="display:flex;align-items:center"><button class="lugBtn" id="edDiaBtn" style="display:none">✏️ Editar</button><button class="lugBtn" id="lugBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Lugar</button></span></h2><div class="mapaWrap"><div id="mapa"></div><button class="mapaCerrar" id="mapaCerrar" aria-label="Cerrar el mapa grande">✕</button><div class="mapaTit2" id="mapaTit2"></div><button class="mapaAbrir" id="mapaAbrir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Ver en grande</button><div class="zoomBtns"><button id="zMas" aria-label="Acercar">+</button><button id="zMenos" aria-label="Alejar">−</button><button id="zCalor" aria-label="Mapa de calor">🔥</button><button id="zVel" aria-label="Velocidad por colores">⚡</button><button id="zAjustar" aria-label="Ver la ruta entera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><div class="capas capasMapa"><button data-c="mapa">Mapa</button><button data-c="claro">Claro</button><button data-c="oscuro">Oscuro</button><button data-c="sat">Satélite</button><button data-c="relieve">Calles</button></div><div id="lugForm"></div><div id="editForm"></div><div class="vacio" id="mapaVacio" style="display:none;padding:10px 0 0"></div><div class="hint" id="mapaHint"></div></div>
 <div class="card" id="paseosCard"><h2>Paseos <span class="sub" id="nPaseos"></span></h2><div id="lista"></div></div>
 <div class="card" id="lugCard"><div id="lugSug"></div><details><summary>Zonas de correr y lugares <span class="sub" id="nLug"></span></summary><div class="dim" style="margin:6px 0 8px">Zonas de correr: sitios donde corren deprisa (La Roda, pistas del monte…). Dentro, correr hasta 30 km/h nunca cuenta como coche; lo que va desde el coche hasta entrar en ellas, sí. La app te propone zonas nuevas cuando corriges a paseo trayectos que había tomado por coche. Para añadir uno, toca «📍 Lugar» en el mapa.</div><div id="lugs"></div></details></div>
 <div class="card" id="descCard"><details id="descDet"><summary>🚗 Coche <span class="sub" id="nDesc"></span></summary><div class="dim" style="margin:6px 0 4px">Trayectos en coche (también atascos y semáforos) y paseos de más de ${AJUSTES.maxKmPorPaseo} km. No suman y no salen en el resto de la pestaña. Con esto abierto también se ven en el mapa, en gris. Si alguno era un paseo, toca «Fue un paseo».</div><div id="desc"></div></details></div>

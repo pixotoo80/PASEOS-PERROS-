@@ -454,6 +454,22 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     })
     if (nueOk !== 'ok') mal('lo nuevo en Más: ' + nueOk); else bien('lo nuevo de cada versión sale en Más (v184)')
     if (!JSON.parse(fs.readFileSync(path.join(RAIZ, 'arreglos.json'), 'utf8')).some(a => a.v === fs.readFileSync(path.join(RAIZ, 'version.txt'), 'utf8').trim())) mal('arreglos.json no cuenta nada de esta versión: en Más no saldría lo nuevo')
+    // v187: mapa del IGN con respaldo de Esri, y km y velocidad en el bocadillo
+    const mapOk = await p.evaluate(async () => {
+      const f = [], X0 = L.TileLayer.extend, T0 = TileLocal, G0 = L.layerGroup; TileLocal = null
+      L.TileLayer.extend = pr => { const C = function (u, o) { this._url = u; this.options = o }; Object.assign(C.prototype, pr, { _getZoomForUrl() { return 16 + (this.options.zoomOffset || 0) }, getTileUrl(c) { return this._url.replace('{z}', this._getZoomForUrl()).replace('{x}', c.x).replace('{y}', c.y) }, _tileOnLoad() {}, _tileOnError() {} }); return C }
+      L.layerGroup = l => l; const url = c => Array.isArray(c) ? c[0] : c
+      for (const [n, re] of [['mapa', /ign\.es.*MTN/], ['oscuro', /ign\.es.*MTN/], ['sat', /ign\.es.*Orthoimage/], ['relieve', /World_Street_Map/]]) if (!re.test(url(nuevaCapa(n))._url)) f.push('capa ' + n)
+      const T = (z, la, lo) => { const n = 2 ** z, r = la * Math.PI / 180; return [z, Math.floor((lo + 180) / 360 * n), Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n)] }
+      if (!enEspana(...T(16, 43.5, -6.9)) || !enEspana(...T(16, 28.1, -15.4)) || enEspana(...T(16, 41.1, -8.6)) || enEspana(...T(16, 48.8, 2.3))) f.push('límites de España')
+      const c = topoIGN(); let ok = 0; const img = c.createTile({ x: 31500, y: 23954, z: 16 }, () => ok++), s1 = img.src; img.onerror(); const s2 = img.src
+      if (!/ign\.es.*TileMatrix=16&TileCol=31500&TileRow=23954/.test(s1)) f.push('dirección: ' + s1); if (!/arcgisonline.*World_Street_Map.*16\/23954\/31500/.test(s2)) f.push('respaldo: ' + s2)
+      L.TileLayer.extend = X0; TileLocal = T0; L.layerGroup = G0
+      const P = D.perros[0], h = (k, v, s) => { const d = document.createElement('div'); d.innerHTML = htmlBoc(P, k, v, s); return d.textContent }
+      if (!/1,25 km5,3 km\/h/.test(h(1.254, 5.31, ''))) f.push('bocadillo ' + h(1.254, 5.31, '')); if (!/quieto0,40 km0,0 km\/h/.test(h(0.4, 0.3, 'quieto'))) f.push('quieto'); if (!/0,00 km– km\/h/.test(h(null, null, 'hace 3 h'))) f.push('sin señal')
+      return f.join(', ') || 'ok'
+    })
+    if (mapOk !== 'ok') mal('mapa y bocadillos: ' + mapOk); else bien('mapa del IGN con respaldo, y km y velocidad en el bocadillo (v187)')
     // v150: cuánto tarda en pintarse cada pestaña (solo informativo)
     const tiempos = await p.evaluate(() => ['hoy', 'paseos', 'descanso', 'cartilla'].map(t => { const t0 = performance.now(); irTab(t); return t + ' ' + Math.round(performance.now() - t0) + ' ms' }).join(' · '))
     bien('tiempo en pintar: ' + tiempos)

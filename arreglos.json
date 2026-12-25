@@ -1,4 +1,7 @@
 [
+  {"fecha": "2026-12-25", "v": "187", "que": "Mapa nuevo del Instituto Geográfico Nacional en el directo y en las consultas: pistas, senderos, curvas de nivel, bosques, casas y nombres. De noche, el mismo en oscuro"},
+  {"fecha": "2026-12-25", "v": "187", "que": "La vista de satélite usa las fotos aéreas del IGN, con más detalle"},
+  {"fecha": "2026-12-25", "v": "187", "que": "El bocadillo de cada perro en el mapa enseña siempre sus km y su velocidad en grande"},
   {"fecha": "2026-12-25", "v": "186", "que": "El nombre de la zona sale ahora del callejero oficial (Instituto Geográfico Nacional): ya no confunde un lado de la ría con el otro ni te pone en el municipio de al lado"},
   {"fecha": "2026-12-25", "v": "186", "que": "Si un sitio no se llama como lo llamáis vosotros, cámbialo en «Por la zona», botón «No se llama así», y la voz usará el tuyo"},
   {"fecha": "2026-12-25", "v": "185", "que": "Los avisos de la prensa ya no leen noticias que no van de perros (agresiones «en manada» o batidas para buscar a personas)"},
