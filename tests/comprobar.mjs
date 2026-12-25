@@ -222,9 +222,9 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       const V0 = VIVO; let r = 'ok'
       try {
         VIVO = { activo: true, inicio: Date.now() - 600000, trazo: {}, ult: {}, vel: {}, est: {}, caidoVoz: {} }
-        vivoDiag({ pos: {}, n: {}, err: '', tDatos: 0, tPos: 0, pets: { n: 321, cortes: 3, min: 7, ayer: null, lim: { sep: 4500, tope: 24, bien: 45 } } })
+        vivoDiag({ pos: {}, n: {}, err: '', tDatos: 0, tPos: 0, pets: { n: 321, cortes: 3, min: 7, ayer: null, dias: { '2026-12-24': { n: 900, c: 12 }, '2026-12-23': { n: null, c: 4 } }, lim: { sep: 4500, tope: 24, bien: 45, gaps: { '2.5': [9, 3], '4.5': [80, 0], '10': [40, 0] }, mins: {} } } })
         const t = document.getElementById('vDiag').textContent; pintarCopiaLin(); const m = (document.getElementById('copiaLin') || {}).textContent || ''
-        if (!/321/.test(t) || !/4,5 s/.test(t) || !/12 por minuto/.test(t)) r = 'directo «' + t + '»'; else if (!/321/.test(m) || !/4,5 s/.test(m)) r = 'Más «' + m + '»'
+        if (!/321/.test(t) || !/4,5 s/.test(t) || !/12 por minuto/.test(t)) r = 'directo «' + t + '»'; else if (!/321/.test(m) || !/4,5 s/.test(m) || /Historial de consultas/.test(m)) r = 'Más «' + m + '»'
       } catch (e) { r = e.message }
       VIVO = V0; PETS_V = null; return r
     })

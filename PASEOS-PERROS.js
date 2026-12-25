@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "167"
+const VERSION_APP = "168"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -188,12 +188,33 @@ let LIM_C = null
 function limites() {
   if (LIM_C) return LIM_C
   const o = leerJSON(F_LIMITES(), null) || {}, n = (v, d, a, b) => typeof v === "number" && isFinite(v) ? Math.min(b, Math.max(a, v)) : d
-  LIM_C = { sep: n(o.sep, SEPARA_MS, SEPARA_MS, 15000), sepMalo: n(o.sepMalo, 0, 0, 15000), tope: n(o.tope, 24, 5, 24), topeMalo: n(o.topeMalo, 0, 0, 30), bien: o.bien || 0, seguidos: o.seguidos || 0, cortes: o.cortes || 0, t: o.t || 0 }
+  LIM_C = { sep: n(o.sep, SEPARA_MS, SEPARA_MS, 15000), sepMalo: n(o.sepMalo, 0, 0, 15000), tope: n(o.tope, 24, 5, 24), topeMalo: n(o.topeMalo, 0, 0, 30), bien: o.bien || 0, seguidos: o.seguidos || 0, cortes: o.cortes || 0, t: o.t || 0, gaps: o.gaps || {}, mins: o.mins || {} }
   if (LIM_C.t && Date.now() - LIM_C.t > 30 * 86400000) { LIM_C.sepMalo = 0; LIM_C.topeMalo = 0; LIM_C.t = 0 } // al mes, lo que falló deja de contar por si Tractive ha cambiado
   return LIM_C
 }
+// v168: HISTORIAL. Cada consulta se apunta según los segundos desde la anterior (de medio en medio) y cuántas iban en ese minuto,
+// con sus cortes: [hechas, cortadas]. No se borra nunca: es lo que dice la cifra exacta. Los días van en consultas_historial.json.
+function apuntarPrueba(L, corte) {
+  const T = PET_T.filter(t => t > Date.now() - 62000), k = T.length; if (!k) return
+  const suma = (o, c) => { const x = o[c] = o[c] || [0, 0]; x[0]++; if (corte) x[1]++ }
+  if (k > 1) { const g = (T[k - 1] - T[k - 2]) / 1000; suma(L.gaps, g >= 10 ? "10" : (Math.floor(g * 2 + 0.02) / 2).toFixed(1)) }
+  suma(L.mins, String(Math.min(30, k)))
+}
+const F_HCONS = () => fm.joinPath(DIR, "consultas_historial.json")
+function histConsultas() {
+  let H = leerJSON(F_HCONS(), null)
+  if (!H || !H.dias) {
+    H = { dias: {} } // la primera vez se rescata lo que había: ayer y los cortes que apuntaba el ritmo antiguo (sin saber cuántas consultas hubo)
+    try { for (const x of (leerJSON(fm.joinPath(DIR, "ritmo.json"), {}) || {}).h || []) if (/cort/.test(x.por || "")) { const d = isoDia(new Date(x.t)); H.dias[d] = H.dias[d] || { n: null, c: 0 }; H.dias[d].c++ } } catch (e) {}
+    try { const P = leerJSON(F_PETS, null), hoy = isoDia(new Date()); delete H.dias[hoy]; if (P && P.dia === hoy && P.ayer) { const a = new Date(); a.setDate(a.getDate() - 1); H.dias[isoDia(a)] = { n: P.ayer.n, c: P.ayer.cortes || 0 } } } catch (e) {}
+    guardarJSON(F_HCONS(), H)
+  }
+  return H
+}
+function guardarDiaConsultas(P) { try { if (!P || !P.dia || !P.n) return; const H = histConsultas(); H.dias[P.dia] = { n: P.n, c: P.cortes || 0, s: limites().sep, m: limites().tope }; const k = Object.keys(H.dias).sort(); for (const d of k.slice(0, Math.max(0, k.length - 400))) delete H.dias[d]; guardarJSON(F_HCONS(), H) } catch (e) {} }
 function aprenderLimite(corte) {
   const L = limites()
+  apuntarPrueba(L, corte)
   if (!corte) {
     L.bien++
     if (L.bien >= 20) L.seguidos = 0
@@ -203,7 +224,7 @@ function aprenderLimite(corte) {
       else if (L.topeMalo && L.topeMalo - L.tope > 1) { L.tope++; traza("Límite de Tractive: pruebo " + L.tope + " por minuto") }
       else if (L.bien % 1000 === 0 && L.tope < TOPE_DIRECTO) { L.tope++; traza("Límite de Tractive: mil preguntas sin cortes, pruebo " + L.tope + " por minuto") } // por si aquel corte lo causó otra cosa
     }
-    if (L.bien % 20 === 0) guardarJSON(F_LIMITES(), L)
+    if (L.bien % 5 === 0) guardarJSON(F_LIMITES(), L)
     return
   }
   const ah = Date.now(), T = PET_T.filter(t => t > ah - 62000), k = T.length, dt = k > 1 ? T[k - 1] - T[k - 2] : 1e9
@@ -214,8 +235,14 @@ function aprenderLimite(corte) {
   traza("Límite de Tractive: corte con " + k + " en el último minuto y " + (dt / 1000).toFixed(1) + " s desde la anterior → cada " + (L.sep / 1000).toFixed(1) + " s, " + L.tope + " por minuto")
 }
 let proxPet = 0, ultPet = 0, cortePet = 0
+// v168: la hora de las últimas consultas se guarda: al cerrar y abrir la app se sigue respetando la separación y un corte recién abierta también enseña
+const F_PETT = () => fm.joinPath(DIR, "consultas_ultimas.json")
+let petLeidas = false
+function leerPetT() { if (petLeidas) return; petLeidas = true; try { const a = (leerJSON(F_PETT(), []) || []).filter(t => typeof t === "number" && t <= Date.now() && t > Date.now() - 62000); if (a.length && !PET_T.length) { PET_T.push(...a); ultPet = a[a.length - 1]; proxPet = Math.max(proxPet, ultPet + limites().sep) } } catch (e) {} }
+function apuntarPet(t) { PET_T.push(t); guardarJSON(F_PETT(), PET_T.slice(-30)) }
 async function hueco(ya) {
-  if (ya) { const t = Math.max(Date.now(), ultPet + 1000); ultPet = t; PET_T.push(t); proxPet = Math.max(proxPet, t + limites().sep); if (t > Date.now()) await esperar(t - Date.now()); return }
+  leerPetT()
+  if (ya) { const t = Math.max(Date.now(), ultPet + 1000); ultPet = t; apuntarPet(t); proxPet = Math.max(proxPet, t + limites().sep); if (t > Date.now()) await esperar(t - Date.now()); return }
   for (;;) {
     const L = limites(), m = Date.now() - 60000; while (PET_T.length && PET_T[0] < m) PET_T.shift()
     if (L.topeMalo && PET_T.length >= L.tope) { await esperar(Math.min(5000, PET_T[0] - m + 50)); if (CANCELADO) throw new Error("cancelado"); continue } // ya se sabe cuántas por minuto aguanta: no se pasa de ahí
@@ -225,7 +252,7 @@ async function hueco(ya) {
     if (CANCELADO) throw new Error("cancelado")
     if (Date.now() >= cortePet) break // si mientras esperaba ha habido un corte, vuelve a la fila
   }
-  ultPet = Date.now(); PET_T.push(ultPet)
+  ultPet = Date.now(); apuntarPet(ultPet)
 }
 async function turno(prio, ya) {
   if (CANCELADO) throw new Error("cancelado")
@@ -268,7 +295,7 @@ function contarPeticion(corte) {
   if (corte || Date.now() - SIN_RESP > 50) { try { aprenderLimite(!!corte) } catch (e) {} }
   try {
     const hoy = isoDia(new Date())
-    if (!PETS || PETS.dia !== hoy) { PETS = leerJSON(F_PETS, null); if (!PETS || PETS.dia !== hoy) PETS = { dia: hoy, n: 0, cortes: 0, ayer: PETS && PETS.dia ? { n: PETS.n, cortes: PETS.cortes } : null } }
+    if (!PETS || PETS.dia !== hoy) { PETS = leerJSON(F_PETS, null); if (!PETS || PETS.dia !== hoy) { guardarDiaConsultas(PETS); PETS = { dia: hoy, n: 0, cortes: 0, ayer: PETS && PETS.dia ? { n: PETS.n, cortes: PETS.cortes } : null } } }
     PETS.n++; if (corte) PETS.cortes++
     if (corte || PETS.n % 10 === 0) guardarJSON(F_PETS, PETS)
   } catch (e) {}
@@ -14418,7 +14445,12 @@ function resumenDiasGH() {
 }
 // v137: con qué versión y a qué hora se calcularon los datos del informe (si no es la versión en uso, los trayectos pueden ser de las reglas viejas)
 // v167: en cada informe, cuántas consultas lleva hoy y el límite aprendido (sin ubicaciones), para poder seguirlo desde fuera
-function petsGH() { try { const P = petsHoy(), L = P && P.lim; return L ? "\n- Consultas a Tractive hoy: " + P.n + " · cortes: " + P.cortes + (P.ayer ? " · ayer " + P.ayer.n + " (" + P.ayer.cortes + " cortes)" : "") + " · límite aprendido: cada " + (L.sep / 1000).toFixed(2) + " s y " + L.tope + "/min · falló con " + (L.sepMalo / 1000).toFixed(2) + " s y " + L.topeMalo + "/min · " + L.bien + " seguidas sin cortes" : "" } catch (e) { return "" } }
+function tablaConsGH(P) { // solo para Claude: en la pantalla no sale (lo pidió David)
+  P.dias = histConsultas().dias
+  const G = P.lim.gaps, M = P.lim.mins, f = o => Object.keys(o).sort((a, b) => a - b).map(k => k + ": " + o[k][0] + (o[k][1] ? " (" + o[k][1] + " cortadas)" : "")).join(" · ")
+  return "\n- Consultas según los segundos desde la anterior: " + f(G) + "\n- Consultas según cuántas iban en ese minuto: " + f(M) + "\n- Por días: " + Object.keys(P.dias).sort().slice(-14).map(d => d + " " + (P.dias[d].n == null ? "?" : P.dias[d].n) + "/" + P.dias[d].c).join(" · ")
+}
+function petsGH() { try { const P = petsHoy(), L = P && P.lim; return L ? "\n- Consultas a Tractive hoy: " + P.n + " · cortes: " + P.cortes + (P.ayer ? " · ayer " + P.ayer.n + " (" + P.ayer.cortes + " cortes)" : "") + " · límite aprendido: cada " + (L.sep / 1000).toFixed(2) + " s y " + L.tope + "/min · falló con " + (L.sepMalo / 1000).toFixed(2) + " s y " + L.topeMalo + "/min · " + L.bien + " seguidas sin cortes" + tablaConsGH(P) : "" } catch (e) { return "" } }
 function datosDeGH() { try { const g = leerGuardado(); if (!g || !g.generado) return ""; const d = new Date(g.generado); return "\n- Datos calculados con: " + (g.vApp ? "v" + g.vApp : "una versión anterior a v137") + " · " + d.toLocaleDateString("es-ES") + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") } catch (e) { return "" } }
 async function enviarAprendeGH(forzar) {
   const env = leerJSON(F_ERR_ENV, {}) || {}

@@ -1,6 +1,11 @@
 [
 {
 "fecha": "2026-12-25",
+"v": "168",
+"que": "La app guarda el historial de consultas a Tractive y lo manda en su informe, para que Claude afine cada cuántos segundos preguntar"
+},
+{
+"fecha": "2026-12-25",
 "v": "167",
 "que": "Durante el paseo ves cuántas consultas lleva la app a Tractive y cada cuántos segundos (toca «Ver todos los datos»)"
 },
@@ -193,10 +198,5 @@
 "fecha": "2026-12-21",
 "v": "136",
 "que": "Un paseo que ya no es coche deja de decir «va por una ruta que marcaste en coche»: la explicación vuelve a ser la buena"
-},
-{
-"fecha": "2026-12-21",
-"v": "135",
-"que": "Un paseo a paso de perro por una calle por donde sueles ir en coche ya no se cuenta como coche: sus km vuelven a contar"
 }
 ]
