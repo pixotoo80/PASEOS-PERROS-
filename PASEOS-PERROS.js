@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "192"
+const VERSION_APP = "193"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1382,19 +1382,59 @@ function leerRSS(xml, fuente, ahora) {
   }
   return l
 }
+// v193: un registro de GBIF → [lat, lon, fecha, cómo, sitio, aproximado] o null. GBIF mete al perro doméstico (6164210) dentro de la especie del lobo: fuera.
+// Fuera también los de sitio borrado a propósito (más de 5 km de error). Si el autor corrige las coordenadas en sus notas, valen las suyas.
+function leerLobo(q) {
+  if (!q || q.decimalLatitude == null || q.decimalLongitude == null || q.acceptedTaxonKey === 6164210 || q.taxonKey === 6164210 || /familiaris/i.test([q.scientificName, q.acceptedScientificName, q.infraspecificEpithet].join(" ")) || (q.coordinateUncertaintyInMeters || 0) > 5000) return null
+  let la = +q.decimalLatitude, lo = +q.decimalLongitude
+  const nota = String(q.occurrenceRemarks || ""), c = nota.match(/coordenadas[^\d-]*(-?\d{1,2}\.\d{2,})[\s\/,;]+(-?\d{1,3}\.\d{2,})/i)
+  if (c && Math.abs(+c[1] - la) < 1 && Math.abs(+c[2] - lo) < 1) { la = +c[1]; lo = +c[2] }
+  const como = /roadkill/i.test(q.datasetName || "") ? "atropellado" : /predaci|ganado/i.test(nota) ? "ataque al ganado" : /excremento/i.test(nota) ? "excremento" : /huella|rastro/i.test(nota) ? "huellas" : q.basisOfRecord === "MACHINE_OBSERVATION" || /fototramp|c[aá]mara/i.test(nota) ? "cámara trampa" : /observaci[oó]n directa|avistamiento/i.test(nota) ? "visto" : "visto o rastro"
+  let sitio = String(q.locality || q.verbatimLocality || "").replace(/[<>"&]/g, " ").split(";")[0].replace(/\s+/g, " ").trim().slice(0, 48); if (/^(spain|españa|es)$/i.test(sitio)) sitio = ""
+  const dos = n => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6
+  return [+la.toFixed(4), +lo.toFixed(4), String(q.eventDate || q.year || "").slice(0, 10), como, sitio, dos(la) && dos(lo) ? 1 : 0]
+}
+// v193: lobos para el mapa: Galicia oriental, Asturias, León y Cantabria enteras (y, si estás fuera, tu alrededor), últimos 10 años. Se bajan una vez al mes
+const F_LOBOS = fm.joinPath(DIR, "lobos_mapa.json")
+function lobosGuardados() { const G = leerJSON(F_LOBOS, null) || {}, v = {}, l = []; for (const k of Object.keys(G)) for (const x of (G[k] && G[k].l) || []) { const h = x.join("|"); if (!v[h]) { v[h] = 1; l.push(x) } } return l }
+let lobosEnCurso = false
+async function bajarLobos(yo) { // devuelve true si hay datos nuevos
+  if (lobosEnCurso) return false
+  lobosEnCurso = true
+  try {
+    const G = leerJSON(F_LOBOS, null) || {}, cajas = { norte: [42.7, 43.8, -7.9, -2.9] }, an = new Date().getFullYear(); let nuevo = false
+    if (yo && !(yo.lat > 42.7 && yo.lat < 43.8 && yo.lon > -7.9 && yo.lon < -2.9)) { const a = Math.round(yo.lat * 2) / 2, o = Math.round(yo.lon * 2) / 2; cajas[a + "," + o] = [a - 0.6, a + 0.6, o - 0.8, o + 0.8] }
+    for (const k of Object.keys(cajas)) {
+      const g = G[k], c = cajas[k]; if (g && Date.now() - g.t < (g.mal ? 3600000 : 30 * 86400000)) continue
+      try {
+        const l = [], v = {}
+        for (let f = 0; f < 1500; f += 300) {
+          const r = new Request("https://api.gbif.org/v1/occurrence/search?taxonKey=5219173&occurrenceStatus=PRESENT&hasCoordinate=true&limit=300&offset=" + f + "&year=" + (an - 10) + "," + an + "&decimalLatitude=" + c[0].toFixed(1) + "," + c[1].toFixed(1) + "&decimalLongitude=" + c[2].toFixed(1) + "," + c[3].toFixed(1)); r.timeoutInterval = 45
+          const j = await r.loadJSON(); if (!j || !Array.isArray(j.results)) throw new Error("GBIF no contesta")
+          for (const q of j.results) { const x = leerLobo(q); if (!x) continue; const h = x.slice(0, 4).join("|"); if (!v[h]) { v[h] = 1; l.push(x) } }
+          if (j.endOfRecords) break
+        }
+        G[k] = { t: Date.now(), l }; nuevo = true
+      } catch (e) { G[k] = { t: Date.now(), l: (g && g.l) || [], mal: String(e.message || e).slice(0, 80) } }
+    }
+    const ks = Object.keys(G).filter(k => k !== "norte"); if (ks.length > 6) ks.sort((a, b) => G[a].t - G[b].t).slice(0, ks.length - 6).forEach(k => delete G[k])
+    guardarJSON(F_LOBOS, G); return nuevo
+  } finally { lobosEnCurso = false }
+}
 let peligrosEnCurso = false
 async function peligrosDe(lat, lon, region, forzar) {
   if (peligrosEnCurso) return null
   peligrosEnCurso = true
   try {
     const P = leerJSON(F_PELIGROS, null) || {}, ahora = Date.now(), pedir = async (u, txt) => { const r = new Request(u); r.timeoutInterval = 25; const x = txt ? await r.loadString() : await r.loadJSON(); if (r.response && r.response.statusCode >= 400) throw new Error("HTTP " + r.response.statusCode); return x }
+    if (P.vl !== 193) { P.lobos = {}; P.vl = 193 } // v193: lo guardado antes contaba perros domésticos como lobos
     P.lobos = P.lobos || {}; P.prensa = P.prensa || {}
     const la = Math.round(lat * 20) / 20, lo = Math.round(lon * 20) / 20, k = la.toFixed(2) + "," + lo.toFixed(2)
     if (!P.lobos[k] || ahora - P.lobos[k].t > 30 * 86400000) try {
       const an = new Date().getFullYear(), j = await pedir("https://api.gbif.org/v1/occurrence/search?taxonKey=5219173&occurrenceStatus=PRESENT&limit=300&year=" + (an - 6) + "," + an + "&decimalLatitude=" + (la - 0.17).toFixed(2) + "," + (la + 0.17).toFixed(2) + "&decimalLongitude=" + (lo - 0.23).toFixed(2) + "," + (lo + 0.23).toFixed(2))
       if (j && Array.isArray(j.results)) {
-        const v = {}, l = [] // un registro por sitio y día; los que tienen la posición borrada a propósito (más de 5 km de error) no valen
-        for (const q of j.results) { if (q.decimalLatitude == null || (q.coordinateUncertaintyInMeters || 0) > 5000) continue; const d = String(q.eventDate || q.year || "").slice(0, 10), c = [+q.decimalLatitude.toFixed(3), +q.decimalLongitude.toFixed(3), d], h = c.join("|"); if (!v[h]) { v[h] = 1; l.push(c) } }
+        const v = {}, l = [] // un registro por sitio y día
+        for (const q of j.results) { const x = leerLobo(q); if (!x) continue; const h = x.slice(0, 3).join("|"); if (!v[h]) { v[h] = 1; l.push(x.slice(0, 3)) } }
         P.lobos[k] = { t: ahora, l }
         const ks = Object.keys(P.lobos); if (ks.length > 40) ks.sort((a, b) => P.lobos[a].t - P.lobos[b].t).slice(0, ks.length - 40).forEach(x => delete P.lobos[x])
       }
@@ -5447,6 +5487,7 @@ body.t-astur:not(.tab-hoy){--astAlto:calc(var(--alto) + 58px)}
 .frI .popQ{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:8px}.frI .popQ button{border:0;border-radius:999px;min-height:38px;padding:0 15px;background:var(--card2);color:var(--txt);font-weight:600}.frI .popQ button.on{background:var(--acc);color:var(--accTxt)}
 body.conFR .mapaTit2{display:none!important}body.mapaGrande:not(.verCapas) .capasMapa{display:none}body.mapaGrande.verCapas .capasMapa{z-index:3130;border-radius:999px}
 body.conFR .toast{bottom:auto;top:calc(var(--alto,108px) + 74px);z-index:3200}
+.loboIco{pointer-events:auto}.loboIco span{display:flex;align-items:center;justify-content:center;width:32px;height:32px;box-sizing:border-box;border-radius:50%;background:#1B222B;border:2px solid #9AA6B4;font-size:17px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.45)}.loboIco.nuevo span{border-color:#FF9F3F}.loboIco b{position:absolute;right:-7px;top:-6px;min-width:18px;height:18px;box-sizing:border-box;padding:0 4px;border-radius:9px;background:#fff;color:#15202B;font:700 11px/18px -apple-system,sans-serif;text-align:center}#zLobo.no{opacity:.35;filter:grayscale(1)}#capaLobo i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:18px}#capaLobo{border-top:1px solid var(--line2)!important;border-radius:0 0 20px 20px!important;margin-top:5px}
 #zCapas .i{width:22px;height:22px}.zoomBtns{border-radius:24px;overflow:hidden}
 body.mapaGrande .leaflet-control-attribution{margin-bottom:calc(env(safe-area-inset-bottom)*.55 + 6px)!important}body.mapaGrande.conFR .leaflet-control-attribution{margin-bottom:calc(env(safe-area-inset-bottom)*.55 + var(--frH,220px) + 14px)!important}
 /* v189: tecla del mapa en el directo y ficha que se encoge */
@@ -7193,7 +7234,7 @@ function iniciarMapa() {
   capaRutas = L.layerGroup().addTo(mapa);
   capaSel = L.layerGroup().addTo(mapa);
   capaLug = L.layerGroup().addTo(mapa);
-  capaAhora = L.layerGroup().addTo(mapa);
+  capaAhora = L.layerGroup().addTo(mapa); lobosEn(mapa); teclaLobos(); $('zLobo').onclick = function () { verLobos(!lobosOn()); };
   mapa.on('click', function (e) {
     if (!modoLugar) { if (TAB === 'rutas' && !EDIT) acercarAZona(mapa, e.latlng); return; }
     nuevoLugar = { lat: +e.latlng.lat.toFixed(5), lon: +e.latlng.lng.toFixed(5), r: nuevoLugar ? nuevoLugar.r : 100, nombre: nuevoLugar ? nuevoLugar.nombre : '', tipo: nuevoLugar ? nuevoLugar.tipo : 'si' };
@@ -7329,6 +7370,41 @@ function mapaGrande(on) {
   }, 150);
 }
 // v189 (petición del usuario): la foto aérea es el mapa de fábrica en todas partes; lo que elija en cualquier mapa vale para todos y se recuerda
+// v193 (petición del usuario): los sitios donde se han visto lobos, en todos los mapas. Los que se pisan a ese zoom se juntan en uno con su número
+var LOBOS = (window.DATOS && window.DATOS.lobos) || [], MAPAS_L = [];
+function lobosOn() { try { return localStorage.getItem('verLobos') !== '0'; } catch (e) { return true; } }
+window.ponerLobos = function (l) { LOBOS = l || []; MAPAS_L.forEach(pintarLobos); return 'ok'; };
+function verLobos(on) { try { localStorage.setItem('verLobos', on ? '1' : '0'); } catch (e) {} MAPAS_L.forEach(pintarLobos); teclaLobos(); toast(!on ? 'Lobos ocultos en el mapa' : LOBOS.length ? 'Sitios donde se han visto lobos' : 'Los lobos se están bajando: salen en un momento'); }
+function teclaLobos() { var b = $('zLobo'); if (b) { b.classList.toggle('no', !lobosOn()); b.setAttribute('aria-pressed', lobosOn()); } }
+function lobosEn(m) { if (!m || MAPAS_L.indexOf(m) >= 0) return; m.capaLobos = L.layerGroup().addTo(m); MAPAS_L.push(m); m.on('moveend', function () { pintarLobos(m); }); pintarLobos(m); }
+function mesLobo(d) { return /^\d{4}-\d\d/.test(d) ? ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][+d.slice(5, 7) - 1] + ' de ' + d.slice(0, 4) : String(d).slice(0, 4); }
+function juntarLobos(l, pos, R) { // l: registros; pos(q): píxel; los que caen a menos de R píxeles van juntos, los más nuevos primero
+  var g = []; l.slice().sort(function (a, b) { return a[2] < b[2] ? 1 : a[2] > b[2] ? -1 : 0; }).forEach(function (q) {
+    var p = pos(q), c = g.filter(function (k) { return Math.abs(k.x - p.x) < R && Math.abs(k.y - p.y) < R; })[0];
+    if (c) c.l.push(q); else g.push({ x: p.x, y: p.y, l: [q] });
+  }); return g;
+}
+function pintarLobos(m) {
+  var c = m.capaLobos; if (!c) return; c.clearLayers(); if (!lobosOn() || !LOBOS.length) return;
+  try {
+    var z = m.getZoom(), B = m.getBounds().pad(0.3), rec = new Date(Date.now() - 548 * 86400000).toISOString().slice(0, 10);
+    juntarLobos(LOBOS.filter(function (q) { return B.contains([q[0], q[1]]); }), function (q) { return m.project([q[0], q[1]], z); }, 36).forEach(function (g) {
+      var q = g.l[0], n = g.l.length;
+      L.marker([q[0], q[1]], { zIndexOffset: -500, keyboard: false, icon: L.divIcon({ className: 'loboIco' + (q[2] >= rec ? ' nuevo' : ''), html: '<span>🐺</span>' + (n > 1 ? '<b>' + n + '</b>' : ''), iconSize: [32, 32], iconAnchor: [16, 16] }) })
+        .on('click', function (e) { tocarLobo(m, g, e && e.latlng); }).addTo(c);
+    });
+  } catch (e) {}
+}
+function tocarLobo(m, g, ll) {
+  if (modoLugar || EDIT || (m === RT.mapa && (RT.caja || RT.marcando || RT.buscando || RT.creando))) { m.fire('click', { latlng: ll }); return; } // está marcando o dibujando: el toque es para eso
+  var s = {}, q = g.l[0]; g.l.forEach(function (x) { s[x[0] + ',' + x[1]] = 1; });
+  if (Object.keys(s).length > 1 && m.getZoom() < 14) { if (m === mapaV) { seguirV = false; $('vCentrar').style.display = ''; } m.fitBounds(g.l.map(function (x) { return [x[0], x[1]]; }), { padding: [70, 70], maxZoom: Math.min(16, m.getZoom() + 3) }); return; }
+  L.popup({ className: 'popPaseo', maxWidth: 250 }).setLatLng([q[0], q[1]]).setContent(htmlLobo(g.l)).openOn(m);
+}
+function htmlLobo(l) {
+  var q = l[0], v = {}, f = l.map(function (x) { return mesLobo(x[2]) + ', ' + x[3]; }).filter(function (t) { if (v[t]) return false; v[t] = 1; return true; }), km = YO ? distM([YO.lat, YO.lon], [q[0], q[1]]) / 1000 : null;
+  return '<b>🐺 Lobo' + (q[4] ? ' en ' + esc(q[4]) : '') + '</b><br>' + f.slice(0, 5).map(esc).join('<br>') + (f.length > 5 ? '<br>y ' + (f.length - 5) + ' más' : '') + (km != null ? '<br>A ' + kmTxt(km) + ' de ti' : '') + (q[5] ? '<br><span class="dim">Sitio aproximado, a 1 km o menos</span>' : '') + '<br><span class="dim">Datos: GBIF</span>';
+}
 function capaGuardada() { try { var c = localStorage.getItem('capaMapa4'); if (c === 'mapa' || c === 'claro' || c === 'oscuro' || c === 'sat' || c === 'relieve') return c; } catch (e) {} return 'sat'; }
 function guardaCapa(n) { S.capa = n; try { localStorage.setItem('capaMapa4', n); } catch (e) {} }
 function ponerCapa(n) {
@@ -7805,7 +7881,7 @@ function abrirRutas() {
     L.control.attribution({ prefix: false, position: 'topright' }).addTo(RT.mapa);
     nuevaCapa(capaGuardada()).addTo(RT.mapa);
     RT.capa = L.layerGroup().addTo(RT.mapa);
-    RT.mapa.setView([43.46, -3.81], 13);
+    RT.mapa.setView([43.46, -3.81], 13); lobosEn(RT.mapa);
     RT.mapa.on('click', function (ev) {
       if (!RT.caja && !RT.marcando && !RT.buscando && !RT.creando && !DIBUJO && !EDZ && acercarAZona(RT.mapa, ev.latlng)) return;
       if (RT.caja) {
@@ -8125,7 +8201,7 @@ function avisoCrea() {
 function htmlMarcarMapa() {
   var act = marcas().filter(peligroActivo).length;
   return '<div class="infL" style="margin-top:14px">📍 Marcas del camino <span class="dim">· ' + marcas().length + ' en total, ' + act + ' peligros activos. Avisan en el directo al acercaros</span></div>' +
-    '<div class="rFila">' + ['peligro', 'veneno', 'procesionaria', 'perros', 'cazadores', 'agua', 'bonito'].map(function (t) { return '<button class="chip" data-mkr="' + t + '">' + ICO_MARCA[t] + ' ' + TXT_MARCA[t] + '</button>'; }).join('') + '</div>';
+    '<div class="rFila">' + ['peligro', 'veneno', 'procesionaria', 'perros', 'cazadores', 'lobo', 'agua', 'bonito'].map(function (t) { return '<button class="chip" data-mkr="' + t + '">' + ICO_MARCA[t] + ' ' + TXT_MARCA[t] + '</button>'; }).join('') + '</div>';
 }
 function enlazarMarcarMapa() {
   Array.prototype.forEach.call($('rCont').querySelectorAll('[data-mkr]'), function (b) { b.onclick = function () {
@@ -9132,7 +9208,7 @@ function asegurarMapaV() {
   capaV = L.layerGroup().addTo(mapaV);
   L.control.scale({ imperial: false, position: 'topleft' }).addTo(mapaV);
   mapaV.on('dragstart', function () { seguirV = false; $('vCentrar').style.display = ''; });
-  mapaV.setView([43.46, -3.81], 14);
+  mapaV.setView([43.46, -3.81], 14); lobosEn(mapaV);
 }
 function pedirPantalla() {
   try { if (navigator.wakeLock && !WAKE) navigator.wakeLock.request('screen').then(function (w) { WAKE = w; w.addEventListener('release', function () { WAKE = null; }); }).catch(function () {}); } catch (e) {}
@@ -9142,9 +9218,9 @@ function marcarTabVivo() {
   var b = document.querySelector('.tabbar .tabDir'); if (b && b.classList) b.classList.toggle('vivoOn', !!(VIVO && VIVO.activo));
 }
 function marcas() { return ((D.usr || {}).marcas) || []; }
-var ICO_MARCA = { agua: '💧', peligro: '⚠️', bonito: '⭐', perros: '🐕', veneno: '☠️', procesionaria: '🐛', cazadores: '🦺' }, TXT_MARCA = { agua: 'Agua', peligro: 'Peligro', bonito: 'Sitio bonito', perros: 'Perro suelto', veneno: 'Veneno', procesionaria: 'Procesionaria', cazadores: 'Cazadores' };
+var ICO_MARCA = { agua: '💧', peligro: '⚠️', bonito: '⭐', perros: '🐕', veneno: '☠️', procesionaria: '🐛', cazadores: '🦺', lobo: '🐺' }, TXT_MARCA = { agua: 'Agua', peligro: 'Peligro', bonito: 'Sitio bonito', perros: 'Perro suelto', veneno: 'Veneno', procesionaria: 'Procesionaria', cazadores: 'Cazadores', lobo: 'Vi un lobo' };
 // Marcas que avisan al acercarse durante el paseo (la procesionaria solo de enero a abril; el veneno, los 60 días siguientes)
-var PELIGROS = { peligro: 1, perros: 1, veneno: 1, procesionaria: 1, cazadores: 1 };
+var PELIGROS = { peligro: 1, perros: 1, veneno: 1, procesionaria: 1, cazadores: 1, lobo: 1 };
 function esTemporadaProc() { var m = new Date().getMonth(); return m <= 3; }
 function peligroActivo(m) {
   if (!PELIGROS[m.tipo]) return false;
@@ -9165,7 +9241,7 @@ function vigilarPeligros() {
     if (!cerca.length) return;
     av[k] = Date.now();
     var perros = cerca.filter(function (q) { return !q.yo; }).map(function (q) { return q.n; });
-    var txt = (perros.length ? nombresJuntos(perros) + (perros.length > 1 ? ' están' : ' está') : 'Estás') + ' cerca de ' + (m.tipo === 'perros' ? 'un perro suelto' : m.tipo === 'cazadores' ? 'una zona de cazadores' : m.tipo === 'veneno' ? 'un sitio con veneno' : m.tipo === 'procesionaria' ? 'procesionaria' : 'un peligro marcado');
+    var txt = (perros.length ? nombresJuntos(perros) + (perros.length > 1 ? ' están' : ' está') : 'Estás') + ' cerca de ' + (m.tipo === 'perros' ? 'un perro suelto' : m.tipo === 'cazadores' ? 'una zona de cazadores' : m.tipo === 'lobo' ? 'un sitio donde visteis un lobo' : m.tipo === 'veneno' ? 'un sitio con veneno' : m.tipo === 'procesionaria' ? 'procesionaria' : 'un peligro marcado');
     hablar('Cuidado. ' + txt + '.'); toast(ICO_MARCA[m.tipo] + ' ' + txt + (m.nota ? ' · ' + m.nota : ''));
     try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) {}
   });
@@ -9407,8 +9483,9 @@ function ponerCapaV(n) {
 // v189: una sola tecla para el mapa del directo, en el mismo sitio antes de salir y durante el paseo (antes solo salía ya empezado)
 function menuCapas(on) {
   var m = $('capaM'), b = $('capaB'); if (!m || !b) return; on = on == null ? !m.classList.contains('on') : on; m.classList.toggle('on', on); b.classList.toggle('on', on); if (!on) return;
-  m.innerHTML = CAPAS_V.map(function (c) { return '<button data-cv="' + c[0] + '"' + (c[0] === CAPA_V ? ' class="on" aria-pressed="true"' : '') + '>' + icoT(c[2]) + '<span>' + c[1] + '</span></button>'; }).join('');
-  Array.prototype.forEach.call(m.querySelectorAll('button'), function (x) { x.onclick = function (e) { e.stopPropagation(); ponerCapaV(x.getAttribute('data-cv')); menuCapas(false); }; });
+  m.innerHTML = CAPAS_V.map(function (c) { return '<button data-cv="' + c[0] + '"' + (c[0] === CAPA_V ? ' class="on" aria-pressed="true"' : '') + '>' + icoT(c[2]) + '<span>' + c[1] + '</span></button>'; }).join('') + '<button id="capaLobo" aria-pressed="' + lobosOn() + '"><i class="i">🐺</i><span>' + (lobosOn() ? 'Ocultar lobos' : 'Ver lobos') + '</span></button>';
+  $('capaLobo').onclick = function (e) { e.stopPropagation(); verLobos(!lobosOn()); menuCapas(false); };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-cv]'), function (x) { x.onclick = function (e) { e.stopPropagation(); ponerCapaV(x.getAttribute('data-cv')); menuCapas(false); }; });
 }
 $('capaB').onclick = function (e) { e.stopPropagation(); menuCapas(); };
 document.addEventListener('click', function (e) { if ($('capaM').classList.contains('on') && !(e.target.closest && e.target.closest('#capaM,#capaB'))) menuCapas(false); }, true);
@@ -10674,7 +10751,7 @@ function abrirVivo(inicio) {
     mapaV.on('dragstart', function () { seguirV = false; $('vCentrar').style.display = ''; });
   }
   seguirV = true; vigilarYo();
-  if (mapaV) { var c = YO ? [[YO.lat, YO.lon]] : posAhora(); mapaV.setView(c.length ? c[0] : [43.46, -3.81], 16); capaV.clearLayers(); VL = null; setTimeout(function () { mapaV.invalidateSize(); pintarMapaVivo(); }, 250); }
+  if (mapaV) { var c = YO ? [[YO.lat, YO.lon]] : posAhora(); mapaV.setView(c.length ? c[0] : [43.46, -3.81], 16); lobosEn(mapaV); capaV.clearLayers(); VL = null; setTimeout(function () { mapaV.invalidateSize(); pintarMapaVivo(); }, 250); }
   pintarVivo(); reloj(); pintarGps(); pintarBrujula(); pintarMarcas(); marcarTabVivo();
   if (!inicio || typeof inicio !== 'number') hablar('Empezamos el paseo con ' + nombresJuntos(D.perros.map(nomC)) + '. ¡Vamos!');
   if (!inicio || typeof inicio !== 'number') setTimeout(avisoCaza, 6000);
@@ -12298,7 +12375,7 @@ function abrirMapaDia() {
     L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(MD.mapa);
     MD.capa = capaGuardada(); MD.tiles = nuevaCapa(MD.capa).addTo(MD.mapa);
     MD.capaR = L.layerGroup().addTo(MD.mapa);
-    MD.mapa.setView([43.46, -3.81], 13);
+    MD.mapa.setView([43.46, -3.81], 13); lobosEn(MD.mapa);
   }
   pintarCalMD(); pintarDiaMD(true);
   setTimeout(function () { if (MD.mapa) { MD.mapa.invalidateSize(); encuadrarMD(); } }, 80);
@@ -14663,7 +14740,7 @@ function pintarPorZona() {
   (PZ && PZ.fuentes || []).forEach(function (f) { if (f.mal) h += '<div class="dim">' + esc(f.n) + ' no contesta: ' + esc(f.mal) + '</div>'; });
   var mios = (D.usr || {}).diarios || [];
   h += mios.map(function (u, i) { return '<div class="pzD"><span>' + esc(u.replace(/^https?:\/\/(www\.)?/, '')) + '</span><button data-pzq="' + i + '" aria-label="Quitar">' + icoT('x') + '</button></div>'; }).join('') + '<div class="pzA"><input id="pzNuevo" type="url" autocapitalize="off" placeholder="Dirección RSS de otro diario"><button id="pzAdd">Añadir</button></div>' +
-    '<div class="hpie expl">Los lobos salen de GBIF (cámaras y avistamientos registrados, datos abiertos). La prensa, de los canales públicos de cada diario: solo titulares sobre lobos, perros sueltos, ataques, veneno, procesionaria, jabalíes y parecidos, y primero lo más cercano. En el directo te lo dice en voz.</div>';
+    '<div class="hpie expl">Los lobos salen de GBIF (cámaras y avistamientos registrados, datos abiertos), sin contar perros ni los que tienen el sitio borrado para protegerlos; también están en los mapas, con 🐺. La prensa, de los canales públicos de cada diario: solo titulares sobre lobos, perros sueltos, ataques, veneno, procesionaria, jabalíes y parecidos, y primero lo más cercano. En el directo te lo dice en voz.</div>';
   c.innerHTML = h;
   Array.prototype.forEach.call(c.querySelectorAll('[data-pzu]'), function (e) { e.onclick = function () { abrirUrl(e.getAttribute('data-pzu')); }; });
   var guarda = function (l) { D.usr = D.usr || {}; D.usr.diarios = l; COLA.push({ tipo: 'usr', cambios: { diarios: l } }); COLA.push({ tipo: 'peligros' }); pintarPorZona(); };
@@ -14965,7 +15042,7 @@ function datosPanel(datos) {
   return Object.assign({}, datos, { dias: datos.dias.slice(-90), paseos: datos.paseos.filter(p => p.dia >= desde), modoSeguro: 1 })
 }
 function escribirDatosPanel(datos) {
-  datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.vivoPrev = vivoPrevio()
+  datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.lobos = lobosGuardados(); datos.vivoPrev = vivoPrevio()
   try { datos.medKm = resumenMedidas() } catch (e) {}
   try { datos.directos = leerJSON(F_DIRECTOS, []) || [] } catch (e) {}
   datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); datos.copia = copiaPanel(); datos.apr = aprPanel(); try { datos.strava = stravaEstado() } catch (e) {}
@@ -14999,7 +15076,7 @@ async function cargarPanel(wv, datos, libs, base) {
 }
 
 function htmlPanel(datos, libs) {
-  if (datos) { datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.vivoPrev = vivoPrevio() }
+  if (datos) { datos = datosPanel(datos); datos.app = VERSION_APP; datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.lobos = lobosGuardados(); datos.vivoPrev = vivoPrevio() }
   if (datos) { try { datos.medKm = resumenMedidas() } catch (e) {} try { datos.directos = leerJSON(F_DIRECTOS, []) || [] } catch (e) {} }
   if (datos) { datos.usr = leerUsr(); datos.sitios = leerJSON(F_SITIOS, {}); datos.tiempo = leerJSON(F_TIEMPO, null); datos.act = leerJSON(F_ACT, null); datos.copia = copiaPanel(); datos.apr = aprPanel(); try { datos.strava = stravaEstado() } catch (e) {} }
   const scriptDatos = libs === "archivos" ? '<script src="panel_datos.js"></script>'
@@ -15069,7 +15146,7 @@ ${cabeceraLibs(libs)}
 <div class="card" id="medCard"><h2>Retos y medallas</h2><div id="med"></div></div>
 <div class="card" id="lugStatCard"><h2>Vuestros sitios <span class="sub">ranking del periodo</span></h2><div id="lugStat"></div></div>
 <div class="card ahora" id="ahoraCard"><h2>Ahora <span class="sub" id="ahoraSub"></span></h2><div id="ahora"><div class="dim">Preguntando a los collares…</div></div></div>
-<div class="card" id="mapaCard"><h2><span id="mapaTit">Recorridos</span> <span style="display:flex;align-items:center"><button class="lugBtn" id="edDiaBtn" style="display:none">✏️ Editar</button><button class="lugBtn" id="lugBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Lugar</button></span></h2><div class="mapaWrap"><div id="mapa"></div><button class="mapaCerrar" id="mapaCerrar" aria-label="Cerrar el mapa grande">✕</button><div class="mapaTit2" id="mapaTit2"></div><button class="mapaAbrir" id="mapaAbrir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Ver en grande</button><div class="zoomBtns"><button id="zMas" aria-label="Acercar">+</button><button id="zMenos" aria-label="Alejar">−</button><button id="zCapas" aria-label="Cambiar el mapa"></button><button id="zCalor" aria-label="Mapa de calor">🔥</button><button id="zVel" aria-label="Velocidad por colores">⚡</button><button id="zAjustar" aria-label="Ver la ruta entera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><div class="capas capasMapa"><button data-c="mapa">Mapa</button><button data-c="claro">Claro</button><button data-c="oscuro">Oscuro</button><button data-c="sat">Satélite</button><button data-c="relieve">Calles</button></div><div id="lugForm"></div><div id="editForm"></div><div class="vacio" id="mapaVacio" style="display:none;padding:10px 0 0"></div><div class="hint" id="mapaHint"></div></div>
+<div class="card" id="mapaCard"><h2><span id="mapaTit">Recorridos</span> <span style="display:flex;align-items:center"><button class="lugBtn" id="edDiaBtn" style="display:none">✏️ Editar</button><button class="lugBtn" id="lugBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Lugar</button></span></h2><div class="mapaWrap"><div id="mapa"></div><button class="mapaCerrar" id="mapaCerrar" aria-label="Cerrar el mapa grande">✕</button><div class="mapaTit2" id="mapaTit2"></div><button class="mapaAbrir" id="mapaAbrir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Ver en grande</button><div class="zoomBtns"><button id="zMas" aria-label="Acercar">+</button><button id="zMenos" aria-label="Alejar">−</button><button id="zCapas" aria-label="Cambiar el mapa"></button><button id="zCalor" aria-label="Mapa de calor">🔥</button><button id="zVel" aria-label="Velocidad por colores">⚡</button><button id="zLobo" aria-label="Sitios donde se han visto lobos">🐺</button><button id="zAjustar" aria-label="Ver la ruta entera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><div class="capas capasMapa"><button data-c="mapa">Mapa</button><button data-c="claro">Claro</button><button data-c="oscuro">Oscuro</button><button data-c="sat">Satélite</button><button data-c="relieve">Calles</button></div><div id="lugForm"></div><div id="editForm"></div><div class="vacio" id="mapaVacio" style="display:none;padding:10px 0 0"></div><div class="hint" id="mapaHint"></div></div>
 <div class="card" id="paseosCard"><h2>Paseos <span class="sub" id="nPaseos"></span></h2><div id="lista"></div></div>
 <div class="card" id="lugCard"><div id="lugSug"></div><details><summary>Zonas de correr y lugares <span class="sub" id="nLug"></span></summary><div class="dim" style="margin:6px 0 8px">Zonas de correr: sitios donde corren deprisa (La Roda, pistas del monte…). Dentro, correr hasta 30 km/h nunca cuenta como coche; lo que va desde el coche hasta entrar en ellas, sí. La app te propone zonas nuevas cuando corriges a paseo trayectos que había tomado por coche. Para añadir uno, toca «📍 Lugar» en el mapa.</div><div id="lugs"></div></details></div>
 <div class="card" id="descCard"><details id="descDet"><summary>🚗 Coche <span class="sub" id="nDesc"></span></summary><div class="dim" style="margin:6px 0 4px">Trayectos en coche (también atascos y semáforos) y paseos de más de ${AJUSTES.maxKmPorPaseo} km. No suman y no salen en el resto de la pestaña. Con esto abierto también se ven en el mapa, en gris. Si alguno era un paseo, toca «Fue un paseo».</div><div id="desc"></div></details></div>
@@ -15142,7 +15219,7 @@ body.mapaGrande .biciFab{display:none}
 <div class="vTop" id="vTop"><div class="vTopL"><span class="live" id="vLive"><i></i>EN DIRECTO</span><h3 id="vTit">Paseo en directo</h3></div><div class="reloj" id="vReloj">00:00</div></div>
 <div class="vAbajo" id="vAbajo">
 <div class="vBotones"><button id="vAct" class="vact"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>Actualizar ubicación</button><button id="vNota" class="vmini">🎙</button><button id="vFoto" class="vmini">📷</button><button id="vMarca" class="vmini">📍</button><button id="vSalida" class="vmini">🚩</button><button id="vTodos" class="vcentrar" style="display:none">⤢ Ver a todos</button><button id="vCentrar" class="vcentrar" style="display:none">◎ Seguir</button></div>
-<div class="vMarcas" id="vMarcas"><button data-mk="agua">💧 Agua</button><button data-mk="peligro">⚠️ Peligro</button><button data-mk="bonito">⭐ Bonito</button><button data-mk="perros">🐕 Perro suelto</button><button data-mk="veneno">☠️ Veneno</button><button data-mk="procesionaria">🐛 Procesionaria</button><button data-mk="cazadores">🦺 Cazadores</button></div>
+<div class="vMarcas" id="vMarcas"><button data-mk="agua">💧 Agua</button><button data-mk="peligro">⚠️ Peligro</button><button data-mk="bonito">⭐ Bonito</button><button data-mk="perros">🐕 Perro suelto</button><button data-mk="veneno">☠️ Veneno</button><button data-mk="procesionaria">🐛 Procesionaria</button><button data-mk="cazadores">🦺 Cazadores</button><button data-mk="lobo">🐺 Vi un lobo</button></div>
 <div class="vHoja"><button class="vAsa" id="vAsa" aria-label="Plegar o desplegar los datos"></button>
 <div class="vTiempo" id="vTiempo"></div><div class="vResumen" id="vResumen" style="display:none"></div><div class="vCompacto" id="vCompacto"></div><button class="vDet" id="vDet">Ver todos los datos ▾</button><div class="vDiag" id="vDiag"></div><div class="vgrid" id="vGrid"></div>
 <div class="gps">
@@ -15228,7 +15305,7 @@ function sistemaChat() {
   let arr = ""
   try { arr = (leerJSON(fm.joinPath(DIR, "arreglos.json"), []) || []).slice(0, 12).map(x => "v" + x.v + ": " + x.que).join("\n") } catch (e) {}
   return "Eres Claude dentro de la app de iPhone PASEOS PERROS (versión " + VERSION_APP + ") de David. La app cuenta los km que andan sus perros Choco (bodeguero andaluz, macho) y Moa (podenca, hembra) con los collares GPS Tractive. Respondes en español, corto y claro (se lee en el móvil), sin tecnicismos.\n\n" +
-    "En el directo la voz dice por qué zona va (sus lugares o el pueblo) y avisa de peligros cercanos: zona de lobo (GBIF), prensa de la región y sus marcas; se ve en Hoy, tecla «Por la zona». La app tiene 5 pestañas: Hoy (escena con los dos perros andando hacia lo que suelen hacer: cada día otro paisaje y otro animal, con días señalados; postales de los días anteriores para compartir y un álbum de sitios y animales que se ganan andando; el plan del día que aprende sola de sus horarios, tareas, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
+    "En el directo la voz dice por qué zona va (sus lugares o el pueblo) y avisa de peligros cercanos: zona de lobo (GBIF; los sitios salen en todos los mapas con 🐺, se ocultan con su tecla, y se puede marcar «Vi un lobo»), prensa de la región y sus marcas; se ve en Hoy, tecla «Por la zona». La app tiene 5 pestañas: Hoy (escena con los dos perros andando hacia lo que suelen hacer: cada día otro paisaje y otro animal, con días señalados; postales de los días anteriores para compartir y un álbum de sitios y animales que se ganan andando; el plan del día que aprende sola de sus horarios, tareas, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
     "Puedes hacer de todo con la app. Primero decide qué pide David:\n\n" +
     "A) PREGUNTAS SOBRE LA APP (cómo funciona algo, por qué hace algo, qué hace un botón): mira el código con leer_codigo (busca por palabras de la pantalla o nombres de funciones) y contesta claro, sin tecnicismos ni trozos de código salvo que los pida.\n\n" +
     "A2) MEJORAR O CAMBIAR LA APP: lo programas tú. Lee antes el código implicado con leer_codigo y, si toca cómo se cuentan los km o qué es coche/paseo, busca el tema en APRENDIZAJES.md. Haz cambios pequeños y exactos con cambiar_codigo, sigue el estilo del código (la pantalla, JS_PANEL, es JavaScript antiguo: var y function, sin «=>» ni comillas invertidas ni «${»). Si David pidió ese cambio concreto, publícalo con publicar_version; si es idea tuya, dile en una o dos frases qué cambiarías y pregunta antes. Si es vago («mejora la app»), propón 3 mejoras concretas que aún no tenga y pregunta cuáles. Reglas fijas: el repositorio es público, nunca escribas coordenadas, direcciones ni datos personales; no toques el inicio de sesión de Tractive, las claves ni autoActualizar; nunca cambies VERSION_ANALISIS (recalcula todo el historial y deja la pantalla en negro); si cambias cómo se decide paseo/coche/km, sube también REGLAS_RECIENTES. Si el cambio es muy grande (más de unos 10 cambios) o toca el directo o la recogida de datos de Tractive, mejor pásalo con avisar_programador para la revisión automática (cada 2 horas, con pruebas en un iPhone simulado). Al terminar dile qué ha cambiado y que cierre y abra la app.\n\n" +
@@ -15962,7 +16039,7 @@ async function principal() {
       try { if (!VIVO_ON) { const ns = await stravaSubir(datos, 4); if (ns) { traza("Strava: " + ns + " subidos"); if (hayPanel) await js("typeof stravaRes==='function'&&stravaRes(" + JSON.stringify(Object.assign({ msg: '🟧 ' + ns + (ns === 1 ? ' paseo subido' : ' paseos subidos') + ' a Strava' }, stravaEstado())) + ")") } } } catch (e) { anotarError("Strava", e) }
       esperar(8000).then(() => { if (abierto) return copiarYa() }).catch(() => {}) // a iCloud con lo recién bajado (solo lo que ha cambiado)
       if (!abierto) return
-      datos.app = VERSION_APP; try { datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.vivoPrev = vivoPrevio() } catch (e) {}
+      datos.app = VERSION_APP; try { datos.tramosRes = tramosParaPanel(); datos.zonasMapa = leerJSON(F_ZONAS, []); datos.lobos = lobosGuardados(); datos.vivoPrev = vivoPrevio() } catch (e) {}
       // Con el paseo en directo empezado no se repinta toda la pantalla (el mapa del directo se quedaba trabado): se hace al terminar
       if (hayPanel && (vivo || VIVO_ON)) { recargaPendiente = true; traza("Datos nuevos: se ponen al terminar el directo") }
       else if (hayPanel && modo === "archivo") {
@@ -16546,7 +16623,7 @@ async function principal() {
 
   // Tu ubicación del iPhone: SOLO para verte en el mapa respecto a los perros. No entra en ningún dato de los collares.
   let ultYo = null, ultDirectoEscrito = 0, ultDirectoLeido = 0
-  let lugarYo = null, pelPaso = null
+  let lugarYo = null, pelPaso = null, tLobos = 0
   // v183: va por su cuenta (no espera nadie a la prensa ni a GBIF)
   async function mirarPeligros(forzar) {
     if (!lugarYo) return
@@ -16554,7 +16631,13 @@ async function principal() {
     const o = await peligrosDe(lugarYo.lat, lugarYo.lon, lugarYo.reg, forzar)
     if (o && abierto && hayPanel) await jsT("typeof ponerPeligros==='function'&&ponerPeligros(" + JSON.stringify(o).replace(/\u2028|\u2029/g, " ") + ")")
   }
+  async function traerLobos() { // v193: aparte y sin que nadie espere
+    if (Date.now() - tLobos < 900000) return
+    tLobos = Date.now()
+    if (await bajarLobos(ultYo) && abierto && hayPanel) await jsT("typeof ponerLobos==='function'&&ponerLobos(" + JSON.stringify(lobosGuardados()).replace(/\u2028|\u2029/g, " ") + ")")
+  }
   async function tuUbicacion(precisa) {
+    if (abierto && hayPanel) traerLobos().catch(() => {})
     try {
       if (precisa) Location.setAccuracyToBest(); else Location.setAccuracyToTenMeters()
       const l = await Promise.race([Location.current(), esperar(precisa ? 8000 : 6000).then(() => { throw new Error("tiempo") })])

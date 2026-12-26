@@ -41,9 +41,17 @@ try {
   const f = []; casos.forEach((c, i) => { if (i === 3) { if (!/\|Gijón\|Asturias\|Playa de San Lorenzo$/.test(v(c[0]))) f.push(i + ': ' + v(c[0])) } else if (v(c[0]) !== c[1]) f.push(i + ': ' + v(c[0])) })
   if (f.length) mal('nombre del sitio: ' + f.join(', ')); else bien('el nombre del sitio respeta el municipio (v186)')
 } catch (e) { mal('nombre del sitio: ' + e.message) }
+// v193: lector de registros de lobo (datos inventados)
+try {
+  const z = src.slice(src.indexOf('function leerLobo('), src.indexOf('// v193: lobos para el mapa')), lee = new Function(z + ';return leerLobo')(), b = { decimalLatitude: 43.1234, decimalLongitude: -5.4321, acceptedTaxonKey: 5219173, eventDate: '2025-03-02T10:00/2025-04-01', basisOfRecord: 'HUMAN_OBSERVATION' }, f = [], ok = (n, x, y) => { if (JSON.stringify(x) !== JSON.stringify(y)) f.push(n + ': ' + JSON.stringify(x)) }
+  ok('normal', lee(b), [43.1234, -5.4321, '2025-03-02', 'visto o rastro', '', 0]); ok('perro', lee({ ...b, acceptedTaxonKey: 6164210 }), null); ok('borroso', lee({ ...b, coordinateUncertaintyInMeters: 27505 }), null)
+  ok('cámara', lee({ ...b, decimalLatitude: 43.11, decimalLongitude: -5.48, basisOfRecord: 'MACHINE_OBSERVATION', locality: 'Pico <b>; Otro' }), [43.11, -5.48, '2025-03-02', 'cámara trampa', 'Pico b', 1])
+  ok('corregida', lee({ ...b, occurrenceRemarks: 'Las coordenadas son 43.376/ -5.3203' }).slice(0, 2), [43.376, -5.3203]); ok('ganado', lee({ ...b, occurrenceRemarks: 'Predación al ganado oficialmente verificada' })[3], 'ataque al ganado')
+  if (f.length) mal('lobos: ' + f.join(', ')); else bien('lobos: sin perros ni sitios borrosos (v193)')
+} catch (e) { mal('lobos: ' + e.message) }
 // v183: lector de prensa y sitios
 try {
-  const z = src.slice(src.indexOf('const PUEBLOS ='), src.indexOf('let peligrosEnCurso'))
+  const z = src.slice(src.indexOf('const PUEBLOS ='), src.indexOf('// v193: un registro de GBIF'))
   const { leerRSS } = new Function(z + ';return { leerRSS }')(), h = new Date('2026-12-25T12:00:00Z'), it = (t, d, f) => '<item><title><![CDATA[' + t + ']]></title><link>https://x.es/' + encodeURIComponent(t).slice(0, 20) + '</link><description><![CDATA[<p>' + (d || '') + '</p>]]></description><pubDate>' + (f || 'Thu, 24 Dec 2026 10:00:00 +0000') + '</pubDate></item>'
   const l = leerRSS('<rss><channel><title>Lobos</title>' + it('Una manada de lobos mata 3 ovejas en Navia') + it('Juan Lobo dimite en Gijón') + it('Dos mastines matan al perro de unos senderistas', 'Fue en Caso, junto a Laviana') + it('En todo caso, jabalíes en la playa') + it('Lobos viejos', '', 'Mon, 22 Sep 2025 10:00:00 +0000') + it('El alcalde inaugura un parque') + it('Hallan cebos con veneno en Santander &amp; Camargo') + it('Detenidos por una agresión sexual en manada en Gijón') + it('Batida de vecinos para buscar a un desaparecido en Tineo') + '</channel></rss>', 'X', +h)
   const v = l.map(n => n.pl.map(p => p[0]).join('+')).join(',')
@@ -454,6 +462,16 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     })
     if (nueOk !== 'ok') mal('lo nuevo en Más: ' + nueOk); else bien('lo nuevo de cada versión sale en Más (v184)')
     if (!JSON.parse(fs.readFileSync(path.join(RAIZ, 'arreglos.json'), 'utf8')).some(a => a.v === fs.readFileSync(path.join(RAIZ, 'version.txt'), 'utf8').trim())) mal('arreglos.json no cuenta nada de esta versión: en Más no saldría lo nuevo')
+    // v193: lobos en los mapas
+    const lobOk = await p.evaluate(async () => {
+      const f = [], L0 = LOBOS, l = [[43.1, -5.1, '2025-03-02', 'cámara trampa', 'Pico', 1], [43.1, -5.1, '2024-03-02', 'visto', 'Pico', 1], [43.4, -5.4, '2019', 'huellas', '', 0]], g = juntarLobos(l, q => ({ x: q[1] * 1000, y: q[0] * 1000 }), 36)
+      if (g.length !== 2 || g[0].l.length !== 2 || g[0].l[0][2] !== '2025-03-02') f.push('juntar'); if (juntarLobos(l, () => ({ x: 0, y: 0 }), 36).length !== 1) f.push('juntar de lejos')
+      const h = htmlLobo(g[0].l); if (!/Lobo en Pico/.test(h) || !/marzo de 2025, cámara trampa/.test(h) || !/marzo de 2024, visto/.test(h) || !/aproximado/.test(h)) f.push('texto: ' + h)
+      let n = 0; const M0 = L.marker; L.marker = function () { n++; return M0.apply(L, arguments) }; ponerLobos(l); const con = n; n = 0; verLobos(false); const sin = n; verLobos(true); L.marker = M0
+      if (!MAPAS_L.length || con < 1) f.push('no se pintan (' + MAPAS_L.length + ')'); if (sin) f.push('no se ocultan'); if (!document.getElementById('zLobo')) f.push('sin tecla'); localStorage.removeItem('verLobos'); LOBOS = L0; MAPAS_L.forEach(pintarLobos)
+      if (!ICO_MARCA.lobo || !document.querySelector('[data-mk="lobo"]')) f.push('marca propia'); return f.join(', ') || 'ok'
+    })
+    if (lobOk !== 'ok') mal('lobos en el mapa: ' + lobOk); else bien('los sitios de lobos salen en los mapas y se ocultan (v193)')
     // v187: mapa del IGN con respaldo de Esri, y km y velocidad en el bocadillo
     const mapOk = await p.evaluate(async () => {
       const f = [], X0 = L.TileLayer.extend, T0 = TileLocal, G0 = L.layerGroup; TileLocal = null
@@ -493,7 +511,7 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     const capOk = await p.evaluate(async () => {
       const f = [], esp = ms => new Promise(r => setTimeout(r, ms)), g0 = localStorage.getItem('capaMapa4'), V0 = VIVO, N0 = nuevaCapa, pedidas = []; localStorage.removeItem('capaMapa4'); if (capaGuardada() !== 'sat') f.push('de fábrica no es satélite')
       nuevaCapa = n => { pedidas.push(n); return N0(n) }
-      const toca = async donde => { const b = document.getElementById('capaB'), R = b.getBoundingClientRect(), e = document.elementFromPoint(R.left + 24, R.top + 24); if (!R.height || !e || !e.closest('#capaB')) return f.push(donde + ': tecla tapada'); b.click(); const l = [...document.querySelectorAll('#capaM button')]; if (l.length !== 4) f.push(donde + ': menú'); for (const x of l) { const q = x.getBoundingClientRect(), z = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (!z || z.closest('#capaM button') !== x) f.push(donde + ': opción tapada ' + x.textContent) } return l }
+      const toca = async donde => { const b = document.getElementById('capaB'), R = b.getBoundingClientRect(), e = document.elementFromPoint(R.left + 24, R.top + 24); if (!R.height || !e || !e.closest('#capaB')) return f.push(donde + ': tecla tapada'); b.click(); const l = [...document.querySelectorAll('#capaM [data-cv]')]; if (!document.getElementById('capaLobo')) f.push(donde + ': falta la tecla de lobos'); if (l.length !== 4) f.push(donde + ': menú'); for (const x of l) { const q = x.getBoundingClientRect(), z = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (!z || z.closest('#capaM button') !== x) f.push(donde + ': opción tapada ' + x.textContent) } return l }
       irTab('directo'); await esp(300); let l = await toca('antes de salir'); if (l) { l[1].click(); if (pedidas.indexOf('mapa') < 0 || capaGuardada() !== 'mapa' || document.getElementById('capaM').classList.contains('on')) f.push('no cambia antes de salir') }
       const h0 = document.getElementById('dirInicio').offsetHeight; document.querySelector('.diAsa').click(); if (!(document.getElementById('dirInicio').offsetHeight < h0 - 60) || !document.getElementById('diGo').offsetHeight) f.push('la ficha no se encoge'); document.querySelector('.diAsa').click()
       abrirVivo(Date.now() - 60000); await esp(300); if (document.getElementById('vivo').classList.contains('det')) document.getElementById('vDet').click(); document.head.insertAdjacentHTML('beforeend', '<style id="stIp">body.tab-directo>.biciFab{top:240px!important}#vTop{top:122px!important}</style>'); await esp(1700); // como en su iPhone: la X y la hora bajan todo
