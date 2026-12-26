@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "191"
+const VERSION_APP = "192"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5461,6 +5461,7 @@ body.mapaGrande .leaflet-control-attribution{margin-bottom:calc(env(safe-area-in
 .leaflet-tooltip.pillP.boc:before{display:block;content:"";position:absolute;left:50%;width:12px;height:12px;margin:0 0 0 -6px;border:0;background:rgb(13,35,42);transform:rotate(45deg);border-radius:3px}.leaflet-tooltip.pillP.bcAr:before{top:auto;bottom:-5px}.leaflet-tooltip.pillP.bcAb:before{bottom:auto;top:-5px}
 .bcN,.bcD{position:relative;display:flex;align-items:center;gap:6px}.bcN b{font-size:12.5px;font-weight:700}.boc .bcN em{font-style:normal;font-size:11.5px;color:#A9BDC2}.bcD{gap:14px;margin-top:1px;align-items:baseline}
 .boc .bcD span{color:#C5D3D6;font-size:12px;font-weight:600;border:0;padding:0}.boc .bcD b{font-family:var(--tit);font-size:20px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:-.3px}.boc .bcD span.v b{color:#7EE2A8}.boc .bcD span.no b{color:#8FA3A8}
+.satLejos{filter:brightness(1.7) saturate(.8)}
 .topoNoche{filter:invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.75)}
 /* v186 */
 #mapaVivo .leaflet-control-scale-line{background:rgba(10,24,28,.78);color:#fff;border:0;border-radius:999px;padding:3px 12px;text-shadow:none;font-size:12px;text-align:center}
@@ -7213,9 +7214,11 @@ function esri(ruta, o) {
       var img = document.createElement('img'), self = this, remoto = this.getTileUrl(coords), z = this._getZoomForUrl(), n = z + '_' + coords.x + '_' + coords.y + '.jpg', local = 'teselas/' + this.options.clave + '/' + n, probado = false;
       if (this.options.ign) { // v187: primero el IGN; si falla o no hay cobertura, el trozo bajado al iPhone, y si no, Esri. Fuera de España, Esri directamente
         var esr = ESRI + this.options.respaldo + '/MapServer/tile/' + z + '/' + coords.y + '/' + coords.x, l = [], hay = location.protocol === 'file:' && ZONAS_HAY;
-        if (hay && navigator.onLine === false) l.push(local); if (enEspana(z, coords.x, coords.y)) l.push(remoto); if (hay && l[0] !== local) l.push(local); l.push(esr);
-        img.alt = ''; img.setAttribute('role', 'presentation'); img.onload = function () { self._tileOnLoad(done, img); };
-        img.onerror = function () { if (l.length) img.src = l.shift(); else self._tileOnError(done, img, new Error('sin mapa')); };
+        if (hay && navigator.onLine === false) l.push(local); if (this.options.mundo || enEspana(z, coords.x, coords.y)) l.push(remoto); if (hay && l[0] !== local) l.push(local); l.push(esr);
+        var foto = this.options.foto && l[0] === remoto; if (foto) { l.splice(1, 0, remoto); img.crossOrigin = 'anonymous'; l[0] = remoto + '&mar=1'; } // v192: con permiso para leer los píxeles; si no lo da, el mismo trozo sin tocar
+        img.alt = ''; img.setAttribute('role', 'presentation');
+        img.onload = function () { if (foto) { foto = false; arreglarMar(self, img, z, coords, function () { self._tileOnLoad(done, img); }); } else self._tileOnLoad(done, img); };
+        img.onerror = function () { if (foto) { foto = false; img.removeAttribute('crossorigin'); } if (l.length) img.src = l.shift(); else self._tileOnError(done, img, new Error('sin mapa')); };
         img.src = l.shift(); return img;
       }
       img.alt = ''; img.setAttribute('role', 'presentation');
@@ -7237,13 +7240,68 @@ function ign(serv, capa, respaldo, o) {
   var u = 'https://www.ign.es/wmts/' + serv + '?layer=' + capa + '&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}';
   return TileLocal ? new TileLocal(u, o) : L.tileLayer(u, o);
 }
+// v192 (aviso del usuario: «en el mapa se ve mal el mar»): la foto del IGN solo cubre una franja junto a la costa; más allá pinta un negro morado liso, con escalones.
+// Ese liso se pinta del azul de la propia foto, con el borde difuminado (también de un trozo al vecino). De lejos (zoom de trozo ≤13) el IGN usa otra foto, con nubes y el mar cortado: ahí va Sentinel-2.
+var MAR = [30, 59, 91], MAR_N = 32, MAR_R = 11;
+function sinFoto(d, W) { // d: píxeles RGBA de W×W → cuadros (32×32) sin foto, o null si no hay ninguno
+  // Semilla: el color exacto (33, 27, 38) y liso; desde ahí se extiende a los cuadros oscuros pegados. Sin semilla no hay nada que pintar: las sombras del bosque también son oscuras.
+  var N = MAR_N, B = W / N, m = [], s = [], l = [], ne = 0, i, j, x, y, k, q;
+  for (j = 0; j < N; j++) for (i = 0; i < N; i++) {
+    var osc = 1, a = [255, 255, 255], b = [0, 0, 0];
+    for (y = 1; y < B && osc; y += 2) for (x = 1; x < B && osc; x += 2) {
+      k = ((j * B + y) * W + i * B + x) * 4;
+      for (q = 0; q < 3; q++) { a[q] = Math.min(a[q], d[k + q]); b[q] = Math.max(b[q], d[k + q]); }
+      if (b[0] > 44 || b[1] > 35 || b[2] > 50 || b[0] - a[0] > 12 || b[1] - a[1] > 12 || b[2] - a[2] > 14) osc = 0;
+    }
+    m.push(osc && a[0] >= 29 && b[0] <= 37 && a[1] >= 23 && b[1] <= 31 && a[2] >= 34 && b[2] <= 42 && b[0] - a[0] < 4 && b[1] - a[1] < 4 && b[2] - a[2] < 4 ? 2 : osc && Math.max(b[0], b[1], b[2]) <= 4 ? 3 : osc);
+  }
+  for (k = 0; k < N * N; k++) if (m[k] === 3) ne++; // en algunas hojas (frente a Ribadeo) lo que falta es negro puro
+  for (k = 0; k < N * N; k++) { s.push(m[k] === 2 || (m[k] === 3 && ne >= 60) ? 1 : 0); if (s[k]) l.push(k); }
+  if (l.length < 12) return null;
+  while (l.length) { k = l.pop(); i = k % N; j = (k - i) / N; [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].forEach(function (p) { var h = p[1] * N + p[0]; if (p[0] >= 0 && p[1] >= 0 && p[0] < N && p[1] < N && m[h] && !s[h]) { s[h] = 1; l.push(h); } }); }
+  s.n = s.reduce(function (t, h) { return t + h; }, 0); return s;
+}
+function opacidadMar(ve) { // ve(dx, dy): cuadros sin foto del trozo (0, 0) y de sus vecinos → cuánto azul lleva cada cuadro (0-255), o null si nada
+  var N = MAR_N, R = MAR_R, V = {}, hay = false, op = [], alguno = false, dx, dy, i, j, x, y;
+  for (dy = -1; dy <= 1; dy++) for (dx = -1; dx <= 1; dx++) { var s = ve(dx, dy); if (s) hay = true; V[dx + '_' + dy] = s; }
+  if (!hay) return null;
+  var G = N + 2 * R, g = new Uint8Array(G * G);
+  for (y = 0; y < G; y++) for (x = 0; x < G; x++) { i = x - R; j = y - R; dx = i < 0 ? -1 : i >= N ? 1 : 0; dy = j < 0 ? -1 : j >= N ? 1 : 0; s = V[dx + '_' + dy]; if (s && s[(j - dy * N) * N + i - dx * N]) g[y * G + x] = 1; }
+  for (j = 0; j < N; j++) for (i = 0; i < N; i++) {
+    var c = 999; if (g[(j + R) * G + i + R]) c = 0;
+    else for (y = -R; y <= R; y++) for (x = -R; x <= R; x++) if (g[(j + R + y) * G + i + R + x]) c = Math.min(c, x * x + y * y);
+    c = Math.max(0, Math.min(1, (Math.sqrt(c) - 1.5) / 9)); c = Math.round(255 * (1 - c * c * (3 - 2 * c))); if (c) alguno = true; op.push(c);
+  }
+  return alguno ? op : null;
+}
+function pintarMar(o, op) { // o: la foto original; devuelve la imagen nueva
+  var c = document.createElement('canvas'), q = document.createElement('canvas'), N = MAR_N; c.width = c.height = 256; q.width = q.height = N;
+  var g = c.getContext('2d'), h = q.getContext('2d'), D = h.createImageData(N, N);
+  op.forEach(function (a, i) { D.data[i * 4] = MAR[0]; D.data[i * 4 + 1] = MAR[1]; D.data[i * 4 + 2] = MAR[2]; D.data[i * 4 + 3] = a; }); h.putImageData(D, 0, 0);
+  g.drawImage(o, 0, 0, 256, 256); g.imageSmoothingEnabled = true; g.drawImage(q, 0, 0, 256, 256); return c.toDataURL('image/jpeg', 0.9);
+}
+function arreglarMar(capa, img, z, co, listo) {
+  try {
+    var T = capa._mar; if (!T) { T = capa._mar = {}; capa.on('tileunload', function (e) { if (e.tile && e.tile._kMar) delete T[e.tile._kMar]; }); }
+    var k = function (x, y) { return z + '_' + x + '_' + y; }, c = document.createElement('canvas'); c.width = c.height = 256;
+    var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 256, 256);
+    var yo = { s: sinFoto(g.getImageData(0, 0, 256, 256).data, 256), img: img, url: img.src, op: '' }; img._kMar = k(co.x, co.y); T[img._kMar] = yo;
+    var opDe = function (x, y) { return opacidadMar(function (dx, dy) { var t = T[k(x + dx, y + dy)]; return t && t.s; }); };
+    var op = opDe(co.x, co.y); if (op) { yo.op = op.join(); img.onload = function () { img.onload = null; listo(); }; img.onerror = img.onload; img.src = pintarMar(c, op); } else { img.onload = img.onerror = null; listo(); }
+    if (yo.s) for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) if (dx || dy) (function (x, y) { // los vecinos que ya estaban pintados: que el difuminado siga en ellos
+      var t = T[k(x, y)]; if (!t) return; var op2 = opDe(x, y), f = op2 ? op2.join() : ''; if (!op2 || f === t.op) return; t.op = f;
+      var o = new Image(); o.crossOrigin = 'anonymous'; o.onload = function () { if (T[k(x, y)] === t && t.op === f) try { t.img.src = pintarMar(o, op2); } catch (e) {} }; o.src = t.url;
+    })(co.x + dx, co.y + dy);
+  } catch (e) { listo(); }
+}
+function satMundo() { esri('World_Street_Map'); var o = { mundo: true, ign: true, respaldo: 'World_Imagery', clave: 'World_Imagery', maxZoom: 20, maxNativeZoom: 13, className: 'satLejos', attribution: 'Sentinel-2 cloudless © EOX' }, u = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg'; return TileLocal ? new TileLocal(u, o) : L.tileLayer(u, o); }
 function topoIGN(o) { return ign('mapa-raster', 'MTN', 'World_Street_Map', Object.assign({ attribution: '© Instituto Geográfico Nacional' }, o || {})); }
 var ZONAS_HAY = !!(window.DATOS && window.DATOS.zonasMapa && window.DATOS.zonasMapa.length);
 try { if (window.DATOS && window.DATOS.zonasMapa) ZONAS = window.DATOS.zonasMapa; } catch (e) {}
 function nuevaCapa(n) {
   if (n === 'claro') return L.layerGroup([esri('Canvas/World_Light_Gray_Base', { maxNativeZoom: 16, attribution: '© Esri · OpenStreetMap' }), esri('Canvas/World_Light_Gray_Reference', { maxNativeZoom: 16 })]);
   if (n === 'oscuro') return topoIGN({ className: 'topoNoche' });
-  if (n === 'sat') return L.layerGroup([ign('pnoa-ma', 'OI.OrthoimageCoverage', 'World_Imagery', L.Browser && L.Browser.retina ? { attribution: '© PNOA, IGN', tileSize: 128, zoomOffset: 1, maxNativeZoom: 19 } : { attribution: '© PNOA, IGN' }), esri('Reference/World_Transportation', { opacity: 0.6 }), esri('Reference/World_Boundaries_and_Places')]);
+  if (n === 'sat') return L.layerGroup([satMundo(), ign('pnoa-ma', 'OI.OrthoimageCoverage', 'World_Imagery', L.Browser && L.Browser.retina ? { foto: true, minZoom: 13, attribution: '© PNOA, IGN', tileSize: 128, zoomOffset: 1, maxNativeZoom: 19 } : { foto: true, minZoom: 14, attribution: '© PNOA, IGN' }), esri('Reference/World_Transportation', { opacity: 0.6 }), esri('Reference/World_Boundaries_and_Places')]);
   if (n === 'relieve') return esri('World_Street_Map', { attribution: '© Esri · OpenStreetMap' }); // «Calles»
   return topoIGN();
 }

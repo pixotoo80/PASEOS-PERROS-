@@ -1,4 +1,5 @@
 [
+  {"fecha": "2026-12-26", "v": "192", "que": "El mar ya se ve bien en la foto aérea: sin la mancha negra ni los cortes rectos frente a la costa, y sin nubes al alejar el mapa"},
   {"fecha": "2026-12-26", "v": "191", "que": "Con la ficha de un recorrido abierta, los botones de mapa de calor y de colores por velocidad ya se ven al momento (antes no cambiaban nada hasta cerrarla)"},
   {"fecha": "2026-12-26", "v": "190", "que": "Al tocar un recorrido, su ficha sale abajo y ya no tapa la ruta. Las opciones (editar, GPX, borrar…) están detrás de una tecla"},
   {"fecha": "2026-12-26", "v": "190", "que": "Play del recorrido: Choco y Moa avanzan por el mapa con sus km y su velocidad en cada momento. Puedes arrastrar la barra, ir a 2× o 4× y pasar al recorrido siguiente"},
@@ -37,6 +38,5 @@
   {"fecha": "2026-12-25", "v": "172", "que": "Cuando el collar manda posiciones de tarde en tarde, los perros andando ya no salen como «Quieto» a 0 km/h"},
   {"fecha": "2026-12-25", "v": "171", "que": "Al volver a abrir la app con un paseo a medias, lo primero que sale es dónde está cada perro"},
   {"fecha": "2026-12-25", "v": "170", "que": "Con los perros parados ya no salen velocidades: el baile del GPS estando quietos marca 0"},
-  {"fecha": "2026-12-25", "v": "169", "que": "«Ver todos los datos» ya no tapa el reloj ni se monta con los botones, y un collar que no envía ya no sale con señal «Excelente»"},
-  {"fecha": "2026-12-25", "v": "169", "que": "Al empezar un paseo lo primero que se pide es dónde está cada perro, y la pantalla dice si falta la respuesta de Tractive o la del collar"}
+  {"fecha": "2026-12-25", "v": "169", "que": "«Ver todos los datos» ya no tapa el reloj ni se monta con los botones, y un collar que no envía ya no sale con señal «Excelente»"}
 ]

@@ -458,18 +458,26 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     const mapOk = await p.evaluate(async () => {
       const f = [], X0 = L.TileLayer.extend, T0 = TileLocal, G0 = L.layerGroup; TileLocal = null
       L.TileLayer.extend = pr => { const C = function (u, o) { this._url = u; this.options = o }; Object.assign(C.prototype, pr, { _getZoomForUrl() { return 16 + (this.options.zoomOffset || 0) }, getTileUrl(c) { return this._url.replace('{z}', this._getZoomForUrl()).replace('{x}', c.x).replace('{y}', c.y) }, _tileOnLoad() {}, _tileOnError() {} }); return C }
-      L.layerGroup = l => l; const url = c => Array.isArray(c) ? c[0] : c
+      L.layerGroup = l => l; const url = c => Array.isArray(c) ? c.find(q => q.options.foto) || c[0] : c
       for (const [n, re] of [['mapa', /ign\.es.*MTN/], ['oscuro', /ign\.es.*MTN/], ['sat', /ign\.es.*Orthoimage/], ['relieve', /World_Street_Map/]]) if (!re.test(url(nuevaCapa(n))._url)) f.push('capa ' + n)
       const T = (z, la, lo) => { const n = 2 ** z, r = la * Math.PI / 180; return [z, Math.floor((lo + 180) / 360 * n), Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n)] }
       if (!enEspana(...T(16, 43.5, -6.9)) || !enEspana(...T(16, 28.1, -15.4)) || enEspana(...T(16, 41.1, -8.6)) || enEspana(...T(16, 48.8, 2.3))) f.push('límites de España')
       const c = topoIGN(); let ok = 0; const img = c.createTile({ x: 31500, y: 23954, z: 16 }, () => ok++), s1 = img.src; img.onerror(); const s2 = img.src
       if (!/ign\.es.*TileMatrix=16&TileCol=31500&TileRow=23954/.test(s1)) f.push('dirección: ' + s1); if (!/arcgisonline.*World_Street_Map.*16\/23954\/31500/.test(s2)) f.push('respaldo: ' + s2)
+      // v192: el mar sin foto del IGN (negro morado liso) se pinta de azul y sigue en el trozo de al lado; la tierra y las sombras no se tocan
+      { const W = 256, px = fn => { const d = new Uint8ClampedArray(W * W * 4); for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const c = fn(x, y), k = (y * W + x) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255 } return d }, tierra = (x, y) => [70 + (x * 7 + y * 3) % 40, 90 + (x * 5) % 30, 60], nada = [33, 27, 38]
+        const sT = sinFoto(px(tierra), W), sM = sinFoto(px((x, y) => y < 128 ? nada : [30, 60, 92]), W), sS = sinFoto(px((x, y) => x < 160 && y < 160 ? [20 + (x * 7 + y * 3) % 9, 27 + (x + y) % 7, 26] : tierra(x, y)), W), op = opacidadMar((a, b) => a || b ? null : sM)
+        if (sT) f.push('mar: toca la tierra'); if ((sinFoto(px((x, y) => y < 128 ? [0, 0, 0] : tierra(x, y)), W) || {}).n !== 512) f.push('mar: no ve el negro puro'); if (!sM || sM.n !== 512) f.push('mar: no ve lo que falta'); if (opacidadMar((a, b) => a || b ? null : sS)) f.push('mar: toca una sombra')
+        if (!op || op[0] !== 255 || op[31 * 32] !== 0 || !(op[20 * 32] > 0 && op[20 * 32] < 255)) f.push('mar: difuminado')
+        const op2 = opacidadMar((a, b) => a === 1 && !b ? sinFoto(px(() => nada), W) : null); if (!op2 || op2[31] < 200 || op2[0] !== 0) f.push('mar: no sigue en el vecino')
+        const sat = nuevaCapa('sat'); if (!/eox/.test(sat[0]._url) || sat[1].options.minZoom < 13) f.push('mar: de lejos')
+        const it = sat[1].createTile({ x: 31500, y: 23954, z: 16 }, () => {}); if (!it.crossOrigin) f.push('mar: sin permiso de píxeles'); it.onerror(); if (it.crossOrigin || !/ign\.es/.test(it.src) || /mar=1/.test(it.src)) f.push('mar: respaldo sin permiso'); it.onerror(); if (!/arcgisonline/.test(it.src)) f.push('mar: respaldo Esri') }
       L.TileLayer.extend = X0; TileLocal = T0; L.layerGroup = G0
       const P = D.perros[0], h = (k, v, s) => { const d = document.createElement('div'); d.innerHTML = htmlBoc(P, k, v, s); return d.textContent }
       if (!/1,25 km5,3 km\/h/.test(h(1.254, 5.31, ''))) f.push('bocadillo ' + h(1.254, 5.31, '')); if (!/quieto0,40 km0,0 km\/h/.test(h(0.4, 0.3, 'quieto'))) f.push('quieto'); if (!/0,00 km– km\/h/.test(h(null, null, 'hace 3 h'))) f.push('sin señal')
       return f.join(', ') || 'ok'
     })
-    if (mapOk !== 'ok') mal('mapa y bocadillos: ' + mapOk); else bien('mapa del IGN con respaldo, y km y velocidad en el bocadillo (v187)')
+    if (mapOk !== 'ok') mal('mapa y bocadillos: ' + mapOk); else bien('mapa del IGN con respaldo, mar sin huecos (v192), y km y velocidad en el bocadillo (v187)')
     // v188: la bandera se toca y se abre; nada que se toque queda debajo de la barra de Scriptable (108 px)
     const banOk = await p.evaluate(async () => {
       const f = [], esp = ms => new Promise(r => setTimeout(r, ms)), t0 = temaActual(), U0 = D.usr, st = document.createElement('style'); st.textContent = ':root{--alto:108px!important}'; document.head.appendChild(st)
