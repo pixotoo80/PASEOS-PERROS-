@@ -1,4 +1,7 @@
 [
+  {"fecha": "2026-12-26", "v": "194", "que": "Nuevo: Mi mapa, un mapa limpio donde pones lobos, peligros, agua… Eliges abajo y tocas el mapa. Está en Hoy, en Actividad y en el Directo"},
+  {"fecha": "2026-12-26", "v": "194", "que": "Pon el inicio y el final de una ruta en Mi mapa y la app saca los tiempos de todas las veces que habéis pasado"},
+  {"fecha": "2026-12-26", "v": "194", "que": "Lo que pones en Mi mapa sale en todos los mapas, y tocándolo en cualquiera lo puedes cambiar"},
   {"fecha": "2026-12-26", "v": "193", "que": "Los sitios donde se han visto lobos salen en todos los mapas con 🐺. Al tocarlos dicen cuándo y cómo (cámara, huellas, visto…). En naranja, los del último año y medio"},
   {"fecha": "2026-12-26", "v": "193", "que": "Puedes marcar «Vi un lobo» en el directo o tocando el mapa, y te avisa al volver a pasar cerca"},
   {"fecha": "2026-12-26", "v": "193", "que": "El aviso de zona de lobo ya no cuenta como lobos los perros que venían mezclados en los datos"},
@@ -35,8 +38,5 @@
   {"fecha": "2026-12-25", "v": "178", "que": "Si llevan un día (o dos) muy por encima de lo normal, el plan de Hoy te dice que mañana toca paseo suave"},
   {"fecha": "2026-12-25", "v": "177", "que": "El botón de «se ha escapado» vuelve a decir en voz «Modo búsqueda» aunque las órdenes a los collares tarden"},
   {"fecha": "2026-12-25", "v": "176", "que": "La app ya no habla sola si no hay un paseo en directo en marcha: esos avisos llegan solo como notificación"},
-  {"fecha": "2026-12-25", "v": "175", "que": "Un paseo en directo a paso de perro ya no sale «coche» por ir por una calle por donde suele pasar el coche"},
-  {"fecha": "2026-12-25", "v": "174", "que": "Toca a Choco o a Moa en Directo y el mapa va a donde está y le sigue a él, aunque el otro vaya contigo"},
-  {"fecha": "2026-12-25", "v": "173", "que": "Marcar «Fue en coche» en un trozo de un paseo largo ya no convierte en coche el paseo entero ni el del otro perro"},
-  {"fecha": "2026-12-25", "v": "172", "que": "Cuando el collar manda posiciones de tarde en tarde, los perros andando ya no salen como «Quieto» a 0 km/h"}
+  {"fecha": "2026-12-25", "v": "175", "que": "Un paseo en directo a paso de perro ya no sale «coche» por ir por una calle por donde suele pasar el coche"}
 ]

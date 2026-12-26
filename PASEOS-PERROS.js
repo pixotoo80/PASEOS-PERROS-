@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "193"
+const VERSION_APP = "194"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5494,7 +5494,19 @@ body.mapaGrande .leaflet-control-attribution{margin-bottom:calc(env(safe-area-in
 #capaB{position:absolute;right:72px;top:var(--capTop,152px);z-index:1003;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:var(--bar);color:var(--txt);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px var(--line2),0 6px 14px rgba(0,0,0,.4)}#capaB .i{width:24px;height:24px}#capaB.on{background:var(--acc);color:var(--accTxt)}#capaB:active{transform:scale(.95)}
 #capaM{display:none;position:absolute;right:14px;top:calc(var(--capTop,152px) + 58px);z-index:1004;background:var(--bar);border-radius:26px;padding:7px;box-shadow:0 0 0 1px var(--line2),0 12px 28px rgba(0,0,0,.5)}#capaM.on{display:block}
 #capaM button{display:flex;align-items:center;gap:11px;width:100%;min-height:46px;padding:0 18px 0 13px;border:0;border-radius:999px;background:none;color:var(--txt);font-size:15.5px;font-weight:600;text-align:left}#capaM .i{width:22px;height:22px;color:var(--sub)}#capaM button.on{background:var(--acc);color:var(--accTxt)}#capaM button.on .i{color:inherit}
-#vivo.det #capaB,#vivo.det #capaM{display:none}
+#vivo.det #capaB,#vivo.det #capaM,#vivo.det #miMapaB{display:none}
+#miMapaB{position:absolute;right:130px;top:var(--capTop,152px);z-index:1003;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:var(--bar);color:var(--txt);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px var(--line2),0 6px 14px rgba(0,0,0,.4)}#miMapaB .i{width:24px;height:24px}
+.pinPropio{background:none;border:0}.pinP{position:absolute;left:0;top:0;width:38px;height:38px;box-sizing:border-box;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--p);box-shadow:-2px 3px 7px rgba(0,0,0,.4)}.pinP i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(45deg);font-style:normal;font-size:17px;line-height:1}
+.pinPropio.mkOff{opacity:.5;filter:grayscale(1)}.pinPropio.sel .pinP{box-shadow:0 0 0 5px rgba(255,255,255,.45),-3px 5px 12px rgba(0,0,0,.5)}.pinPropio.sel{animation:mmCae .28s cubic-bezier(.3,1.5,.6,1)}@keyframes mmCae{from{margin-top:-68px;opacity:.2}}
+#miMapa{position:fixed;inset:0;z-index:2960;background:var(--bg);display:none}#miMapa.on{display:block}#mmMapa{position:absolute;inset:0}body.conMM .toast{z-index:3200;bottom:calc(env(safe-area-inset-bottom) + 214px);top:auto}
+.mmTop{position:absolute;left:12px;right:12px;top:calc(var(--alto) + 10px);z-index:1100;display:flex;gap:10px;align-items:flex-start;pointer-events:none}.mmTop>*{pointer-events:auto}
+#mmX,.mmLado button{flex:none;width:50px;height:50px;padding:0;border:0;border-radius:50%;background:var(--bar);color:var(--txt);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px var(--line2),0 6px 14px rgba(0,0,0,.35)}#mmX .i,.mmLado .i{width:24px;height:24px}
+#mmCarta{flex:1;min-width:0;background:var(--bar);color:var(--txt);border-radius:25px;padding:13px 18px 14px;box-shadow:0 0 0 1px var(--line2),0 6px 14px rgba(0,0,0,.35)}#mmCarta b{display:block;font-family:var(--tit);font-size:19px;line-height:1.2}#mmCarta em{display:block;font-style:normal;font-size:14px;line-height:1.35;color:var(--sub);margin-top:3px}#mmCarta input{width:100%;box-sizing:border-box;margin:9px 0 5px;padding:11px 14px;border:1px solid var(--line2);border-radius:16px;background:var(--bg);color:var(--txt);font:16px -apple-system,sans-serif}
+.mmBt{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}.mmBt button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:var(--card2);color:var(--txt);font-size:15px;font-weight:600}.mmBt .i{width:19px;height:19px}#mmOk,#mmCirc,#mmDes{background:var(--acc);color:var(--accTxt)}
+.mmLado{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom)*.55 + 206px);z-index:1000;display:flex;flex-direction:column;gap:10px}.mmLado button.on{background:var(--acc);color:var(--accTxt)}
+.mmPal{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom)*.55 + 10px);z-index:1100;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:10px 8px;border-radius:32px;background:var(--bar);box-shadow:0 0 0 1px var(--line2),0 10px 26px rgba(0,0,0,.45)}
+.mmPal button{display:flex;flex-direction:column;align-items:center;gap:5px;height:80px;padding:9px 0 0;border:0;border-radius:24px;background:none;color:var(--txt)}.mmPal .pinP{position:relative;display:block;flex:none;box-shadow:none}.mmPal b{font-size:13px;font-weight:600;line-height:1.2}.mmPal button.on{background:var(--txt);color:var(--bg)}#miMapa.pide .mmPal{animation:mmPide .5s}@keyframes mmPide{40%{transform:translateY(-10px)}}
+#miMapa .leaflet-control-attribution{margin-bottom:calc(env(safe-area-inset-bottom)*.55 + 190px)}@media(prefers-reduced-motion:reduce){.pinPropio.sel,#miMapa.pide .mmPal{animation:none}}
 .diAsa{display:block;width:100%;height:26px;margin:-14px 0 2px;padding:0;border:0;background:none;position:relative}.diAsa:before{content:"";position:absolute;left:50%;top:8px;width:42px;height:5px;margin-left:-21px;border-radius:5px;background:var(--dim);opacity:.7}
 .dirInicio.mini .diP,.dirInicio.mini .diInfo,.dirInicio.mini .diAviso,.dirInicio.mini .diEsc{display:none!important}.dirInicio.mini .diTit{font-size:19px;margin-bottom:8px}
 /* v187: bocadillo de cada perro y mapa de noche */
@@ -7234,7 +7246,7 @@ function iniciarMapa() {
   capaRutas = L.layerGroup().addTo(mapa);
   capaSel = L.layerGroup().addTo(mapa);
   capaLug = L.layerGroup().addTo(mapa);
-  capaAhora = L.layerGroup().addTo(mapa); lobosEn(mapa); teclaLobos(); $('zLobo').onclick = function () { verLobos(!lobosOn()); };
+  capaAhora = L.layerGroup().addTo(mapa); lobosEn(mapa); propiasEn(mapa); teclaLobos(); $('zLobo').onclick = function () { verLobos(!lobosOn()); };
   mapa.on('click', function (e) {
     if (!modoLugar) { if (TAB === 'rutas' && !EDIT) acercarAZona(mapa, e.latlng); return; }
     nuevoLugar = { lat: +e.latlng.lat.toFixed(5), lon: +e.latlng.lng.toFixed(5), r: nuevoLugar ? nuevoLugar.r : 100, nombre: nuevoLugar ? nuevoLugar.nombre : '', tipo: nuevoLugar ? nuevoLugar.tipo : 'si' };
@@ -7377,6 +7389,154 @@ window.ponerLobos = function (l) { LOBOS = l || []; MAPAS_L.forEach(pintarLobos)
 function verLobos(on) { try { localStorage.setItem('verLobos', on ? '1' : '0'); } catch (e) {} MAPAS_L.forEach(pintarLobos); teclaLobos(); toast(!on ? 'Lobos ocultos en el mapa' : LOBOS.length ? 'Sitios donde se han visto lobos' : 'Los lobos se están bajando: salen en un momento'); }
 function teclaLobos() { var b = $('zLobo'); if (b) { b.classList.toggle('no', !lobosOn()); b.setAttribute('aria-pressed', lobosOn()); } }
 function lobosEn(m) { if (!m || MAPAS_L.indexOf(m) >= 0) return; m.capaLobos = L.layerGroup().addTo(m); MAPAS_L.push(m); m.on('moveend', function () { pintarLobos(m); }); pintarLobos(m); }
+// v194 (petición del usuario): UNA sola lista de lo que él pone (marcas + inicio y final de sus rutas) y UNA sola capa que la pinta en todos los mapas.
+// Se pone y se cambia en «Mi mapa»; guardarMarcas y guardarTramos repintan todos los mapas a la vez. No pintar marcas por otro lado.
+var PIN_C = { lobo: '#59626F', inicio: '#239A5C', final: '#DE4A33', peligro: '#E09A12', agua: '#2787D0', bonito: '#8A57CE', perros: '#A96C35', veneno: '#33383F', procesionaria: '#74862A', cazadores: '#EE7418' }, MAPAS_P = [];
+var PIN_I = '<svg viewBox="0 0 24 24" width="17" height="17" fill="#fff"><path d="M8 4.800v14.400L19.500 12z"/></svg>';
+function pinDib(t) { return t === 'inicio' ? PIN_I : t === 'final' ? '🏁' : ICO_MARCA[t] || '📍'; }
+function pinHtml(t) { return '<span class="pinP" style="--p:' + (PIN_C[t] || '#59626F') + '"><i>' + pinDib(t) + '</i></span>'; }
+function pinIco(t, cls) { return L.divIcon({ className: 'pinPropio' + (cls ? ' ' + cls : ''), html: pinHtml(t), iconSize: [38, 46], iconAnchor: [19, 45], popupAnchor: [0, -42], tooltipAnchor: [0, -44] }); }
+function misPuntos() {
+  var l = marcas().map(function (m) { return { k: 'm|' + m.t + '|' + m.tipo, tipo: m.tipo, ll: [m.lat, m.lon], m: m }; });
+  tramos().forEach(function (t) {
+    if (!t || !t.a || !t.b) return; l.push({ k: 't|' + t.id + '|a', tipo: 'inicio', ll: t.a, tr: t, p: 'a' });
+    if (distM(t.a, t.b) > 30) l.push({ k: 't|' + t.id + '|b', tipo: 'final', ll: t.b, tr: t, p: 'b' });
+  });
+  return l;
+}
+function puntoDe(k) { return misPuntos().filter(function (q) { return q.k === k; })[0] || null; }
+function tituloPunto(q) { return q.tr ? (q.p === 'a' ? (distM(q.tr.a, q.tr.b) > 30 ? 'Inicio de ' : 'Inicio y final de ') : 'Final de ') + q.tr.nombre : TXT_MARCA[q.tipo] || 'Marca'; }
+function propiasEn(m) { if (!m || MAPAS_P.indexOf(m) >= 0) return; m.capaProp = L.layerGroup().addTo(m); MAPAS_P.push(m); m.on('zoomend', function () { pintarPropias(m); }); pintarPropias(m); }
+function repintarPropias() { MAPAS_P.forEach(pintarPropias); }
+function mapaOcupado(m) { return modoLugar || EDIT || (m === RT.mapa && (RT.caja || RT.buscando || DIBUJO || EDZ)); } // está dibujando o eligiendo un sitio: el toque es para eso
+function pintarPropias(m) {
+  var c = m.capaProp; if (!c) return; c.clearLayers();
+  try {
+    var mio = m === MM.mapa, z = m.getZoom();
+    misPuntos().forEach(function (q) {
+      var sel = mio && MM.foco === q.k, off = q.m && PELIGROS[q.tipo] && !peligroActivo(q.m);
+      var k = L.marker(q.ll, { icon: pinIco(q.tipo, (off ? 'mkOff' : '') + (sel ? ' sel' : '')), draggable: sel, zIndexOffset: sel ? 900 : mio ? 0 : -200, keyboard: false }).addTo(c);
+      if (q.tr && q.p === 'a' && z >= 13) k.bindTooltip(esc(q.tr.nombre), { permanent: true, direction: 'top', className: 'pillP' });
+      k.on('click', function (e) {
+        if (mio) { mmAbrir(q.k); return; }
+        if (mapaOcupado(m)) { m.fire('click', { latlng: e && e.latlng }); return; }
+        L.popup({ className: 'popPaseo', maxWidth: 240, offset: [0, -34] }).setLatLng(q.ll).setContent('<b>' + esc(tituloPunto(q)) + '</b>' + (q.m && q.m.nota ? '<br>' + esc(q.m.nota) : '') + '<br>' + (q.m ? fechaCorta(iso(new Date(q.m.t))) : mejorTramo(q.tr)) + (q.m && PELIGROS[q.tipo] ? '<br>' + (off ? 'Ahora no avisa' : 'Avisa en el directo') : '') + '<br><button class="mkQuitar" onclick="abrirMiMapa(\'' + esc(q.k).replace(/['\\]/g, '') + '\')">Cambiar</button>').openOn(m);
+      });
+      if (sel) k.on('dragend', function () { var g = k.getLatLng(); mmMover(q.k, [g.lat, g.lng]); });
+    });
+  } catch (e) {}
+}
+function guardarMarcas(l) { D.usr = D.usr || {}; D.usr.marcas = l; COLA.push({ tipo: 'usr', cambios: { marcas: l } }); repintarPropias(); }
+function mejorTramo(t) {
+  var v = (D.tramosRes || {})[t.id] || []; if (!v.length) return 'Aún sin pasadas';
+  var b = v.reduce(function (m, x) { return x.t < m.t ? x : m; }, v[0]), p = PERROS[b.perro];
+  return v.length + (v.length === 1 ? ' pasada' : ' pasadas') + ', la mejor ' + durS(b.t) + (p ? ' (' + esc(nomC(p)) + ')' : '');
+}
+// ----- Mi mapa: un mapa limpio para poner cosas. Eliges abajo y tocas el mapa, o al revés -----
+var MM = { mapa: null, sel: null, foco: null, fant: null, rutas: false, ini: null }, MM_ORDEN = ['lobo', 'inicio', 'final', 'peligro', 'agua', 'bonito', 'perros', 'veneno', 'procesionaria', 'cazadores'];
+var MM_TXT = { lobo: 'Lobo', inicio: 'Inicio', final: 'Final', peligro: 'Peligro', agua: 'Agua', bonito: 'Bonito', perros: 'Perro', veneno: 'Veneno', procesionaria: 'Oruga', cazadores: 'Caza' };
+function mmCaja() {
+  var c = $('miMapa'); if (c) return c; c = document.createElement('div'); c.id = 'miMapa'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Mi mapa');
+  c.innerHTML = '<div id="mmMapa"></div><div class="mmTop"><button id="mmX" aria-label="Cerrar">' + icoT('x') + '</button><div id="mmCarta"></div></div><div class="mmLado"><button id="mmCapa" aria-label="Cambiar el mapa">' + icoT('capas') + '</button><button id="mmRutas" aria-label="Ver vuestros recorridos">' + icoT('paseos') + '</button><button id="mmYo" aria-label="Donde estoy">' + icoT('diana') + '</button></div>' +
+    '<div class="mmPal">' + MM_ORDEN.map(function (t) { return '<button data-mm="' + t + '" aria-label="' + MM_TXT[t] + '">' + pinHtml(t) + '<b>' + MM_TXT[t] + '</b></button>'; }).join('') + '</div>';
+  document.body.appendChild(c);
+  $('mmX').onclick = cerrarMiMapa;
+  $('mmCapa').onclick = function () { var o = CAPAS_V.map(function (x) { return x[0]; }), i = (o.indexOf(capaGuardada()) + 1) % o.length; guardaCapa(o[i]); mmFondo(); if (mapa) try { ponerCapa(o[i]); } catch (e) {} if (mapaV) try { ponerCapaV(o[i]); } catch (e) {} toast(CAPAS_V[i][1]); };
+  $('mmRutas').onclick = function () { MM.rutas = !MM.rutas; mmPintaRutas(); toast(MM.rutas ? 'Vuestros recorridos del último mes' : 'Mapa limpio'); };
+  $('mmYo').onclick = function () { vigilarYo(); if (YO) { MM.mapa.setView([YO.lat, YO.lon], Math.max(15, MM.mapa.getZoom())); mmYo(); } else { MM.espera = true; toast('Buscando dónde estás'); } };
+  Array.prototype.forEach.call(c.querySelectorAll('[data-mm]'), function (b) { b.onclick = function () { mmElige(b.getAttribute('data-mm')); }; });
+  return c;
+}
+function mmFondo() { if (!MM.mapa) return; if (MM.capa) MM.mapa.removeLayer(MM.capa); MM.capa = nuevaCapa(capaGuardada()).addTo(MM.mapa); }
+function mmYo() { if (!MM.capaYo || !document.body.classList.contains('conMM')) return; if (YO && MM.espera) { MM.espera = false; MM.mapa.setView([YO.lat, YO.lon], 16); } MM.capaYo.clearLayers(); if (YO) L.circleMarker([YO.lat, YO.lon], { radius: 7, color: '#fff', weight: 3, fillColor: '#2F8CFF', fillOpacity: 1, interactive: false }).addTo(MM.capaYo); }
+function mmPintaRutas() {
+  if (!MM.capaR) return; MM.capaR.clearLayers(); $('mmRutas').classList.toggle('on', MM.rutas); if (!MM.rutas) return;
+  var d = iso(new Date(HOY.getTime() - 30 * 86400000)); D.paseos.filter(function (x) { return x.estado === 'ok' && x.dia >= d && x.ruta && x.ruta.length > 1; }).slice(-80).forEach(function (x) { L.polyline(x.ruta, { color: (PERROS[x.perro] || {}).color || '#fff', weight: 3, opacity: 0.6, interactive: false }).addTo(MM.capaR); });
+}
+window.abrirMiMapa = function (k, sel) { // k: punto que se quiere cambiar; sel: qué va a poner
+  if (typeof L === 'undefined') { toast('El mapa aún no está listo'); return; }
+  var c = mmCaja(), q = k ? puntoDe(k) : null; c.classList.add('on'); document.body.classList.add('conMM');
+  [mapa, mapaV, MD.mapa, RT.mapa].forEach(function (m) { if (m) try { m.closePopup(); } catch (e) {} });
+  if (!MM.mapa) {
+    MM.mapa = L.map('mmMapa', { zoomControl: false, attributionControl: false }); L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(MM.mapa);
+    MM.mapa.setView([43.54, -6.9], 12); MM.capaR = L.layerGroup().addTo(MM.mapa); MM.capaYo = L.layerGroup().addTo(MM.mapa); propiasEn(MM.mapa);
+    MM.mapa.on('click', function (e) { mmToca([e.latlng.lat, e.latlng.lng]); });
+    MM.mapa.on('moveend', function () { var g = MM.mapa.getCenter(); try { localStorage.setItem('mmVista', JSON.stringify([+g.lat.toFixed(5), +g.lng.toFixed(5), MM.mapa.getZoom()])); } catch (e) {} });
+  }
+  MM.sel = null; MM.foco = null; MM.fant = null; mmFondo(); mmPintaRutas();
+  var v = null, h = D.paseos.filter(function (x) { return x.ruta && x.ruta.length && x.estado === 'ok'; }).slice(-1)[0]; try { v = JSON.parse(localStorage.getItem('mmVista') || 'null'); } catch (e) {}
+  if (!q && YO && Date.now() - (YO.t || 0) < 900000) v = [YO.lat, YO.lon, 15]; else if (!v && h) v = [h.ruta[0][0], h.ruta[0][1], 15];
+  if (q) v = [q.ll[0], q.ll[1], Math.max(16, v ? v[2] : 16)];
+  setTimeout(function () { MM.mapa.invalidateSize(); if (v) MM.mapa.setView([v[0], v[1]], v[2]); mmYo(); }, 60);
+  if (q) mmAbrir(q.k); else if (sel) mmElige(sel); else mmPinta();
+};
+function cerrarMiMapa() { var a = document.activeElement; if (a && a.blur) a.blur(); MM.sel = MM.foco = MM.fant = MM.ini = null; $('miMapa').classList.remove('on'); document.body.classList.remove('conMM'); repintarPropias(); if (TAB === 'rutas' && RT.modo === 'fav') pintarRutas(); }
+function mmElige(t) { var pedido = !!MM.foco; MM.foco = null; if (MM.fant) { var ll = MM.fant; MM.fant = null; mmPon(t, ll); return; } MM.sel = MM.sel === t && !pedido ? null : t; repintarPropias(); mmPinta(); }
+function mmToca(ll) {
+  var a = document.activeElement; if (a && a.blur) a.blur();
+  if (MM.sel) { mmPon(MM.sel, ll); return; }
+  if (MM.foco) { MM.foco = null; repintarPropias(); mmPinta(); return; }
+  MM.fant = ll; mmPinta();
+}
+// El inicio y el final se cuentan si pasan a menos de 30 m: puesto a dedo cerca de un recorrido, se pega a él
+function mmPegar(ll) {
+  var md = 45, r = ll, kx = 111320 * Math.cos(ll[0] * Math.PI / 180), ky = 110540, d0 = iso(new Date(HOY.getTime() - 120 * 86400000));
+  D.paseos.forEach(function (x) {
+    if (x.estado !== 'ok' || x.dia < d0 || !x.ruta) return;
+    for (var i = 1; i < x.ruta.length; i++) {
+      var a = x.ruta[i - 1], b = x.ruta[i], ax = (a[1] - ll[1]) * kx, ay = (a[0] - ll[0]) * ky, bx = (b[1] - ll[1]) * kx, by = (b[0] - ll[0]) * ky, dx = bx - ax, dy = by - ay, n = dx * dx + dy * dy, t = n ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / n)) : 0, px = ax + t * dx, py = ay + t * dy, d = Math.sqrt(px * px + py * py);
+      if (d < md) { md = d; r = [ll[0] + py / ky, ll[1] + px / kx]; }
+    }
+  }); return r;
+}
+function mmR(ll) { return [+(+ll[0]).toFixed(6), +(+ll[1]).toFixed(6)]; }
+function mmPon(t, ll) {
+  MM.fant = null; var punta = t === 'inicio' || t === 'final'; ll = mmR(punta ? mmPegar(ll) : ll);
+  var m = { tipo: t, lat: ll[0], lon: ll[1], t: Date.now() }, otro = punta ? marcas().filter(function (x) { return x.tipo === (t === 'inicio' ? 'final' : 'inicio'); }).slice(-1)[0] : null;
+  if (otro) { mmUne(t === 'inicio' ? ll : [otro.lat, otro.lon], t === 'inicio' ? [otro.lat, otro.lon] : ll, otro); return; }
+  var l = marcas(); if (punta) l = l.filter(function (x) { return x.tipo !== t; }); // solo un inicio (o final) suelto a la vez
+  MM.sel = null; MM.foco = 'm|' + m.t + '|' + t; guardarMarcas(l.concat([m])); mmPinta();
+}
+function mmUne(a, b, suelta) { // inicio + final = una ruta con tiempos
+  var si = sitioDe(a), nom = si && si.nombre ? si.nombre : 'Mi ruta', base = nom, i = 2; while (tramos().some(function (x) { return x.nombre === nom; })) nom = base + ' ' + i++;
+  var tr = { id: 't' + Date.now(), nombre: nom, a: a, b: b }; MM.sel = null; MM.foco = 't|' + tr.id + '|a';
+  if (suelta) guardarMarcas(marcas().filter(function (x) { return x !== suelta; })); guardarTramos(tramos().concat([tr])); setTimeout(function () { COLA.push({ tipo: 'tramos' }); }, 300); mmPinta();
+}
+function mmAbrir(k) { MM.sel = null; MM.fant = null; MM.foco = k; repintarPropias(); mmPinta(); }
+function mmMover(k, ll) {
+  var q = puntoDe(k); if (!q) return; if (q.tipo === 'inicio' || q.tipo === 'final') ll = mmPegar(ll); ll = mmR(ll);
+  if (q.m) guardarMarcas(marcas().map(function (x) { return x === q.m ? Object.assign({}, x, { lat: ll[0], lon: ll[1] }) : x; }));
+  else { var ch = {}, circ = distM(q.tr.a, q.tr.b) <= 30; ch[q.p] = ll; if (circ) ch.b = ll; guardarTramos(tramos().map(function (x) { return x === q.tr ? Object.assign({}, x, ch) : x; })); setTimeout(function () { COLA.push({ tipo: 'tramos' }); }, 300); }
+  toast('Movido'); mmPinta();
+}
+function mmQuita(k) {
+  var q = puntoDe(k); if (!q) return; var M0 = marcas(), T0 = tramos(); MM.foco = null;
+  if (q.m) guardarMarcas(M0.filter(function (x) { return x !== q.m; })); else guardarTramos(T0.filter(function (x) { return x !== q.tr; }));
+  mmPinta('<b>Quitado</b><div class="mmBt"><button id="mmDes">' + icoT('vuelve') + 'Deshacer</button></div>');
+  $('mmDes').onclick = function () { if (q.m) guardarMarcas(marcas().concat([q.m])); else { guardarTramos(tramos().concat([q.tr])); COLA.push({ tipo: 'tramos' }); } mmAbrir(k); };
+}
+function mmPinta(html) {
+  var c = $('mmCarta'), q = MM.foco ? puntoDe(MM.foco) : null, h = html || ''; if (!c) return;
+  if (!h && q && q.tr) h = '<b>' + esc(q.p === 'b' ? 'Final' : distM(q.tr.a, q.tr.b) > 30 ? 'Inicio' : 'Inicio y final') + '</b><input id="mmNom" maxlength="40" aria-label="Nombre de la ruta" value="' + esc(q.tr.nombre) + '"><em>' + mejorTramo(q.tr) + '</em><em>Arrastra el pin para moverlo</em><div class="mmBt"><button id="mmOk">' + icoT('tareas') + 'Listo</button><button id="mmQ">' + icoT('papelera') + 'Quitar ruta</button></div>';
+  else if (!h && q) {
+    var suelto = q.tipo === 'inicio' ? 'final' : q.tipo === 'final' ? 'inicio' : '';
+    h = '<b>' + esc(TXT_MARCA[q.tipo] || 'Marca') + '</b>' + (suelto ? '<em>Ahora toca en el mapa el ' + suelto + ' de la ruta</em><div class="mmBt"><button id="mmCirc">' + icoT('vuelve') + 'Es una vuelta: acaba aquí</button><button id="mmQ">' + icoT('papelera') + 'Quitar</button></div>' :
+      '<input id="mmNota" maxlength="80" placeholder="Añadir una nota" aria-label="Nota" value="' + esc(q.m.nota || '') + '"><em>' + (PELIGROS[q.tipo] ? 'Te avisa en el directo al acercaros. ' : '') + 'Arrastra el pin para moverlo</em><div class="mmBt"><button id="mmOk">' + icoT('tareas') + 'Listo</button><button id="mmQ">' + icoT('papelera') + 'Quitar</button></div>');
+    if (suelto) MM.sel = suelto;
+  }
+  else if (!h && MM.fant) h = '<b>¿Qué pones aquí?</b><em>Elígelo abajo</em>';
+  else if (!h && MM.sel) h = '<b>' + MM_TXT[MM.sel] + '</b><em>Toca en el mapa dónde va</em>';
+  else if (!h) h = '<b>Mi mapa</b><em>Elige abajo qué quieres poner y toca el mapa. Sale en todos los demás.</em>';
+  c.innerHTML = h; $('miMapa').classList.toggle('pide', !!MM.fant);
+  Array.prototype.forEach.call($('miMapa').querySelectorAll('[data-mm]'), function (b) { var on = b.getAttribute('data-mm') === MM.sel; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  if (MM.mFant) { MM.mapa.removeLayer(MM.mFant); MM.mFant = null; } if (MM.fant && MM.mapa) MM.mFant = L.circleMarker(MM.fant, { radius: 11, color: '#fff', weight: 3, fillColor: '#111', fillOpacity: 0.35, interactive: false }).addTo(MM.mapa);
+  if (!q) return; var k = q.k;
+  if ($('mmQ')) $('mmQ').onclick = function () { MM.sel = null; mmQuita(k); };
+  if ($('mmOk')) $('mmOk').onclick = function () { var a = document.activeElement; if (a && a.blur) a.blur(); MM.foco = null; repintarPropias(); mmPinta(); };
+  if ($('mmCirc')) $('mmCirc').onclick = function () { mmUne(q.ll, q.ll, q.m); };
+  if ($('mmNota')) $('mmNota').onchange = function () { var v = this.value.trim(), x = puntoDe(k); if (x && x.m && (x.m.nota || '') !== v) guardarMarcas(marcas().map(function (y) { return y === x.m ? Object.assign({}, y, { nota: v }) : y; })); };
+  if ($('mmNom')) $('mmNom').onchange = function () { var v = this.value.trim(), x = puntoDe(k); if (v && x && x.tr && x.tr.nombre !== v) guardarTramos(tramos().map(function (y) { return y === x.tr ? Object.assign({}, y, { nombre: v }) : y; })); };
+}
 function mesLobo(d) { return /^\d{4}-\d\d/.test(d) ? ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][+d.slice(5, 7) - 1] + ' de ' + d.slice(0, 4) : String(d).slice(0, 4); }
 function juntarLobos(l, pos, R) { // l: registros; pos(q): píxel; los que caen a menos de R píxeles van juntos, los más nuevos primero
   var g = []; l.slice().sort(function (a, b) { return a[2] < b[2] ? 1 : a[2] > b[2] ? -1 : 0; }).forEach(function (q) {
@@ -7396,7 +7556,7 @@ function pintarLobos(m) {
   } catch (e) {}
 }
 function tocarLobo(m, g, ll) {
-  if (modoLugar || EDIT || (m === RT.mapa && (RT.caja || RT.marcando || RT.buscando || RT.creando))) { m.fire('click', { latlng: ll }); return; } // está marcando o dibujando: el toque es para eso
+  if (mapaOcupado(m)) { m.fire('click', { latlng: ll }); return; } // está marcando o dibujando: el toque es para eso
   var s = {}, q = g.l[0]; g.l.forEach(function (x) { s[x[0] + ',' + x[1]] = 1; });
   if (Object.keys(s).length > 1 && m.getZoom() < 14) { if (m === mapaV) { seguirV = false; $('vCentrar').style.display = ''; } m.fitBounds(g.l.map(function (x) { return [x[0], x[1]]; }), { padding: [70, 70], maxZoom: Math.min(16, m.getZoom() + 3) }); return; }
   L.popup({ className: 'popPaseo', maxWidth: 250 }).setLatLng([q[0], q[1]]).setContent(htmlLobo(g.l)).openOn(m);
@@ -7534,7 +7694,6 @@ function pintarMapa(r, ok) {
     }
   }
   if (!marco.length && dia && S.off === 0) marco = posAhora();
-  marcas().forEach(function (m) { L.marker([m.lat, m.lon], { icon: L.divIcon({ className: 'marcaIco', html: ICO_MARCA[m.tipo] || '📍', iconSize: [24, 24], iconAnchor: [12, 12] }) }).bindTooltip(TXT_MARCA[m.tipo] || 'Marca').addTo(capaRutas); });
   ULT_MARCO = marco;
   setTimeout(function () { if (!FR) encuadrar(marco, [26, 26], 16); }, 80);
 }
@@ -7881,9 +8040,9 @@ function abrirRutas() {
     L.control.attribution({ prefix: false, position: 'topright' }).addTo(RT.mapa);
     nuevaCapa(capaGuardada()).addTo(RT.mapa);
     RT.capa = L.layerGroup().addTo(RT.mapa);
-    RT.mapa.setView([43.46, -3.81], 13); lobosEn(RT.mapa);
+    RT.mapa.setView([43.46, -3.81], 13); lobosEn(RT.mapa); propiasEn(RT.mapa);
     RT.mapa.on('click', function (ev) {
-      if (!RT.caja && !RT.marcando && !RT.buscando && !RT.creando && !DIBUJO && !EDZ && acercarAZona(RT.mapa, ev.latlng)) return;
+      if (!RT.caja && !RT.buscando && !DIBUJO && !EDZ && acercarAZona(RT.mapa, ev.latlng)) return;
       if (RT.caja) {
         var ll0 = [ev.latlng.lat, ev.latlng.lng];
         if (!RT.caja.a) { RT.caja.a = ll0; avisoCaja(); RT.capa.eachLayer(function () {}); L.circleMarker(ll0, { radius: 6, color: '#fff', weight: 2, fillColor: '#F2B33D', fillOpacity: 1, interactive: false }).addTo(RT.capa); return; }
@@ -7892,16 +8051,6 @@ function abrirRutas() {
         return;
       }
       if (RT.buscando) { RT.buscando = false; $('trCrea').classList.remove('on'); RT.min = false; $('rAbajo').classList.remove('min'); RT.cand = null; buscarEn([ev.latlng.lat, ev.latlng.lng]); return; }
-      if (RT.marcando) {
-        var t = RT.marcando; RT.marcando = null; $('trCrea').classList.remove('on');
-        var l = marcas().concat([{ tipo: t, lat: +ev.latlng.lat.toFixed(5), lon: +ev.latlng.lng.toFixed(5), t: Date.now() }]);
-        D.usr = D.usr || {}; D.usr.marcas = l; COLA.push({ tipo: 'usr', cambios: { marcas: l } });
-        toast(ICO_MARCA[t] + ' Marcado: ' + TXT_MARCA[t] + (PELIGROS[t] ? ' · te aviso en el directo al acercaros' : '')); RT.min = false; $('rAbajo').classList.remove('min'); pintarRutas(); return;
-      }
-      var k = RT.creando; if (!k) return;
-      var ll = [+ev.latlng.lat.toFixed(6), +ev.latlng.lng.toFixed(6)];
-      if (k.paso === 'a') { k.a = ll; k.paso = 'b'; } else if (k.paso === 'b') { k.b = ll; k.paso = 'nombre'; }
-      avisoCrea(); pintarRutas();
     });
   }
   if (RT.i >= favs().length) RT.i = -1;
@@ -7953,20 +8102,11 @@ function vueltasDe(f) {
 }
 function lineaClic(ruta, color, peso, op, fn) {
   L.polyline(ruta, { color: color, weight: peso, opacity: op, interactive: false }).addTo(RT.capa);
-  if (fn) L.polyline(ruta, { color: '#000', weight: 18, opacity: 0.01 }).on('click', function (ev) { if (RT.creando || RT.caja || RT.marcando || RT.buscando || EDZ) return; L.DomEvent.stopPropagation(ev); fn(ev); }).addTo(RT.capa); // zona ancha para tocar con el dedo
+  if (fn) L.polyline(ruta, { color: '#000', weight: 18, opacity: 0.01 }).on('click', function (ev) { if (RT.caja || RT.buscando || EDZ) return; L.DomEvent.stopPropagation(ev); fn(ev); }).addTo(RT.capa); // zona ancha para tocar con el dedo
 }
 // Marcas de los tramos en el mapa (y las del que estás creando)
-function pintarMarcasTramos(f) {
-  var bandera = function (ll, col, txt, op) { L.circleMarker(ll, { radius: 8, color: '#fff', weight: 2.5, fillColor: col, fillOpacity: op == null ? 1 : op, interactive: false }).bindTooltip(txt, { permanent: true, direction: 'top', offset: [0, -10], className: 'pillP' }).addTo(RT.capa); };
-  tramosCerca(f).forEach(function (t) {
-    var sel = RT.tramo === t.id, op = sel ? 1 : 0.75;
-    bandera(t.a, '#46D483', '<b>' + esc(t.nombre) + '</b><span>inicio</span>', op);
-    if (distM(t.a, t.b) > 30) bandera(t.b, '#FF7A66', '<span>fin</span>', op);
-    if (sel) L.polyline([t.a, t.b], { color: '#F2B33D', weight: 2, dashArray: '4 6', interactive: false }).addTo(RT.capa);
-  });
-  var k = RT.creando;
-  if (k && k.a) bandera(k.a, '#46D483', '<b>Inicio</b>');
-  if (k && k.b) bandera(k.b, '#FF7A66', '<b>Final</b>');
+function pintarMarcasTramos(f) { // los pines los pinta pintarPropias; aquí, solo la línea del tramo elegido
+  tramosCerca(f).forEach(function (t) { if (RT.tramo === t.id) L.polyline([t.a, t.b], { color: '#F2B33D', weight: 2, dashArray: '4 6', interactive: false }).addTo(RT.capa); });
 }
 function pintarRutas() {
   if (!RT.mapa) { $('rCont').innerHTML = '<div class="dim">El mapa aún no está listo.</div>'; return; }
@@ -7978,7 +8118,7 @@ function pintarRutas() {
     '<button data-ri="-1" class="' + (RT.i === -1 ? 'on' : '') + '">＋ Nueva ruta' + (rutasSugeridas().length ? ' 💡' + rutasSugeridas().length : '') + '</button>';
   $('rIrF').innerHTML = htmlZonasIr('rIrF'); enlazarZonasIr($('rIrF'), RT.mapa);
   Array.prototype.forEach.call($('rChips').querySelectorAll('[data-zon]'), function (b) { b.onclick = function () { var z = zonas().filter(function (q) { return q.id === b.getAttribute('data-zon'); })[0]; if (z) abrirZona(z); }; });
-  Array.prototype.forEach.call($('rChips').querySelectorAll('[data-ri]'), function (b) { b.onclick = function () { RT.i = +b.getAttribute('data-ri'); RT.marc = []; RT.cand = null; RT.sug = null; RT.tramo = null; RT.creando = null; avisoCrea(); RT.encuadre = ''; pintarRutas(); }; });
+  Array.prototype.forEach.call($('rChips').querySelectorAll('[data-ri]'), function (b) { b.onclick = function () { RT.i = +b.getAttribute('data-ri'); RT.marc = []; RT.cand = null; RT.sug = null; RT.tramo = null; RT.encuadre = ''; pintarRutas(); }; });
   RT.capa.clearLayers();
   if (RT.i === -2 && BUSCA) return pintarBusqueda();
   if (RT.i < 0) return pintarRutaNueva();
@@ -7989,7 +8129,7 @@ function pintarRutas() {
   var colM = ['#F2B33D', '#B48CF2'];
   RT.marc.forEach(function (k, j) { var x = v.filter(function (y) { return y.inicio + '|' + y.perro === k; })[0]; if (!x) return; L.polyline(x.ruta, { color: '#fff', weight: 9, opacity: 0.9 }).addTo(RT.capa); lineaClic(x.ruta, colM[j], 5.5, 1, function () { marcarVuelta(x); }); });
   L.circleMarker(f.ruta[0], { radius: 7, color: '#fff', weight: 2, fillColor: '#2BB673', fillOpacity: 1, interactive: false }).addTo(RT.capa);
-  pintarMarcasTramos(f); pintarMarcasRT();
+  pintarMarcasTramos(f);
   if (RT.encuadre !== f.id) { RT.encuadre = f.id; RT.mapa.fitBounds(f.ruta, { padding: [60, 40], paddingBottomRight: [20, 220], maxZoom: 17 }); }
   // Abajo: tus rutas en tarjetas (con su dibujo), y luego perro, resumen, gráfica, comparación y lista
   var h = htmlMisRutas(l) + '<div class="rFila">' + [['todos', 'Los dos']].concat(D.perros.map(function (p) { return [p.id, nomC(p)]; })).map(function (o) { return '<button class="chip' + (RT.perro === o[0] ? ' on' : '') + '" data-rp="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>' +
@@ -8016,7 +8156,7 @@ function pintarRutas() {
   Array.prototype.forEach.call($('rCont').querySelectorAll('[data-rp]'), function (b) { b.onclick = function () { RT.perro = b.getAttribute('data-rp'); RT.marc = []; pintarRutas(); }; });
   Array.prototype.forEach.call($('rCont').querySelectorAll('[data-rv]'), function (b) { b.onclick = function () { var k = b.getAttribute('data-rv'); var x = v.filter(function (y) { return y.inicio + '|' + y.perro === k; })[0]; if (x) marcarVuelta(x, true); }; });
   if (v.length) { graficaRuta(v); compararRuta(v, colM); }
-  Array.prototype.forEach.call($('rCont').querySelectorAll('[data-mr]'), function (b) { b.onclick = function () { RT.i = +b.getAttribute('data-mr'); RT.marc = []; RT.cand = null; RT.sug = null; RT.tramo = null; RT.creando = null; avisoCrea(); RT.encuadre = ''; pintarRutas(); }; });
+  Array.prototype.forEach.call($('rCont').querySelectorAll('[data-mr]'), function (b) { b.onclick = function () { RT.i = +b.getAttribute('data-mr'); RT.marc = []; RT.cand = null; RT.sug = null; RT.tramo = null; RT.encuadre = ''; pintarRutas(); }; });
   if ($('rCocheOk')) $('rCocheOk').onclick = function () {
     var l = v.filter(function (x) { return x.esCoche; }).map(function (x) { return x.base; });
     marcarVarios(l, 'ok'); toast('🐾 ' + l.length + (l.length === 1 ? ' vuelta marcada' : ' vueltas marcadas') + ' como paseo'); pintarRutas();
@@ -8138,8 +8278,8 @@ function enlazarSugeridas() {
 
 // ---------- Tramos (como los segmentos de Strava) ----------
 function tramos() { return ((D.usr || {}).tramos) || []; }
-function guardarTramos(l, msg) { D.usr = D.usr || {}; D.usr.tramos = l; COLA.push({ tipo: 'usr', cambios: { tramos: l } }); if (msg) toast(msg); }
-window.ponerTramos = function (r) { D.tramosRes = r || {}; if (TAB === 'rutas' && RT.modo === 'fav') pintarRutas(); return 'ok'; };
+function guardarTramos(l, msg) { D.usr = D.usr || {}; D.usr.tramos = l; COLA.push({ tipo: 'usr', cambios: { tramos: l } }); repintarPropias(); if (msg) toast(msg); }
+window.ponerTramos = function (r) { D.tramosRes = r || {}; if (MM.foco && document.body.classList.contains('conMM') && !(document.activeElement && document.activeElement.id === 'mmNom')) mmPinta(); if (TAB === 'rutas' && RT.modo === 'fav') pintarRutas(); return 'ok'; };
 function tramosCerca(f) {
   // Los tramos que caen sobre esta ruta (o todos si no hay ruta elegida)
   if (!f) return tramos();
@@ -8165,7 +8305,7 @@ function htmlTramos(f) {
     }
     h += '</div>';
   });
-  h += '<div class="rFila"><button class="rBtn" id="trNuevo">✂️ Nuevo tramo</button></div>';
+  h += '<div class="rFila"><button class="rBtn" id="trNuevo">🚩 Poner inicio y final</button></div>';
   return h;
 }
 function enlazarTramos() {
@@ -8179,44 +8319,13 @@ function enlazarTramos() {
     if (!b.classList.contains('seguro')) { b.classList.add('seguro'); b.textContent = '¿Seguro?'; return; }
     var id = b.getAttribute('data-trq'); guardarTramos(tramos().filter(function (t) { return t.id !== id; }), 'Tramo quitado'); RT.tramo = null; pintarRutas();
   }; });
-  if ($('trNuevo')) $('trNuevo').onclick = function () { RT.creando = { paso: 'a' }; RT.min = true; $('rAbajo').classList.add('min'); avisoCrea(); pintarRutas(); };
-}
-function avisoCrea() {
-  var c = $('trCrea'), k = RT.creando;
-  if (!k) { c.classList.remove('on'); return; }
-  c.classList.add('on');
-  if (k.paso === 'a') c.innerHTML = '✂️ Toca en el mapa el <b style="color:#46D483">INICIO</b> del tramo <button id="trCancel" style="float:right;border:0;background:none;color:var(--sub)">Cancelar</button>';
-  else if (k.paso === 'b') c.innerHTML = '✂️ Ahora toca el <b style="color:#FF7A66">FINAL</b> (si es una vuelta entera, toca el mismo sitio) <button id="trCancel" style="float:right;border:0;background:none;color:var(--sub)">Cancelar</button>';
-  else c.innerHTML = '<div style="margin-bottom:6px">Ponle nombre al tramo</div><div class="rFila" style="margin:0"><input id="trNom" placeholder="p. ej. Sprint de la pista" style="flex:1;min-width:140px"><button class="rBtn" id="trOk">Guardar</button><button id="trCancel" style="border:0;background:none;color:var(--sub)">Cancelar</button></div>';
-  $('trCancel').onclick = function () { RT.creando = null; avisoCrea(); pintarRutas(); };
-  if ($('trOk')) $('trOk').onclick = function () {
-    var nom = ($('trNom').value || '').trim() || 'Tramo ' + (tramos().length + 1);
-    guardarTramos(tramos().concat([{ id: 't' + Date.now(), nombre: nom, a: k.a, b: k.b }]), '✂️ Tramo «' + nom + '» guardado');
-    RT.creando = null; avisoCrea(); RT.min = false; $('rAbajo').classList.remove('min');
-    setTimeout(function () { COLA.push({ tipo: 'tramos' }); }, 300);
-    pintarRutas();
-  };
+  if ($('trNuevo')) $('trNuevo').onclick = function () { abrirMiMapa(null, 'inicio'); };
 }
 // ---------- Marcar un peligro (o agua, sitio bonito…) tocando el mapa de Rutas, sin estar allí ----------
 function htmlMarcarMapa() {
-  var act = marcas().filter(peligroActivo).length;
-  return '<div class="infL" style="margin-top:14px">📍 Marcas del camino <span class="dim">· ' + marcas().length + ' en total, ' + act + ' peligros activos. Avisan en el directo al acercaros</span></div>' +
-    '<div class="rFila">' + ['peligro', 'veneno', 'procesionaria', 'perros', 'cazadores', 'lobo', 'agua', 'bonito'].map(function (t) { return '<button class="chip" data-mkr="' + t + '">' + ICO_MARCA[t] + ' ' + TXT_MARCA[t] + '</button>'; }).join('') + '</div>';
+  return '<div class="infL" style="margin-top:14px">Lo que habéis puesto <span class="dim">· ' + marcas().length + '</span></div><div class="rFila"><button class="rBtn" data-mimapa="1">📍 Abrir Mi mapa</button></div>';
 }
-function enlazarMarcarMapa() {
-  Array.prototype.forEach.call($('rCont').querySelectorAll('[data-mkr]'), function (b) { b.onclick = function () {
-    RT.marcando = b.getAttribute('data-mkr'); RT.min = true; $('rAbajo').classList.add('min');
-    var c = $('trCrea'); c.classList.add('on'); c.innerHTML = ICO_MARCA[RT.marcando] + ' Toca en el mapa dónde está: <b>' + TXT_MARCA[RT.marcando] + '</b> <button id="mkCancel" style="float:right;border:0;background:none;color:var(--sub)">Cancelar</button>';
-    $('mkCancel').onclick = function () { RT.marcando = null; c.classList.remove('on'); };
-  }; });
-}
-function pintarMarcasRT() {
-  marcas().forEach(function (m, i) {
-    var activo = peligroActivo(m);
-    L.marker([m.lat, m.lon], { icon: L.divIcon({ className: 'marcaIco' + (PELIGROS[m.tipo] && !activo ? ' mkOff' : ''), html: ICO_MARCA[m.tipo] || '📍', iconSize: [28, 28], iconAnchor: [14, 14] }) })
-      .bindPopup('<b>' + (TXT_MARCA[m.tipo] || 'Marca') + '</b>' + (m.nota ? '<br>' + esc(m.nota) : '') + '<br>' + fechaCorta(iso(new Date(m.t))) + (PELIGROS[m.tipo] ? '<br>' + (activo ? '🔔 Avisa en el directo' : '💤 Ahora no avisa' + (m.tipo === 'procesionaria' ? ' (solo de enero a abril)' : '')) : '') + '<br><button class="mkQuitar" onclick="quitarMarca(' + i + ');pintarRutas()">Quitar</button>').addTo(RT.capa);
-  });
-}
+function enlazarMarcarMapa() {}
 
 // ---------- Temporada de procesionaria (enero a abril) ----------
 function pintarProc() {
@@ -9208,7 +9317,7 @@ function asegurarMapaV() {
   capaV = L.layerGroup().addTo(mapaV);
   L.control.scale({ imperial: false, position: 'topleft' }).addTo(mapaV);
   mapaV.on('dragstart', function () { seguirV = false; $('vCentrar').style.display = ''; });
-  mapaV.setView([43.46, -3.81], 14); lobosEn(mapaV);
+  mapaV.setView([43.46, -3.81], 14); lobosEn(mapaV); propiasEn(mapaV);
 }
 function pedirPantalla() {
   try { if (navigator.wakeLock && !WAKE) navigator.wakeLock.request('screen').then(function (w) { WAKE = w; w.addEventListener('release', function () { WAKE = null; }); }).catch(function () {}); } catch (e) {}
@@ -9218,7 +9327,7 @@ function marcarTabVivo() {
   var b = document.querySelector('.tabbar .tabDir'); if (b && b.classList) b.classList.toggle('vivoOn', !!(VIVO && VIVO.activo));
 }
 function marcas() { return ((D.usr || {}).marcas) || []; }
-var ICO_MARCA = { agua: '💧', peligro: '⚠️', bonito: '⭐', perros: '🐕', veneno: '☠️', procesionaria: '🐛', cazadores: '🦺', lobo: '🐺' }, TXT_MARCA = { agua: 'Agua', peligro: 'Peligro', bonito: 'Sitio bonito', perros: 'Perro suelto', veneno: 'Veneno', procesionaria: 'Procesionaria', cazadores: 'Cazadores', lobo: 'Vi un lobo' };
+var ICO_MARCA = { agua: '💧', peligro: '⚠️', bonito: '⭐', perros: '🐕', veneno: '☠️', procesionaria: '🐛', cazadores: '🦺', lobo: '🐺', inicio: '🚩', final: '🏁' }, TXT_MARCA = { agua: 'Agua', peligro: 'Peligro', bonito: 'Sitio bonito', perros: 'Perro suelto', veneno: 'Veneno', procesionaria: 'Procesionaria', cazadores: 'Cazadores', lobo: 'Vi un lobo', inicio: 'Inicio', final: 'Final' };
 // Marcas que avisan al acercarse durante el paseo (la procesionaria solo de enero a abril; el veneno, los 60 días siguientes)
 var PELIGROS = { peligro: 1, perros: 1, veneno: 1, procesionaria: 1, cazadores: 1, lobo: 1 };
 function esTemporadaProc() { var m = new Date().getMonth(); return m <= 3; }
@@ -9246,23 +9355,13 @@ function vigilarPeligros() {
     try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) {}
   });
 }
-function pintarMarcas() {
-  if (!mapaV) return;
-  if (!capaMarcas) capaMarcas = L.layerGroup().addTo(mapaV);
-  capaMarcas.clearLayers();
-  marcas().forEach(function (m, i) {
-    L.marker([m.lat, m.lon], { icon: L.divIcon({ className: 'marcaIco', html: ICO_MARCA[m.tipo] || '📍', iconSize: [28, 28], iconAnchor: [14, 14] }) })
-      .bindPopup('<b>' + (TXT_MARCA[m.tipo] || 'Marca') + '</b><br>' + fechaCorta(iso(new Date(m.t))) + '<br><button class="mkQuitar" onclick="quitarMarca(' + i + ')">Quitar</button>').addTo(capaMarcas);
-  });
-}
-window.quitarMarca = function (i) { var l = marcas().slice(); l.splice(i, 1); D.usr = D.usr || {}; D.usr.marcas = l; COLA.push({ tipo: 'usr', cambios: { marcas: l } }); if (mapaV) mapaV.closePopup(); pintarMarcas(); toast('Marca quitada'); };
+function pintarMarcas() { if (mapaV) pintarPropias(mapaV); }
 function ponerMarca(tipo) {
   var pos = YO && Date.now() - (YO.t || 0) < 120000 ? [YO.lat, YO.lon] : null;
   if (!pos && VIVO) { var u = VIVO.ult[D.perros[0].id]; if (u) pos = [u.lat, u.lon]; }
   if (!pos) { toast('No sé dónde estás: activa la ubicación'); return; }
   var l = marcas().concat([{ tipo: tipo, lat: +pos[0].toFixed(5), lon: +pos[1].toFixed(5), t: Date.now() }]);
-  D.usr = D.usr || {}; D.usr.marcas = l; COLA.push({ tipo: 'usr', cambios: { marcas: l } });
-  pintarMarcas(); toast(ICO_MARCA[tipo] + ' Marcado: ' + TXT_MARCA[tipo]); hablar('Marcado: ' + TXT_MARCA[tipo], true);
+  guardarMarcas(l); toast(ICO_MARCA[tipo] + ' Marcado: ' + TXT_MARCA[tipo]); hablar('Marcado: ' + TXT_MARCA[tipo], true);
 }
 $('vMarca').onclick = function () { $('vMarcas').classList.toggle('on'); };
 // v123: dónde queda el sitio donde empezasteis (tu primera posición del directo, o la de los perros) y cuánto falta
@@ -9603,7 +9702,7 @@ function asignarPaseador(x, nombre) {
   u.paseador = pz; COLA.push({ tipo: 'usr', cambios: { paseador: pz } });
   toast('👤 Apuntado: lo paseó ' + nombre); var sy = window.scrollY; todo(); window.scrollTo(0, sy);
 }
-window.ponerUsr = function (u) { if (!u) return 'ok'; D.usr = u; CART = null; AJ = null; var sy = window.scrollY; todo(); if (TAB === 'collares') { pintarAjustes(); pintarFamilia(); } if (TAB === 'cartilla') pintarCartilla(); window.scrollTo(0, sy); return 'ok'; };
+window.ponerUsr = function (u) { if (!u) return 'ok'; D.usr = u; repintarPropias(); CART = null; AJ = null; var sy = window.scrollY; todo(); if (TAB === 'collares') { pintarAjustes(); pintarFamilia(); } if (TAB === 'cartilla') pintarCartilla(); window.scrollTo(0, sy); return 'ok'; };
 var COMP = null;
 window.compEstado = function (r) { COMP = r; if (TAB === 'collares') pintarFamilia(); return 'ok'; };
 function pintarFamilia() {
@@ -10704,7 +10803,7 @@ function ponerYoDesde(d) {
   if (!d || d.lat == null) return;
   d.t = d.t || Date.now();
   if (YO && YO.t && YO.t > d.t) return;
-  YO = d; yoErr = '';
+  YO = d; yoErr = ''; mmYo();
   if (VIVO && VIVO.activo && d.t >= VIVO.inicio && (d.prec == null || d.prec <= 35)) {
     var an = VIVO.yoAnc;
     if (!an) { VIVO.yoAnc = { lat: d.lat, lon: d.lon }; VIVO.yoIni = { p: [d.lat, d.lon], t: d.t }; }
@@ -10751,7 +10850,7 @@ function abrirVivo(inicio) {
     mapaV.on('dragstart', function () { seguirV = false; $('vCentrar').style.display = ''; });
   }
   seguirV = true; vigilarYo();
-  if (mapaV) { var c = YO ? [[YO.lat, YO.lon]] : posAhora(); mapaV.setView(c.length ? c[0] : [43.46, -3.81], 16); lobosEn(mapaV); capaV.clearLayers(); VL = null; setTimeout(function () { mapaV.invalidateSize(); pintarMapaVivo(); }, 250); }
+  if (mapaV) { var c = YO ? [[YO.lat, YO.lon]] : posAhora(); mapaV.setView(c.length ? c[0] : [43.46, -3.81], 16); lobosEn(mapaV); propiasEn(mapaV); capaV.clearLayers(); VL = null; setTimeout(function () { mapaV.invalidateSize(); pintarMapaVivo(); }, 250); }
   pintarVivo(); reloj(); pintarGps(); pintarBrujula(); pintarMarcas(); marcarTabVivo();
   if (!inicio || typeof inicio !== 'number') hablar('Empezamos el paseo con ' + nombresJuntos(D.perros.map(nomC)) + '. ¡Vamos!');
   if (!inicio || typeof inicio !== 'number') setTimeout(avisoCaza, 6000);
@@ -12375,7 +12474,7 @@ function abrirMapaDia() {
     L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(MD.mapa);
     MD.capa = capaGuardada(); MD.tiles = nuevaCapa(MD.capa).addTo(MD.mapa);
     MD.capaR = L.layerGroup().addTo(MD.mapa);
-    MD.mapa.setView([43.46, -3.81], 13); lobosEn(MD.mapa);
+    MD.mapa.setView([43.46, -3.81], 13); lobosEn(MD.mapa); propiasEn(MD.mapa);
   }
   pintarCalMD(); pintarDiaMD(true);
   setTimeout(function () { if (MD.mapa) { MD.mapa.invalidateSize(); encuadrarMD(); } }, 80);
@@ -14775,7 +14874,7 @@ var IT = {
   bajar: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>', collar: '<path d="M8 5.200A8 8 0 1 0 16 5.200"/><circle cx="12" cy="19.500" r="2.500"/>', lupa: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>', punto: '<rect x="4" y="4" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="2"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="2"/>',
   luz: '<path d="M9 17.500c0-2-3-3.500-3-7.500a6 6 0 0 1 12 0c0 4-3 5.500-3 7.500zM9.500 21h5"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.700h.01"/>', chincheta: '<path d="M8.500 3.500h7l-1 6 3 3.500h-11l3-3.500zM12 13v7.500"/>', lapiz: '<path d="M16.500 3.700a2.100 2.100 0 0 1 3 3L7.500 18.700l-4 1 1-4z"/>', papelera: '<path d="M4.500 7h15M9.500 7V4h5v3M6.500 7l1 13h9l1-13M10.500 11v5M13.500 11v5"/>', coche: ICO.car, tijera: '<circle cx="6" cy="6.500" r="2.500"/><circle cx="6" cy="17.500" r="2.500"/><path d="M8 8l12 9M8 16 20 7"/>', atras: ICO.undo, vuelve: '<path d="M21 12a9 9 0 1 1-2.640-6.360L21 8M21 3v5h-5"/>', camara: '<path d="M4 8h3.500L9 5.500h6L16.500 8H20a1 1 0 0 1 1 1v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.300" r="3.500"/>', play: '<path fill="currentColor" d="M8 5.500v13l10.500-6.500z"/>', pausa: '<path d="M9 5.500v13M15 5.500v13" stroke-width="3.200"/>', disco: '<path d="M5 4h11l3.500 3.500V20H5zM8.500 4v5h6V4M8.500 20v-6h7v6"/>', rayo: ICO.bolt, gota: '<path d="M12 3.500c4 5 6 7.700 6 10.500a6 6 0 0 1-12 0c0-2.800 2-5.500 6-10.500z"/>', ampliar: '<path d="M14.500 4H20v5.500M9.500 20H4v-5.500M20 4l-7 7M4 20l7-7"/>', micro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>', bandera: '<path d="M6 21V4M6 5h12l-2.500 4L18 13H6"/>', ojo: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>', llavin: '<circle cx="8" cy="15.500" r="4"/><path d="m11 12.500 8.500-8.500M16 7.500l3 3"/>', copiar: '<rect x="8.500" y="8.500" width="12" height="12" rx="3"/><path d="M15.500 5.500a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/>', fuego: '<path d="M12 3c.5 4 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2.500 1.500-3.500 2-5.500 1 .5 1.700 1.300 2 2.500C12 9 12.500 6 12 3z"/>', bici: '<circle cx="6" cy="15.500" r="4"/><circle cx="18" cy="15.500" r="4"/><path d="M6 15.500 9.500 8h6l2.500 7.500M9.500 8 12 15.500l3.500-7.500M8 8h3M15.500 8l-.7-2.500h2.700"/>'
 };
-setTimeout(function () { var b = $('capaB'); if (b) b.innerHTML = icoT('capas'); if ($('zCapas')) $('zCapas').innerHTML = icoT('capas'); }, 0);
+setTimeout(function () { var b = $('capaB'); if (b) b.innerHTML = icoT('capas'); if ($('miMapaB')) $('miMapaB').innerHTML = icoT('donde'); if ($('zCapas')) $('zCapas').innerHTML = icoT('capas'); }, 0);
 function icoT(n) { return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IT[n] || IT.punto) + '</svg>'; }
 // id de la tarjeta → [dibujo, nombre corto]
 var TK = {
@@ -14811,15 +14910,17 @@ function pintarTeclas() {
     caja.insertBefore(d, antes && antes.parentNode === caja ? antes.nextSibling : caja.firstChild);
     if (ORDEN_T[TAB] != null) d.style.order = ORDEN_T[TAB];
   }
-  var corta = l.length > 9; // con muchas teclas se ven las primeras y la última abre el resto
+  var corta = l.length > 9, conMapa = TAB === 'hoy' || TAB === 'paseos', nv = conMapa ? 4 : 5; // con muchas teclas se ven las primeras y la última abre el resto
   var h = l.map(function (c, i) {
     var k = TK[c.id] || ['punto', sinEmoji(tituloCarta(c)).slice(0, 16)], v = lecturaT(c), o = v && v.txt ? v : { txt: v };
-    return '<button class="tk' + (corta && i > 4 ? ' extra' : '') + '" data-tk="' + c.id + '" aria-label="' + esc(sinEmoji(tituloCarta(c))) + '">' + icoT(k[0]) + (o.txt ? '<em' + (o.c ? ' class="' + o.c + '"' : '') + '>' + esc(o.txt) + '</em>' : '') + '<b>' + esc(k[1]) + '</b></button>';
-  }).join('') + (corta ? '<button class="tk tkMas" data-tkmas="1">' + icoT('abajo') + '<em>' + (l.length - 5) + '</em><b>' + (d.classList.contains('todas') ? 'Menos' : 'Más teclas') + '</b></button>' : '');
+    return '<button class="tk' + (corta && i >= nv ? ' extra' : '') + '" data-tk="' + c.id + '" aria-label="' + esc(sinEmoji(tituloCarta(c))) + '">' + icoT(k[0]) + (o.txt ? '<em' + (o.c ? ' class="' + o.c + '"' : '') + '>' + esc(o.txt) + '</em>' : '') + '<b>' + esc(k[1]) + '</b></button>';
+  }).join('') + (corta ? '<button class="tk tkMas" data-tkmas="1">' + icoT('abajo') + '<em>' + (l.length - nv) + '</em><b>' + (d.classList.contains('todas') ? 'Menos' : 'Más teclas') + '</b></button>' : '');
+  if (conMapa) h = '<button class="tk tkMapa" data-mimapa="1" aria-label="Mi mapa: poner lobos, peligros, inicio y final">' + icoT('donde') + (misPuntos().length ? '<em>' + misPuntos().length + '</em>' : '') + '<b>Mi mapa</b></button>' + h;
   if (d._h !== h) { d._h = h; d.innerHTML = h; }
 }
 document.addEventListener('click', function (e) {
-  var b = e.target && e.target.closest ? e.target.closest('[data-tk]') : null; if (b) { abreHoja(b.getAttribute('data-tk')); return; }
+  var b = e.target && e.target.closest ? e.target.closest('[data-mimapa]') : null; if (b) { abrirMiMapa(); return; }
+  b = e.target && e.target.closest ? e.target.closest('[data-tk]') : null; if (b) { abreHoja(b.getAttribute('data-tk')); return; }
   b = e.target && e.target.closest ? e.target.closest('[data-tkmas]') : null; if (b) { b.parentNode.classList.toggle('todas'); pintarTeclas(); }
 });
 // ----- la hoja -----
@@ -14880,7 +14981,7 @@ function colocaSeg(t) {
 var EMO = { '🗺': 'mapa', '✕': 'x', '⭐': 'estrella', '📍': 'donde', '✏': 'lapiz', '🗑': 'papelera', '📤': 'subir', '📥': 'bajar', '🚗': 'coche', '✂': 'tijera', '↩': 'atras', '↶': 'atras', '💡': 'luz', '🔔': 'llamar', '◎': 'diana', '🔎': 'lupa', '🔍': 'lupa', '↺': 'vuelve', '🔄': 'vuelve', '🔁': 'vuelve', '🧭': 'brujula', '📷': 'camara', '▶': 'play', '⏸': 'pausa', '💾': 'disco', '🚨': 'sos', '🆘': 'sos', '⚠': 'sos', '📋': 'copiar', '📄': 'nota', '🧾': 'nota', '⚡': 'rayo', '💧': 'gota', '⤢': 'ampliar', '📈': 'tend', '📊': 'chart', '🎙': 'micro', '🚩': 'bandera', '🏃': 'corre', '🏠': 'sitio', '🏥': 'cartilla', '🔥': 'fuego', '🔧': 'llave', '👀': 'ojo', '👁': 'ojo', '🔑': 'llavin', '📨': 'aviso', '📞': 'tel', '🎁': 'regalo', '🐾': 'paseos', '🚲': 'bici', '😴': 'descanso', '🩺': 'cartilla', '📐': 'regla', '📕': 'libro' };
 var EMO_RE = new RegExp('(' + Object.keys(EMO).join('|') + ')\\uFE0F?\\s*', 'gu');
 function iconosEn(b) {
-  if (b.closest('.postF,.temaG,#guia,#wrap')) return;
+  if (b.closest('.postF,.temaG,#guia,#wrap,#miMapa')) return;
   var w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT), n, l = []; while ((n = w.nextNode())) { EMO_RE.lastIndex = 0; if (EMO_RE.test(n.nodeValue)) l.push(n); }
   l.forEach(function (n) {
     var s = document.createElement('span'); s.className = 'conI'; EMO_RE.lastIndex = 0;
@@ -15210,16 +15311,16 @@ body.mapaGrande .biciFab{display:none}
 <div id="mdMapaW"><div id="mdMapa"></div><div class="mdTop" id="mdLeyenda"></div><div id="mdReloj"></div>
 <div class="mdBtns"><button id="mdGrande" aria-label="Pantalla completa">⤢</button><button id="mdCapaB" aria-label="Cambiar mapa">🗺</button><button id="mdCentrar" aria-label="Encuadrar">◎</button><button id="mdPlay" aria-label="Volver a dibujar">▶</button></div></div>
 <div class="mdDia"><div class="mdDiaCab"><h2 id="mdTit"></h2><button id="mdHoy">Hoy</button></div><div id="mdLista"></div>
-<div class="mdPie"><button id="mdCoche">🚗 Ver coche</button><button id="mdRutas">⭐ Rutas favoritas y tiempos</button></div></div></div>
+<div class="mdPie"><button data-mimapa="1">📍 Mi mapa</button><button id="mdCoche">🚗 Ver coche</button><button id="mdRutas">⭐ Rutas favoritas y tiempos</button></div></div></div>
 <div id="rutasTab"><div class="rModo" id="rModo"><button data-rm="rec">🗺 Recorridos y edición</button><button data-rm="fav">⭐ Rutas y tiempos</button></div>
 <div id="rRec"><div class="rPer" id="rPer"></div><div id="rRecMapa"></div><div class="card" id="offCard" style="margin-top:10px"></div></div>
 <div id="rFav"><div id="mapaR"></div><div class="rTop" id="rChips"></div><div id="rIrF"></div><div class="trCrea" id="trCrea"></div><div id="lienzoBar"></div>
 <div class="rAbajo" id="rAbajo"><div class="rAsa" id="rAsa"></div><div id="rCont"></div></div></div></div>
-<div id="vivo"><div id="mapaVivo"></div><div class="dirInicio" id="dirInicio"></div><button id="capaB" aria-label="Cambiar el mapa"></button><div id="capaM" role="menu"></div>
+<div id="vivo"><div id="mapaVivo"></div><div class="dirInicio" id="dirInicio"></div><button id="capaB" aria-label="Cambiar el mapa"></button><div id="capaM" role="menu"></div><button id="miMapaB" data-mimapa="1" aria-label="Mi mapa: poner cosas"></button>
 <div class="vTop" id="vTop"><div class="vTopL"><span class="live" id="vLive"><i></i>EN DIRECTO</span><h3 id="vTit">Paseo en directo</h3></div><div class="reloj" id="vReloj">00:00</div></div>
 <div class="vAbajo" id="vAbajo">
 <div class="vBotones"><button id="vAct" class="vact"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>Actualizar ubicación</button><button id="vNota" class="vmini">🎙</button><button id="vFoto" class="vmini">📷</button><button id="vMarca" class="vmini">📍</button><button id="vSalida" class="vmini">🚩</button><button id="vTodos" class="vcentrar" style="display:none">⤢ Ver a todos</button><button id="vCentrar" class="vcentrar" style="display:none">◎ Seguir</button></div>
-<div class="vMarcas" id="vMarcas"><button data-mk="agua">💧 Agua</button><button data-mk="peligro">⚠️ Peligro</button><button data-mk="bonito">⭐ Bonito</button><button data-mk="perros">🐕 Perro suelto</button><button data-mk="veneno">☠️ Veneno</button><button data-mk="procesionaria">🐛 Procesionaria</button><button data-mk="cazadores">🦺 Cazadores</button><button data-mk="lobo">🐺 Vi un lobo</button></div>
+<div class="vMarcas" id="vMarcas"><button data-mimapa="1">🗺 Elegir en el mapa</button><button data-mk="agua">💧 Agua</button><button data-mk="peligro">⚠️ Peligro</button><button data-mk="bonito">⭐ Bonito</button><button data-mk="perros">🐕 Perro suelto</button><button data-mk="veneno">☠️ Veneno</button><button data-mk="procesionaria">🐛 Procesionaria</button><button data-mk="cazadores">🦺 Cazadores</button><button data-mk="lobo">🐺 Vi un lobo</button></div>
 <div class="vHoja"><button class="vAsa" id="vAsa" aria-label="Plegar o desplegar los datos"></button>
 <div class="vTiempo" id="vTiempo"></div><div class="vResumen" id="vResumen" style="display:none"></div><div class="vCompacto" id="vCompacto"></div><button class="vDet" id="vDet">Ver todos los datos ▾</button><div class="vDiag" id="vDiag"></div><div class="vgrid" id="vGrid"></div>
 <div class="gps">
@@ -15305,7 +15406,7 @@ function sistemaChat() {
   let arr = ""
   try { arr = (leerJSON(fm.joinPath(DIR, "arreglos.json"), []) || []).slice(0, 12).map(x => "v" + x.v + ": " + x.que).join("\n") } catch (e) {}
   return "Eres Claude dentro de la app de iPhone PASEOS PERROS (versión " + VERSION_APP + ") de David. La app cuenta los km que andan sus perros Choco (bodeguero andaluz, macho) y Moa (podenca, hembra) con los collares GPS Tractive. Respondes en español, corto y claro (se lee en el móvil), sin tecnicismos.\n\n" +
-    "En el directo la voz dice por qué zona va (sus lugares o el pueblo) y avisa de peligros cercanos: zona de lobo (GBIF; los sitios salen en todos los mapas con 🐺, se ocultan con su tecla, y se puede marcar «Vi un lobo»), prensa de la región y sus marcas; se ve en Hoy, tecla «Por la zona». La app tiene 5 pestañas: Hoy (escena con los dos perros andando hacia lo que suelen hacer: cada día otro paisaje y otro animal, con días señalados; postales de los días anteriores para compartir y un álbum de sitios y animales que se ganan andando; el plan del día que aprende sola de sus horarios, tareas, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
+    "«Mi mapa» (tecla en Hoy, en Actividad y en el Directo) es un mapa limpio donde pone lobos, peligros, agua… y el inicio y el final de una ruta (con eso salen sus tiempos); lo que pone ahí sale en todos los mapas y se cambia tocándolo. En el directo la voz dice por qué zona va (sus lugares o el pueblo) y avisa de peligros cercanos: zona de lobo (GBIF; los sitios salen en todos los mapas con 🐺, se ocultan con su tecla, y se puede marcar «Vi un lobo»), prensa de la región y sus marcas; se ve en Hoy, tecla «Por la zona». La app tiene 5 pestañas: Hoy (escena con los dos perros andando hacia lo que suelen hacer: cada día otro paisaje y otro animal, con días señalados; postales de los días anteriores para compartir y un álbum de sitios y animales que se ganan andando; el plan del día que aprende sola de sus horarios, tareas, Duelo entre los dos, ¿Cuadran los km?), Directo (paseo en vivo con mapa, voz, avisos, botón de volver a la salida, pausa), Actividad (trayectos, semana/mes/año, rutas favoritas, mapa, tramos, medallas), Salud (sueño y descanso, cartilla, peso, ficha de cada perro) y Más (este chat, arreglos automáticos, collares, familia, emergencias, lugares, ajustes, aspecto, Strava). Últimos cambios:\n" + arr + "\n\n" +
     "Puedes hacer de todo con la app. Primero decide qué pide David:\n\n" +
     "A) PREGUNTAS SOBRE LA APP (cómo funciona algo, por qué hace algo, qué hace un botón): mira el código con leer_codigo (busca por palabras de la pantalla o nombres de funciones) y contesta claro, sin tecnicismos ni trozos de código salvo que los pida.\n\n" +
     "A2) MEJORAR O CAMBIAR LA APP: lo programas tú. Lee antes el código implicado con leer_codigo y, si toca cómo se cuentan los km o qué es coche/paseo, busca el tema en APRENDIZAJES.md. Haz cambios pequeños y exactos con cambiar_codigo, sigue el estilo del código (la pantalla, JS_PANEL, es JavaScript antiguo: var y function, sin «=>» ni comillas invertidas ni «${»). Si David pidió ese cambio concreto, publícalo con publicar_version; si es idea tuya, dile en una o dos frases qué cambiarías y pregunta antes. Si es vago («mejora la app»), propón 3 mejoras concretas que aún no tenga y pregunta cuáles. Reglas fijas: el repositorio es público, nunca escribas coordenadas, direcciones ni datos personales; no toques el inicio de sesión de Tractive, las claves ni autoActualizar; nunca cambies VERSION_ANALISIS (recalcula todo el historial y deja la pantalla en negro); si cambias cómo se decide paseo/coche/km, sube también REGLAS_RECIENTES. Si el cambio es muy grande (más de unos 10 cambios) o toca el directo o la recogida de datos de Tractive, mejor pásalo con avisar_programador para la revisión automática (cada 2 horas, con pruebas en un iPhone simulado). Al terminar dile qué ha cambiado y que cierre y abra la app.\n\n" +
