@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "194"
+const VERSION_APP = "195"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -10797,7 +10797,7 @@ function pintarGps() {
   $('gAlt').innerHTML = alt != null ? '<em>' + Math.round(alt) + '</em>' : '–';
 }
 
-// Ubicación del iPhone: la pide el propio panel (al momento) y también Scriptable (cada ~12 s), y gana la más reciente
+// Ubicación del iPhone: la pone Scriptable con el GPS nativo de la app (cada ~5 s en directo). v195: ya no se usa el GPS del navegador, así iOS no pide permiso de ubicación en el panel.
 var watchYo = null;
 function ponerYoDesde(d) {
   if (!d || d.lat == null) return;
@@ -10823,14 +10823,9 @@ function ajustarGps(alta) {
   watchYo = null; vigilarYo();
 }
 function vigilarYo() {
-  if (watchYo != null || !navigator.geolocation) return;
-  try {
-    watchYo = navigator.geolocation.watchPosition(function (p) {
-      var c = p.coords;
-      ponerYoDesde({ lat: c.latitude, lon: c.longitude, prec: c.accuracy, t: p.timestamp || Date.now(),
-        alt: c.altitude != null ? c.altitude : null, vel: c.speed != null && c.speed >= 0 ? c.speed * 3.6 : null, rumbo: c.heading != null && !isNaN(c.heading) ? c.heading : null });
-    }, function () {}, GPS_ALTA ? { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 } : { enableHighAccuracy: false, maximumAge: 30000, timeout: 60000 });
-  } catch (e) { watchYo = null; }
+  // v195: tu posición la pone Scriptable con el GPS NATIVO de la app (cada ~5 s en directo).
+  // Ya no se usa el GPS del navegador, así iOS no vuelve a pedir permiso de ubicación en el panel.
+  return;
 }
 window.yoError = function (t) { if (!YO || Date.now() - (YO.t || 0) > 60000) { yoErr = t; if (VIVO) pintarMapaVivo(); } };
 function abrirVivo(inicio) {
@@ -16984,7 +16979,7 @@ async function principal() {
       }
       if (vivo !== V) { if (G === genVivo) vivoEnCurso = false; return }
     }
-    if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // en paralelo: antes cada recogida esperaba hasta 8 s al GPS del móvil
+    if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 5000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // v195: GPS nativo cada ~5 s (antes 10 s); en paralelo, sin esperar al GPS del móvil
     try {
       const tk = await login(), lista = await perrosCache(tk)
       const pedir = final || (!vivo.tras429 && Date.now() - (vivo.ultPedido || 0) > (vivo.fallo ? 20000 * ritmo() : Math.min(100000, 60000 * ritmo()) * (vivo.todosQuietos ? 2 : 1))) // v75: antes 30/45 s; las posiciones al momento ya van dibujando el recorrido
@@ -17188,7 +17183,7 @@ async function principal() {
     if (!vivoEnCurso) enCursoT = 0
     else if (!enCursoT) enCursoT = Date.now()
     else if (Date.now() - enCursoT > 150000) { enCursoT = 0; vivoEnCurso = false; genVivo++; anotarError("Directo · recogida atascada", new Error("más de 150 s sin terminar")); traza("Directo: recogida atascada, se empieza otra") }
-    if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 10000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // v77
+    if (!ubicEnCurso && Date.now() - (vivo.ultUbic || 0) > 5000) { vivo.ultUbic = Date.now(); ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) } // v195: GPS nativo cada ~5 s (antes 10 s)
     // v120: guardia del directo: una notificación para dentro de 4 min que se va retrasando cada minuto mientras la app sigue viva.
     // Si iOS corta la app a mitad de paseo, deja de retrasarse y salta: «El directo se ha parado». Al terminar se quita.
     if (!vivo.terminando && Date.now() - (vivo.guardiaT || 0) > 60000) { vivo.guardiaT = Date.now(); avisar("guardiaVivo", "⏸️ El directo se ha parado", "iOS ha dormido la app a mitad de paseo y los km del directo no avanzan. Toca para seguir: se recupera lo andado.", new Date(Date.now() + 240000)).catch(() => {}) }
