@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "195"
+const VERSION_APP = "196"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -10822,10 +10822,15 @@ function ajustarGps(alta) {
   try { navigator.geolocation.clearWatch(watchYo); } catch (e) {}
   watchYo = null; vigilarYo();
 }
+var YO_PEDIDO = 0;
 function vigilarYo() {
   // v195: tu posición la pone Scriptable con el GPS NATIVO de la app (cada ~5 s en directo).
   // Ya no se usa el GPS del navegador, así iOS no vuelve a pedir permiso de ubicación en el panel.
-  return;
+  // v196: fuera del directo, quien llama aquí (Mi mapa «dónde estoy», rutas desde aquí, inicio del directo) quiere tu posición YA:
+  // se la pide a Scriptable (como mucho cada 20 s). Antes no hacía nada y Mi mapa se quedaba en «Buscando dónde estás».
+  if (VIVO && VIVO.activo) return;
+  if (Date.now() - YO_PEDIDO < 20000) return;
+  YO_PEDIDO = Date.now(); COLA.push({ tipo: 'yo' });
 }
 window.yoError = function (t) { if (!YO || Date.now() - (YO.t || 0) > 60000) { yoErr = t; if (VIVO) pintarMapaVivo(); } };
 function abrirVivo(inicio) {
@@ -16209,6 +16214,7 @@ async function principal() {
       else if (m.tipo === "refrescar") { refrescar = true; ultEstado = 0; borrarCacheAbierta() }
       else if (m.tipo === "lugares") lugares = m.lista
       else if (m.tipo === "ahora") { ultEstado = 0; if (bloqueado() || vivo) tuUbicacion(false).catch(() => {}) }
+      else if (m.tipo === "yo") tuUbicacion(true).catch(() => {}) // v196: el panel pide tu posición al momento (GPS nativo; desde v195 ya no usa el del navegador)
       else if (m.tipo === "yoRapido") {
         // v70: para el tiempo y el radar basta saber la zona: ubicación rápida (wifi/antena), aunque estés bajo techo
         try {
@@ -17071,6 +17077,19 @@ async function principal() {
     for (const x of d) { const a = (V.piso || {})[x.id]; if (a && !V.histOk[x.id] && (a.km || 0) > x.km) { x.km = a.km; x.mov = a.mov || x.mov; x.velMax = Math.max(a.velMax || 0, x.velMax || 0); x.velMedia = a.velMedia || x.velMedia } }
   }
   // v155: un directo que sigue a cero manda solo el diagnóstico a GitHub (sin ubicaciones), sin que el usuario tenga que pasar capturas
+  // v196: cuánto se movió de verdad el collar que sale a cero (solo distancias, nunca ubicaciones): lo más lejos que llegó
+  // del primer punto y la suma de pasos con GPS fino (≤25 m). Lejos o mucha suma con 0 km = fallo del cálculo; todo <50 m = estaba quieto.
+  function extensionCero(r) {
+    try {
+      const v = (r || []).filter(q => q && Array.isArray(q.latlong) && q.latlong.length >= 2); if (v.length < 2) return ""
+      let lejos = 0, suma = 0, ant = null
+      for (const q of v) {
+        lejos = Math.max(lejos, distanciaKm(v[0].latlong, q.latlong))
+        if (q.pos_uncertainty == null || q.pos_uncertainty <= 25) { if (ant) suma += distanciaKm(ant.latlong, q.latlong); ant = q }
+      }
+      return ", se alejó como mucho " + Math.round(lejos * 1000) + " m del primer punto, pasos finos " + suma.toFixed(2) + " km"
+    } catch (e) { return "" }
+  }
   async function diagnosticoCero(V, d, tk, lista, final) {
     const min = Math.round((Date.now() - V.inicio) / 60000)
     if (min < 10 || (!final && Date.now() - (V.diagT || 0) < 1200000)) return
@@ -17083,8 +17102,11 @@ async function principal() {
       const r = V.rastro[p.id] || [], sen = {}; for (const q of r) { const k = q.sensor_used || "GPS"; sen[k] = (sen[k] || 0) + 1 }
       const hace = t => t ? Math.round((Date.now() / 1000 - t) / 60) + " min" : "nunca"
       partes.push(nomBonito(p.nombre) + ": " + r.length + " posiciones (" + (Object.keys(sen).map(k => k + " " + sen[k]).join(", ") || "ninguna") + "), última hace " + hace(r.length ? r[r.length - 1].time : 0) +
-        ", collar conectó hace " + hace(h && h.time) + ", modo en vivo " + (LIVE_T[p.id] ? "hace " + Math.round((Date.now() - LIVE_T[p.id]) / 60000) + " min" : "SIN PONER") + ", batería " + (h && h.battery_level != null ? h.battery_level + " %" : "?") + (h && h.power_saving_zone_id ? ", en ahorro" : "") + (d.fallos[p.id] ? ", recorrido sin bajar" : ""))
+        ", collar conectó hace " + hace(h && h.time) + ", modo en vivo " + (LIVE_T[p.id] ? "hace " + Math.round((Date.now() - LIVE_T[p.id]) / 60000) + " min" : "SIN PONER") + ", batería " + (h && h.battery_level != null ? h.battery_level + " %" : "?") + (h && h.power_saving_zone_id ? ", en ahorro" : "") + (d.fallos[p.id] ? ", recorrido sin bajar" : "") + extensionCero(r))
     }
+    // v196: km de los que sí suman, para saber si el otro avanzaba de verdad (sin ubicaciones)
+    const otros = d.filter(x => (x.km || 0) >= 0.05).map(x => { const p = lista.find(q => q.id === x.id); return (p ? nomBonito(p.nombre) : "?") + " " + (+x.km).toFixed(2) + " km" })
+    if (otros.length) partes.push("los demás: " + otros.join(", "))
     anotarError("Directo · a cero" + (final ? " al terminar" : ""), new Error(min + " min · reintentos " + (V.reintentos || 0) + " · cortes " + (V.cortes || 0) + " · límite aprendido " + (limites().sep / 1000).toFixed(1) + " s y " + limites().tope + "/min" + (V.tras429 ? " · Tractive cortando" : "") + " · app dormida " + Math.round((V.dormido || 0) / 60000) + " min" + (V.reabierto ? " · app reabierta" : "") + " · " + partes.join(" / ")))
     await enviarErroresGH(true, true)
   }

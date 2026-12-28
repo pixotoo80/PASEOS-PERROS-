@@ -1,4 +1,7 @@
 [
+  {"fecha": "2026-12-28", "v": "196", "que": "En Mi mapa, el botón de «dónde estoy» vuelve a encontrarte al momento (desde la 195 se quedaba buscando)"},
+  {"fecha": "2026-12-28", "v": "196", "que": "Si un perro sale a 0 km en el directo, el aviso dice ahora cuánto se movió de verdad, para saber si es un fallo o estaba quieto"},
+  {"fecha": "2026-12-28", "v": "195", "que": "El directo usa el GPS del propio iPhone: ya no salta una y otra vez el permiso de ubicación"},
   {"fecha": "2026-12-26", "v": "194", "que": "Nuevo: Mi mapa, un mapa limpio donde pones lobos, peligros, agua… Eliges abajo y tocas el mapa. Está en Hoy, en Actividad y en el Directo"},
   {"fecha": "2026-12-26", "v": "194", "que": "Pon el inicio y el final de una ruta en Mi mapa y la app saca los tiempos de todas las veces que habéis pasado"},
   {"fecha": "2026-12-26", "v": "194", "que": "Lo que pones en Mi mapa sale en todos los mapas, y tocándolo en cualquiera lo puedes cambiar"},
@@ -35,8 +38,5 @@
   {"fecha": "2026-12-25", "v": "179", "que": "Álbum en Postales: los días que hacen al menos lo que suelen, ganáis el sitio y el animal de ese día"},
   {"fecha": "2026-12-25", "v": "178", "que": "El dibujo de Hoy cambia cada día: 13 paisajes, 11 animales, flores y cielos distintos, y sorpresas en Navidad, Reyes, San Juan y los cumpleaños de Choco y Moa"},
   {"fecha": "2026-12-25", "v": "178", "que": "Postales: la escena de cada día queda guardada con sus km; tócala para verla en grande, pasar de un día a otro o compartirla sin mapa"},
-  {"fecha": "2026-12-25", "v": "178", "que": "Si llevan un día (o dos) muy por encima de lo normal, el plan de Hoy te dice que mañana toca paseo suave"},
-  {"fecha": "2026-12-25", "v": "177", "que": "El botón de «se ha escapado» vuelve a decir en voz «Modo búsqueda» aunque las órdenes a los collares tarden"},
-  {"fecha": "2026-12-25", "v": "176", "que": "La app ya no habla sola si no hay un paseo en directo en marcha: esos avisos llegan solo como notificación"},
-  {"fecha": "2026-12-25", "v": "175", "que": "Un paseo en directo a paso de perro ya no sale «coche» por ir por una calle por donde suele pasar el coche"}
+  {"fecha": "2026-12-25", "v": "178", "que": "Si llevan un día (o dos) muy por encima de lo normal, el plan de Hoy te dice que mañana toca paseo suave"}
 ]
