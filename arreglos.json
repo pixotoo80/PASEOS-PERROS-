@@ -1,4 +1,5 @@
 [
+  {"fecha": "2026-12-29", "v": "200", "que": "La ruta de un trayecto se puede acortar o alargar arrastrándola: botón «Editar» en su mapa"},
   {"fecha": "2026-12-29", "v": "199", "que": "En el mapa de cada trayecto puedes decir si fue paseo o coche y pasar al anterior o al siguiente, también de otro día"},
   {"fecha": "2026-12-29", "v": "199", "que": "En el repaso rápido puedes volver al trayecto anterior"},
   {"fecha": "2026-12-29", "v": "198", "que": "Un viaje corto en coche justo antes de empezar el directo ya no cuenta como paseo (el arreglo de la v197 se pasaba de generoso)"},
@@ -37,6 +38,5 @@
   {"fecha": "2026-12-25", "v": "182", "que": "La cabecera de Hoy es ahora la bandera de Asturias: la tela azul fundida con la app y la Cruz de la Victoria junto al título"},
   {"fecha": "2026-12-25", "v": "181", "que": "Interfaz nueva: teclas redondas con su dibujo y su cifra, hojas que suben desde abajo y un collar que se llena con los km de cada perro"},
   {"fecha": "2026-12-25", "v": "181", "que": "El botón «Llévame» de Llamar salía como un cuadro gris: arreglado"},
-  {"fecha": "2026-12-25", "v": "180", "que": "Moa ya sale con sus colores en los dibujos: blanca, con el hocico, el pecho y las patas canela"},
-  {"fecha": "2026-12-25", "v": "179", "que": "Si uno de los perros va con otra persona, tócalo en Directo y la voz deja de avisarte de que está lejos"}
+  {"fecha": "2026-12-25", "v": "180", "que": "Moa ya sale con sus colores en los dibujos: blanca, con el hocico, el pecho y las patas canela"}
 ]
