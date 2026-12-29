@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "196"
+const VERSION_APP = "197"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1941,7 +1941,7 @@ function versionValida(v, inicio, fin) { const suf = sufijoBici(inicio, fin); re
 // Ahora, cuando cambian las reglas (REGLAS_RECIENTES), las últimas SEMANAS_REGLAS semanas se recalculan una vez con los
 // puntos ya guardados en el iPhone (sin pedir nada a Tractive). El historial antiguo no se toca (pantalla en negro).
 // SUBE REGLAS_RECIENTES CADA VEZ QUE CAMBIE CÓMO SE DECIDE PASEO / COCHE / KM.
-const REGLAS_RECIENTES = "175"
+const REGLAS_RECIENTES = "197"
 const SEMANAS_REGLAS = 3
 function semanaReciente(inicio) { return inicio.getTime() >= lunes(new Date()).getTime() - 7 * 86400000 * (SEMANAS_REGLAS - 1) }
 async function semanaAnalizada(tok, perro, inicio) {
@@ -2590,6 +2590,10 @@ function procesarCadena(k, tramos, maxRuta) {
         if (s.coche && s.v <= A.velCocheSeguro + 8 && !cocheClaro) { s.coche = false; s.atasco = false; s.pocos = false; tocaBici = true }
         return
       }
+      // v197: el salto con el que empieza o acaba el directo (un extremo justo antes de pulsar) a velocidad de perro (<15 km/h)
+      // no es coche: Tractive suele tardar en mandar la 1.ª posición y queda una línea recta larga (Moa 29/12, 1,9 km a 10,9 km/h
+      // con 2 posiciones, «Va recto y deprisa» mientras Choco paseaba en el mismo directo). Un coche al bajar va más deprisa.
+      if (manualDir && (manualDir[i] || manualDir[i + 1]) && s.coche && !s.aprendido && !s.zonaNo && s.v < 15 && !(manualBici && (manualBici[i] || manualBici[i + 1]))) { s.coche = false; s.atasco = false; s.pocos = false; tocaBici = true; return }
       if (manualBici && manualBici[i] && manualBici[i + 1]) {
         s.biciM = true
         if (s.coche && s.v <= A.velCocheSeguro) { s.coche = false; s.atasco = false; s.pocos = false; s.bici = true; tocaBici = true }
@@ -15546,7 +15550,9 @@ async function llamarClaude(mensajes, opc) {
   opc = opc || {}
   const r = new Request("https://api.anthropic.com/v1/messages"); r.method = "POST"; r.timeoutInterval = 180
   r.headers = { "x-api-key": Keychain.get(KC_CLAUDE), "anthropic-version": "2023-06-01", "content-type": "application/json" }
-  const cuerpo = { model: MODELO_CHAT, max_tokens: opc.max || 8000, system: sistemaChat(), messages: mensajes }
+  // v197: el texto de sistema se fija una vez por conversación (opc.sistema): si cambia entre vueltas (al marcar un trayecto
+  // cambian «Últimas correcciones»; al recordar, la memoria), la API rechaza los bloques de pensamiento anteriores (400 «signature»)
+  const cuerpo = { model: MODELO_CHAT, max_tokens: opc.max || 8000, system: opc.sistema || sistemaChat(), messages: mensajes }
   if (!opc.sinHerr) cuerpo.tools = HERR_CHAT
   r.body = JSON.stringify(limpiarSueltos(cuerpo))
   let j = null, txt = ""
@@ -15565,6 +15571,11 @@ async function llamarClaude(mensajes, opc) {
   if (st === 400 && /credit|balance|billing/i.test(m)) throw new Error("no queda saldo en la cuenta de la API: añade crédito en platform.claude.com › Billing")
   if (st === 404 && /model/i.test(m)) throw new Error("el modelo " + MODELO_CHAT + " no está disponible en tu cuenta (" + m + ")")
   if (st === 429 || st === 529) throw new Error("Claude está saturado ahora mismo: prueba en un minuto")
+  // v197: si aun así rechaza un bloque de pensamiento de antes, se reintenta una vez sin ellos
+  if (st === 400 && /signature|thinking/i.test(m) && !opc.sinPiensa) {
+    const limpios = mensajes.map(x => Array.isArray(x.content) ? Object.assign({}, x, { content: x.content.filter(c => c.type !== "thinking" && c.type !== "redacted_thinking") }) : x).filter(x => !Array.isArray(x.content) || x.content.length)
+    return llamarClaude(limpios, Object.assign({}, opc, { sinPiensa: true }))
+  }
   throw new Error("Claude respondió " + st + ": " + m)
 }
 async function probarClaveClaude() {
@@ -15602,9 +15613,10 @@ async function charlarClaude(texto, marcarFn, auto, paso) {
     const pend = cambiosPendientes()
     poner("user", (auto ? "Revisión automática (David no ha escrito nada): " : "") + texto + datos + (pend.length ? "\n[Cambios de código sin publicar en: " + pend.join(", ") + "]" : ""))
     const hechos = []; let respuesta = ""
+    const sis = sistemaChat() // v197: el mismo en todas las vueltas
     await paso(sobreKm ? "Claude está mirando " + tr.length + " trayectos…" : "Claude está pensando…")
     for (let vuelta = 0; vuelta < 30; vuelta++) {
-      const j = await llamarClaude(msgs)
+      const j = await llamarClaude(msgs, { sistema: sis })
       msgs.push({ role: "assistant", content: j.content })
       const txt = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim()
       respuesta = txt // vale lo último que dice (lo de antes de usar herramientas suele ser «miro…»)
@@ -15658,7 +15670,7 @@ async function charlarClaude(texto, marcarFn, auto, paso) {
     if (!respuesta) {
       if (msgs[msgs.length - 1].role !== "user") msgs.push({ role: "user", content: "Contesta a David en pocas frases: qué has hecho o qué le propones." })
       else msgs[msgs.length - 1].content.push({ type: "text", text: "Contesta a David en pocas frases: qué has hecho o qué le propones." })
-      try { const j = await llamarClaude(msgs, { sinHerr: true, max: 400 }); respuesta = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim() } catch (e) {}
+      try { const j = await llamarClaude(msgs, { sinHerr: true, max: 400, sistema: sis }); respuesta = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim() } catch (e) {}
       if (!respuesta) respuesta = hechos.length ? "Hecho. Km que cuentan ahora: " + totalesChat(cambios) : "He revisado los trayectos y no he visto nada que cambiar. Km que cuentan: " + totalesChat({})
     }
     anota("claude", respuesta)

@@ -1,4 +1,6 @@
 [
+  {"fecha": "2026-12-29", "v": "197", "que": "Un paseo justo al empezar el directo ya no sale «en coche» por la primera línea recta que deja el collar al tardar en mandar posición"},
+  {"fecha": "2026-12-29", "v": "197", "que": "El chat con Claude ya no falla con «Invalid signature» después de corregir un trayecto"},
   {"fecha": "2026-12-28", "v": "196", "que": "En Mi mapa, el botón de «dónde estoy» vuelve a encontrarte al momento (desde la 195 se quedaba buscando)"},
   {"fecha": "2026-12-28", "v": "196", "que": "Si un perro sale a 0 km en el directo, el aviso dice ahora cuánto se movió de verdad, para saber si es un fallo o estaba quieto"},
   {"fecha": "2026-12-28", "v": "195", "que": "El directo usa el GPS del propio iPhone: ya no salta una y otra vez el permiso de ubicación"},
@@ -36,7 +38,5 @@
   {"fecha": "2026-12-25", "v": "179", "que": "Si uno de los perros va con otra persona, tócalo en Directo y la voz deja de avisarte de que está lejos"},
   {"fecha": "2026-12-25", "v": "179", "que": "Botón «Ver a todos» en Directo: cuando vais separados, el mapa os enseña a los dos perros y a ti a la vez"},
   {"fecha": "2026-12-25", "v": "179", "que": "Álbum en Postales: los días que hacen al menos lo que suelen, ganáis el sitio y el animal de ese día"},
-  {"fecha": "2026-12-25", "v": "178", "que": "El dibujo de Hoy cambia cada día: 13 paisajes, 11 animales, flores y cielos distintos, y sorpresas en Navidad, Reyes, San Juan y los cumpleaños de Choco y Moa"},
-  {"fecha": "2026-12-25", "v": "178", "que": "Postales: la escena de cada día queda guardada con sus km; tócala para verla en grande, pasar de un día a otro o compartirla sin mapa"},
-  {"fecha": "2026-12-25", "v": "178", "que": "Si llevan un día (o dos) muy por encima de lo normal, el plan de Hoy te dice que mañana toca paseo suave"}
+  {"fecha": "2026-12-25", "v": "178", "que": "El dibujo de Hoy cambia cada día: 13 paisajes, 11 animales, flores y cielos distintos, y sorpresas en Navidad, Reyes, San Juan y los cumpleaños de Choco y Moa"}
 ]
