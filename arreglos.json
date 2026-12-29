@@ -1,4 +1,6 @@
 [
+  {"fecha": "2026-12-29", "v": "199", "que": "En el mapa de cada trayecto puedes decir si fue paseo o coche y pasar al anterior o al siguiente, también de otro día"},
+  {"fecha": "2026-12-29", "v": "199", "que": "En el repaso rápido puedes volver al trayecto anterior"},
   {"fecha": "2026-12-29", "v": "198", "que": "Un viaje corto en coche justo antes de empezar el directo ya no cuenta como paseo (el arreglo de la v197 se pasaba de generoso)"},
   {"fecha": "2026-12-29", "v": "197", "que": "Un paseo justo al empezar el directo ya no sale «en coche» por la primera línea recta que deja el collar al tardar en mandar posición"},
   {"fecha": "2026-12-29", "v": "197", "que": "El chat con Claude ya no falla con «Invalid signature» después de corregir un trayecto"},
@@ -36,7 +38,5 @@
   {"fecha": "2026-12-25", "v": "181", "que": "Interfaz nueva: teclas redondas con su dibujo y su cifra, hojas que suben desde abajo y un collar que se llena con los km de cada perro"},
   {"fecha": "2026-12-25", "v": "181", "que": "El botón «Llévame» de Llamar salía como un cuadro gris: arreglado"},
   {"fecha": "2026-12-25", "v": "180", "que": "Moa ya sale con sus colores en los dibujos: blanca, con el hocico, el pecho y las patas canela"},
-  {"fecha": "2026-12-25", "v": "179", "que": "Si uno de los perros va con otra persona, tócalo en Directo y la voz deja de avisarte de que está lejos"},
-  {"fecha": "2026-12-25", "v": "179", "que": "Botón «Ver a todos» en Directo: cuando vais separados, el mapa os enseña a los dos perros y a ti a la vez"},
-  {"fecha": "2026-12-25", "v": "179", "que": "Álbum en Postales: los días que hacen al menos lo que suelen, ganáis el sitio y el animal de ese día"}
+  {"fecha": "2026-12-25", "v": "179", "que": "Si uno de los perros va con otra persona, tócalo en Directo y la voz deja de avisarte de que está lejos"}
 ]

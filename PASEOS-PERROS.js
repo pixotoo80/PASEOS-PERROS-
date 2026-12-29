@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "198"
+const VERSION_APP = "199"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5488,6 +5488,7 @@ body.t-astur:not(.tab-hoy){--astAlto:calc(var(--alto) + 58px)}
 .frBar{display:flex;gap:2px;height:7px;border-radius:7px;overflow:hidden;margin:0 0 11px}.frBar i{display:block}
 .frP{display:flex;align-items:center;gap:11px}.frP button{flex:none;border:0;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;width:44px;height:44px;background:var(--card2);color:var(--txt);font-family:var(--tit);font-size:15px;font-weight:700}.frP .i{width:21px;height:21px}#frPlay{width:58px;height:58px;background:var(--acc);color:var(--accTxt)}#frPlay .i{width:28px;height:28px}#frMas.on{background:var(--txt);color:var(--bg)}.frP button:active{transform:scale(.94)}
 #frR{flex:1;min-width:0;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none}#frR::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--acc) var(--f,0%),var(--card2) var(--f,0%))}#frR::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:#fff;box-shadow:0 2px 7px rgba(0,0,0,.45)}
+.frQ{display:flex;gap:8px;align-items:center;margin-top:12px}.frQ button{border:0;border-radius:18px;min-height:46px;padding:4px 6px;background:var(--card2);color:var(--txt);font-family:inherit;font-size:13.5px;font-weight:700}.frQ .fl{flex:none;width:44px;display:flex;align-items:center;justify-content:center}.frQ .fl .i{width:20px;height:20px}.frQ .q{flex:1;min-width:0}.frQ button:disabled{opacity:.3}.frQ .si{box-shadow:inset 0 0 0 2px var(--acc)}.frQt{text-align:center;font-size:12px;color:var(--sub);margin-top:8px}
 .frO,.frI{display:none}#fichaR.frAbre .frO{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}#fichaR.frAbre .frI{display:block;font-size:13px;line-height:1.5;color:var(--sub);margin-top:12px}
 .frO button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:66px;border:0;border-radius:20px;padding:6px 2px;background:var(--card2);color:var(--txt);font-size:11.5px;font-weight:600;line-height:1.15}.frO .i{width:23px;height:23px;color:var(--acc)}.frO .popDel{color:#FF8A7A}.frO .popDel .i{color:inherit}.frO .popDel.seguro{background:#FF5B4D;color:#fff}
 .frI .popQ{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:8px}.frI .popQ button{border:0;border-radius:999px;min-height:38px;padding:0 15px;background:var(--card2);color:var(--txt);font-weight:600}.frI .popQ button.on{background:var(--acc);color:var(--accTxt)}
@@ -8040,7 +8041,7 @@ function irRecorridos() { RT.modo = 'rec'; if (TAB !== 'rutas') irTab('rutas'); 
 function abrirRutas() {
   $('rutasTab').classList.toggle('mRec', RT.modo === 'rec'); $('rutasTab').classList.toggle('mFav', RT.modo === 'fav');
   Array.prototype.forEach.call(document.querySelectorAll('#rModo [data-rm]'), function (b) { b.classList.toggle('on', b.getAttribute('data-rm') === RT.modo); });
-  if (RT.modo === 'rec') { pintarPer(); pintarZonas(); setTimeout(function () { if (!mapa) return; mapa.invalidateSize(); if (!EDIT && ULT_MARCO && ULT_MARCO.length) encuadrar(ULT_MARCO, [26, 26], 17); }, 80); return; }
+  if (RT.modo === 'rec') { pintarPer(); pintarZonas(); setTimeout(function () { if (!mapa) return; mapa.invalidateSize(); if (!EDIT && !FR && ULT_MARCO && ULT_MARCO.length) encuadrar(ULT_MARCO, [26, 26], 17); }, 80); return; }
   if (!RT.mapa && typeof L !== 'undefined') {
     RT.mapa = L.map('mapaR', { zoomControl: false, attributionControl: false });
     L.control.attribution({ prefix: false, position: 'topright' }).addTo(RT.mapa);
@@ -11317,12 +11318,31 @@ function parejaDe(x) { // el otro perro, si iba a la vez al menos la mitad del r
   var b = null, m = 0; if (x.estado !== 'ok') return null;
   D.paseos.forEach(function (y) { if (y.perro === x.perro || y.estado !== 'ok' || !y.ruta || y.ruta.length < 2 || y.dia !== x.dia) return; var c = Math.min(x.fin, y.fin) - Math.max(x.inicio, y.inicio); if (c > m && c >= 0.5 * Math.min(x.fin - x.inicio, y.fin - y.inicio)) { m = c; b = y; } }); return b;
 }
+// v199 (petición del usuario): decir paseo / coche viendo el mapa y pasar al trayecto anterior o siguiente sin salir de él, también de otro día.
+// REV_L: si vienes de «Revisar trayectos dudosos», esa lista tal como estaba (por clave: al corregir o actualizar cambian los objetos)
+var REV_L = null;
+function claveT(x) { return x.perro + '|' + x.inicio; }
+function conRuta(x) { return !!(x.ruta && x.ruta.length > 1); }
+function vecinosFR(x) {
+  var k = claveT(x), i = REV_L ? REV_L.indexOf(k) : -1;
+  if (i >= 0) return { ant: REV_L[i - 1], sig: REV_L[i + 1], rev: true, t: 'dudoso ' + (i + 1) + ' de ' + REV_L.length };
+  var l = D.paseos.filter(function (y) { return conRuta(y) && (y === x || y.estado !== 'borrado') && (S.perro === 'todos' || y.perro === S.perro || y === x); }).sort(function (a, b) { return a.inicio - b.inicio || (a.perro < b.perro ? -1 : 1); });
+  i = l.indexOf(x); var dd = l.filter(function (y) { return y.dia === x.dia; });
+  return { ant: i > 0 ? claveT(l[i - 1]) : null, sig: i >= 0 && i < l.length - 1 ? claveT(l[i + 1]) : null, t: i >= 0 ? (dd.indexOf(x) + 1) + ' de ' + dd.length + ' de ese día' : '' };
+}
+function irFR(k) { var y = k && D.paseos.find(function (z) { return claveT(z) === k; }); if (y) fichaTrayecto(y); }
+function decirFR(x, estado, v) { // repasando dudosos pasa solo al siguiente; si no, se queda en el mismo
+  var igual = x.estado === estado, k = claveT(x); cerrarFichaR(); marcar(x, estado); if (igual) toast('✓ Confirmado · la app lo recordará');
+  if (document.body.classList.contains('mapaGrande')) irFR(v.rev && v.sig ? v.sig : k);
+}
 function cerrarFichaR() {
   if (!FR) return; cancelAnimationFrame(FR.raf); if (FR.capa && mapa) mapa.removeLayer(FR.capa); FR = null; document.body.classList.remove('conFR', 'verCapas'); var c = $('fichaR'); if (c) { c.className = ''; c.innerHTML = ''; }
   if (mapa) { capaSel.clearLayers(); if (!mapa.hasLayer(capaRutas)) capaRutas.addTo(mapa); }
 }
 function encuadrarFR() {
-  if (!FR || !mapa) return; var c = $('fichaR'), alto = c.offsetHeight + 34, z = $('mapaCerrar').getBoundingClientRect(), l = FR.todas.reduce(function (a, p) { return a.concat(p.x.ruta); }, []);
+  if (!FR || !mapa) return;
+  if (mapa._animatingZoom) { if (!FR.esp) { FR.esp = true; var fr = FR; mapa.once('zoomend', function () { fr.esp = false; setTimeout(encuadrarFR, 0); }); } return; } // pulsando deprisa, Leaflet ignora el encuadre si aún se está moviendo
+  var c = $('fichaR'), alto = c.offsetHeight + 34, z = $('mapaCerrar').getBoundingClientRect(), l = FR.todas.reduce(function (a, p) { return a.concat(p.x.ruta); }, []);
   document.documentElement.style.setProperty('--frH', c.offsetHeight + 'px'); mapa.invalidateSize();
   mapa.fitBounds(l, { paddingTopLeft: [34, Math.round((z.bottom || 60) + 58)], paddingBottomRight: [74, alto + 14], maxZoom: 18 });
 }
@@ -11356,15 +11376,17 @@ function andaFR(on) {
 function fichaTrayecto(x, quieta) {
   if (!mapa || !x.ruta || x.ruta.length < 2) return; cerrarFichaR();
   var c = $('fichaR'); if (!c) { c = document.createElement('div'); c.id = 'fichaR'; document.body.appendChild(c); }
-  var p = PERROS[x.perro], y = parejaDe(x), l = trayectosDe(x.dia), i = l.indexOf(x), rt = x.estado === 'ok' ? repartoRitmo(x) : null;
+  var p = PERROS[x.perro], y = parejaDe(x), v = vecinosFR(x), rt = x.estado === 'ok' ? repartoRitmo(x) : null;
   var est = x.estado === 'ok' ? (x.bici ? 'En bici' : 'Paseo') : (x.estado === 'borrado' ? 'Borrado' : (x.estado === 'coche' ? 'En coche' : 'Más de ' + (x.bici ? (D.ajustes.maxKmBici || 40) : D.ajustes.maxKmPorPaseo) + ' km'));
   FR = { x: x, capa: L.layerGroup().addTo(mapa), a: null, anda: false, todas: [pistaDe(x)].concat(y ? [pistaDe(y)] : []).filter(Boolean) };
   var tec = function (a, ic, t, cl) { return '<button data-acc="' + a + '"' + (cl ? ' class="' + cl + '"' : '') + '>' + icoT(ic) + '<span>' + t + '</span></button>'; }, ok = x.estado === 'ok';
   c.innerHTML = '<div class="frT"><span class="dot" style="background:' + p.color + '"></span><div><b>' + esc(nomC(p)) + (y ? ' <i>con ' + esc(nomC(PERROS[y.perro])) + '</i>' : '') + '</b><em>' + hora(x.inicio) + ' a ' + hora(x.fin) + ', ' + est.toLowerCase() + '</em></div>' +
-    (i >= 0 && l.length > 1 ? '<button id="frAnt" aria-label="Recorrido anterior"' + (i ? '' : ' disabled') + '>' + icoT('antes') + '</button><button id="frSig" aria-label="Recorrido siguiente"' + (i < l.length - 1 ? '' : ' disabled') + '>' + icoT('ficha') + '</button>' : '') + '<button id="frX" aria-label="Cerrar">' + icoT('x') + '</button></div>' +
+    '<button id="frX" aria-label="Cerrar">' + icoT('x') + '</button></div>' +
     '<div class="frN"><div id="frB"><b>' + fmt(x.km, 2) + '</b><span>km</span></div><div id="frC"><b>' + fmt(x.velMedia) + '</b><span>km/h de media</span></div><div id="frA"><b>' + fmt(x.velMax, 0) + '</b><span>km/h máxima</span></div></div>' +
     (rt ? '<div class="frBar">' + rt.map(function (f, k) { return f > 0.01 ? '<i style="flex:' + f.toFixed(3) + ';background:' + RITMOS[k][2] + '"></i>' : ''; }).join('') + '</div>' : '') +
     '<div class="frP"><button id="frPlay" aria-label="Ver el recorrido">' + icoT('play') + '</button><input id="frR" type="range" min="0" max="1000" value="0" aria-label="Momento del recorrido"><button id="frVel" aria-label="Rapidez">' + FR_VEL + '×</button><button id="frMas" aria-label="Opciones">' + icoT('punto') + '</button></div>' +
+    '<div class="frQ"><button class="fl" id="frAnt" aria-label="Trayecto anterior"' + (v.ant ? '' : ' disabled') + '>' + icoT('antes') + '</button><button class="q' + (ok ? ' si' : '') + '" id="frOk">🐾 Paseo</button><button class="q' + (x.estado === 'coche' ? ' si' : '') + '" id="frCoche">🚗 En coche</button><button class="fl" id="frSig" aria-label="Trayecto siguiente"' + (v.sig ? '' : ' disabled') + '>' + icoT('ficha') + '</button></div>' +
+    '<div class="frQt">' + esc(mayus(fechaCorta(x.dia))) + (v.t ? ' · ' + v.t : '') + (x.manual ? ' · corregido por ti' : '') + '</div>' +
     '<div class="frO">' + (x.manual ? tec('deshacer', 'atras', 'Deshacer') : ok ? tec('coche', 'coche', 'Fue en coche') : tec('ok', 'paseos', 'Fue un paseo')) + (x.estado !== 'borrado' ? tec('editar', 'lapiz', 'Editar') : '') + tec('foto', 'camara', 'Foto') + (ok ? tec('compartir', 'subir', 'Compartir') + tec('favorita', 'estrella', 'Favorita') + tec('gpx', 'ruta', 'GPX') : '') + (ok && paseosDiaGpx(x).length > 1 ? tec('gpxDia', 'cal', 'GPX del día') : '') + (x.editado ? tec('original', 'vuelve', 'Original') : '') + (x.estado !== 'borrado' ? tec('borrar', 'papelera', 'Borrar', 'popDel') : '') + '</div>' +
     '<div class="frI"><div>' + esc(mayus(fechaLarga(x.dia))) + (x.manual ? ', corregido por ti' : x.editado ? ', retocado por ti' : '') + '</div>' + (ok && rt ? '<div>' + rt.map(function (f, k) { return f >= 0.08 ? Math.round(f * 100) + ' % ' + RITMOS[k][1] : ''; }).filter(Boolean).join(', ') + '</div>' : '') +
     (ok && x.par && x.par.length ? '<div>' + x.par.length + (x.par.length === 1 ? ' parada' : ' paradas') + ', ' + dur(x.par.reduce(function (a, q) { return a + q[2]; }, 0)) + '</div>' : '') +
@@ -11382,7 +11404,8 @@ function fichaTrayecto(x, quieta) {
   $('frVel').onclick = function () { FR_VEL = FR_VEL === 1 ? 2 : FR_VEL === 2 ? 4 : 1; this.textContent = FR_VEL + '×'; };
   $('frMas').onclick = function () { var on = c.classList.toggle('frAbre'); this.classList.toggle('on', on); setTimeout(encuadrarFR, 30); };
   $('frX').onclick = function () { cerrarFichaR(); if (ULT_MARCO && ULT_MARCO.length) encuadrar(ULT_MARCO, [70, 40], 17); };
-  if ($('frAnt')) { $('frAnt').onclick = function () { if (i > 0) fichaTrayecto(l[i - 1]); }; $('frSig').onclick = function () { if (i < l.length - 1) fichaTrayecto(l[i + 1]); }; }
+  $('frAnt').onclick = function () { irFR(v.ant); }; $('frSig').onclick = function () { irFR(v.sig); };
+  $('frOk').onclick = function () { decirFR(x, 'ok', v); }; $('frCoche').onclick = function () { decirFR(x, 'coche', v); };
   var A = {
     editar: function () { cerrarFichaR(); editarTrayecto(x); }, foto: function () { pedirFoto('p|' + x.perro + '|' + x.inicio); }, compartir: function () { compartir(x); }, favorita: function () { cerrarFichaR(); guardarFavorita(x); },
     gpxDia: function () { var nD = nomC(p), lD = paseosDiaGpx(x); COLA.push({ tipo: 'gpxDia', nombre: 'Paseos ' + nD + ' ' + x.dia + '.gpx', titulo: 'Paseos de ' + nD + ' · ' + fechaLarga(x.dia), perro: x.perro, l: lD.map(function (y) { return { inicio: y.inicio, fin: y.fin, ruta: y.ruta, titulo: 'Paseo de ' + nD + ' · ' + hora(y.inicio) }; }) }); toast('Preparando el GPX del día (' + lD.length + ' paseos)…'); },
@@ -11593,7 +11616,7 @@ function filaPaseo(x, cont) {
     '<div class="d">Media ' + fmt(x.velMedia) + ' · máx ' + fmt(x.velMax, 0) + ' km/h' + (x.sube != null ? ' · ⛰ ↑' + x.sube + ' ↓' + x.baja + ' m' : '') + '</div>' +
     (x.estado !== 'ok' && x.motivo && !x.manual ? '<div class="d porque">Por qué: ' + esc(x.motivo.replace(/^Cerebro: /, '')) + '</div>' : '') + btn + '</div>' +
     '<div class="k">' + fmt(x.km, 2) + '<small>km</small></div>';
-  e.onclick = function () { seleccionar(x); };
+  e.onclick = function () { REV_L = cont.id === 'rev' ? dudosos().filter(conRuta).map(claveT) : null; seleccionar(x); };
   e.querySelector('.fix').onclick = function (ev) {
     ev.stopPropagation();
     marcar(x, x.manual ? null : (x.estado === 'ok' ? 'coche' : 'ok'));
@@ -14057,7 +14080,7 @@ function dudosos() {
 }
 // Repaso rápido: uno a uno, con su dibujo, y dos botones
 var REP = null;
-function abrirRepaso() { var l = dudosos(); if (!l.length) { toast('No hay nada dudoso que repasar ✅'); return; } REP = { l: l, i: 0, hechos: 0 }; $('repaso').classList.add('on'); pintarRepaso(); }
+function abrirRepaso() { var l = dudosos(); if (!l.length) { toast('No hay nada dudoso que repasar ✅'); return; } REP = { l: l, i: 0, hechos: 0, r: {} }; $('repaso').classList.add('on'); pintarRepaso(); }
 function svgRuta(r, color) {
   if (!r || r.length < 2) return '';
   var la = r.map(function (q) { return q[0]; }), lo = r.map(function (q) { return q[1]; }), mnA = Math.min.apply(null, la), mxA = Math.max.apply(null, la), mnO = Math.min.apply(null, lo), mxO = Math.max.apply(null, lo);
@@ -14098,12 +14121,13 @@ function pintarRepaso() {
   $('repasoS').innerHTML = '<div class="repD"><span><b>' + fmt(x.km, 2) + '</b> km</span><span><b>' + fmt(x.velMedia || 0, 1) + '</b> km/h media</span><span><b>' + fmt(x.velMax || 0, 0) + '</b> km/h máx.</span></div>' +
     (si ? '<div class="repM">📍 ' + esc(si.nombre) + '</div>' : '') +
     '<div class="repM">La app cree que fue ' + (x.estado === 'coche' ? '<b style="color:#A3ADB8">en coche</b>' : '<b style="color:#46D483">un paseo</b>') + (x.motivo ? ' · ' + esc(String(x.motivo).replace(/^Cerebro: /, '')) : '') + '</div>' +
-    '<div class="repB"><button class="repOk" id="repOk">🐾 Fue paseo</button><button class="repCoche" id="repCoche">🚗 Fue en coche</button></div><button class="repSalta" id="repSalta">No lo sé, saltar</button>';
+    '<div class="repB"><button class="repOk" id="repOk">🐾 Fue paseo</button><button class="repCoche" id="repCoche">🚗 Fue en coche</button></div><button class="repSalta" id="repSalta">No lo sé, saltar</button>' + (REP.i ? '<button class="repSalta" id="repAntes" style="display:block;margin:12px auto 0">‹ Volver al anterior</button>' : '');
+  if ($('repAntes')) $('repAntes').onclick = function () { REP.i--; pintarRepaso(); };
   $('repOk').onclick = function () { responderRepaso('ok'); };
   $('repCoche').onclick = function () { responderRepaso('coche'); };
   $('repSalta').onclick = function () { REP.i++; pintarRepaso(); };
 }
-function responderRepaso(estado) { var x = REP.l[REP.i]; REP.hechos++; REP.i++; marcar(x, estado, true); pintarRepaso(); }
+function responderRepaso(estado) { var x = REP.l[REP.i]; if (!REP.r[REP.i]) { REP.r[REP.i] = 1; REP.hechos++; } REP.i++; marcar(x, estado, true); pintarRepaso(); }
 function cerrarRepaso() { $('repaso').classList.remove('on'); REP = null; $('repTit').innerHTML = ''; var y = window.scrollY; todo(); window.scrollTo(0, y); }
 function notaAcierto() {
   var l = ((D.usr || {}).aciertos || []).slice(-30);
