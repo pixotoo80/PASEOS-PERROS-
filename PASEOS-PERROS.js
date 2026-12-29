@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "200"
+const VERSION_APP = "201"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -537,6 +537,96 @@ function aplicarEdic(datos, lista) {
     }
   }
   return datos
+}
+
+// ------------------------- LO MISMO EN EL iPHONE Y EN EL PC -------------------------
+// v201: «Fue en coche / Fue un paseo / Borrado» y las rutas editadas pasan de un aparato a otro por tu iCloud (nunca por GitHub: es
+// público). Cada aparato escribe SOLO su archivo en iCloud Drive › Scriptable › Cambios entre aparatos, así no hay choques, y lee los
+// de los demás. Cada cambio lleva su hora y gana el último; lo quitado se apunta con v:null para que no vuelva.
+const F_CAMB = fm.joinPath(DIR, "cambios_aparato.json")
+const midC = e => (e.inicio + e.fin) / 2
+const claveCamb = (tipo, e) => tipo + "|" + e.perro + "|" + e.inicio + "|" + e.fin
+// ¿Es el mismo trayecto? Se tapan al menos la mitad del más largo
+function mismoTrayecto(a, b) { return a.perro === b.perro && Math.min(a.fin, b.fin) - Math.max(a.inicio, b.inicio) >= 0.5 * Math.max(a.fin - a.inicio, b.fin - b.inicio, 1) }
+function cambioVale(r) {
+  if (!r || (r.tipo !== "corr" && r.tipo !== "edic") || !r.perro || !(r.fin > r.inicio) || !(r.t > 0) || r.t > Date.now() + 86400000) return false
+  if (!r.v) return true
+  if (r.v.perro !== r.perro || r.v.inicio !== r.inicio || r.v.fin !== r.fin) return false
+  return r.tipo === "corr" ? /^(ok|coche|borrado)$/.test(r.v.estado) : Array.isArray(r.v.ruta) && r.v.ruta.length > 1 && r.v.ruta.every(q => Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])) && +r.v.km >= 0
+}
+// Apunta lo que ha cambiado aquí desde la última vez, comparando con lo guardado
+function apuntarCambios() {
+  const pc = Device.model() === "PC", ahora = Date.now()
+  let E = leerJSON(F_CAMB, null); const nuevo = !E || !E.reg
+  if (nuevo) E = { yo: (pc ? "PC" : "iPhone") + "-" + Math.random().toString(36).slice(2, 8), reg: {} }
+  const antes = JSON.stringify(E), hay = {}
+  for (const [tipo, lista] of [["corr", leerCorr()], ["edic", leerEdic()]]) for (const v of lista) {
+    if (!v || !v.perro || !(v.fin > v.inicio)) continue
+    const k = claveCamb(tipo, v), r = E.reg[k]; hay[k] = 1
+    // la primera vez no se sabe cuándo se marcó: manda lo hecho a mano en el PC, luego el iPhone y luego lo que el PC copió de él
+    if (!r || !r.v || JSON.stringify(r.v) !== JSON.stringify(v)) E.reg[k] = { tipo, perro: v.perro, inicio: v.inicio, fin: v.fin, v, t: nuevo ? (pc ? (v.por === "iphone" ? 1 : 3) : 2) : ahora }
+  }
+  for (const k in E.reg) if (E.reg[k].v && !hay[k]) E.reg[k] = Object.assign({}, E.reg[k], { v: null, t: ahora })
+  if (nuevo || JSON.stringify(E) !== antes) guardarJSON(F_CAMB, E)
+  return E
+}
+// Junta lo de los otros aparatos. Devuelve null si no hay nada nuevo; si lo hay, los paseos que cambian
+function juntarCambios(E, otros) {
+  const toca = {}
+  for (const o of otros) for (const k in o.reg || {}) {
+    const x = o.reg[k]; if (!cambioVale(x) || claveCamb(x.tipo, x) !== k) continue
+    const l = E.reg[k]; if (l && l.t >= x.t) continue
+    if (JSON.stringify(l ? l.v : null) !== JSON.stringify(x.v)) toca[k] = 1
+    E.reg[k] = { tipo: x.tipo, perro: x.perro, inicio: x.inicio, fin: x.fin, v: x.v || null, t: x.t }
+  }
+  // El mismo trayecto con horas algo distintas en cada aparato: se queda lo último que se hizo
+  const vivos = Object.keys(E.reg).filter(k => E.reg[k].v)
+  for (const a of vivos) for (const b of vivos) {
+    const A = E.reg[a], B = E.reg[b]
+    if (a !== b && A.v && B.v && A.tipo === B.tipo && A.t < B.t && mismoTrayecto(A, B)) { E.reg[a] = Object.assign({}, A, { v: null, t: B.t }); toca[a] = 1 }
+  }
+  guardarJSON(F_CAMB, E)
+  if (!Object.keys(toca).length) return null
+  const pon = (tipo, lista, f) => {
+    const ks = Object.keys(toca).filter(k => E.reg[k].tipo === tipo); if (!ks.length) return
+    guardarJSON(f, lista.filter(v => !toca[claveCamb(tipo, v)]).concat(ks.map(k => E.reg[k]).filter(q => q.v).sort((p, q) => p.t - q.t || p.inicio - q.inicio).map(q => q.v)))
+  }
+  pon("corr", leerCorr(), F_CORR); pon("edic", leerEdic(), F_EDIC)
+  TROZOS_COCHE = null
+  const g = leerGuardado(); let ed = []
+  if (g) {
+    const firma = x => (x.editado || 0) + "|" + x.km + "|" + (x.ruta || []).length + "|" + JSON.stringify((x.ruta || []).slice(0, 80)), v0 = g.paseos.map(firma)
+    aplicarEdic(g); ed = g.paseos.filter((x, i) => firma(x) !== v0[i]).map(x => ({ perro: x.perro, inicio: x.inicio, ruta: x.ruta, km: x.km, editado: x.editado || 0, velMedia: x.velMedia }))
+    try { cerebro(g.paseos) } catch (e) {}
+    const c = aplicarCorr(g, leerCorr()); guardarJSON(F_ULTIMO, c); guardarResumenWidget(c)
+  }
+  return { n: Object.keys(toca).length, corr: leerCorr(), ed }
+}
+let CAMB_EN_CURSO = false
+// libre(): la pantalla dice si se puede tocar (no se cambia nada debajo de ti mientras editas); poner(): lo enseña
+async function cambiosAparatos(libre, poner) {
+  if (CAMB_EN_CURSO) return 0
+  CAMB_EN_CURSO = true
+  try {
+    const fi = FileManager.iCloud(), d = fi.joinPath(fi.documentsDirectory(), "Cambios entre aparatos")
+    if (!fi.fileExists(d)) fi.createDirectory(d, true)
+    const otros = []
+    let E = apuntarCambios(); const mio = E.yo + ".json"
+    for (const a of new Set(fi.listContents(d).map(a => a.replace(/^\.(.+)\.icloud$/, "$1")))) {
+      if (a === mio || !/^(PC|iPhone)-[a-z0-9]+\.json$/.test(a)) continue
+      const f = fi.joinPath(d, a)
+      try { await Promise.race([fi.downloadFileFromiCloud(f), esperar(15000).then(() => { throw new Error("iCloud tarda") })]); otros.push(JSON.parse(fi.readString(f)) || {}) } catch (e) { traza("Cambios de " + a + ": " + e.message) }
+    }
+    let n = 0
+    if (!libre || await libre()) {
+      E = apuntarCambios(); const c = juntarCambios(E, otros)
+      if (c) { n = c.n; traza("Del otro aparato: " + n + " cambios"); if (poner) await poner(c) }
+    } else E = apuntarCambios()
+    const txt = JSON.stringify({ v: 1, reg: E.reg }), f = fi.joinPath(d, mio)
+    let ant = null; try { if (fi.fileExists(f)) ant = fi.readString(f) } catch (e) {}
+    if (ant !== txt) fi.writeString(f, txt)
+    return n
+  } catch (e) { traza("Cambios entre aparatos: " + e.message); return 0 } finally { CAMB_EN_CURSO = false }
 }
 
 // ------------------------- TUS AJUSTES Y AVISOS -------------------------
@@ -1676,7 +1766,7 @@ function copiaVieja() { const e = leerCopia(); return !e.ok || !!e.faltan || !!e
 // Historial en iCloud: iCloud Drive › Scriptable › Copia paseos. Primero lo que no se puede volver a sacar de Tractive (cartilla,
 // ajustes, correcciones…): con eso escrito y comprobado la copia ya vale. Luego el resto, solo lo que haya cambiado, por tandas y
 // dejando respirar al panel. Las semanas ya cerradas se suben una sola vez. Si se corta a medias, sigue la próxima vez.
-const NO_COPIAR = /^(instancia|copia_estado|vivo_rastro|estado_cache)\.json$|_abierta_/
+const NO_COPIAR = /^(cambios_aparato|instancia|copia_estado|vivo_rastro|estado_cache)\.json$|_abierta_/
 let ESPEJO_EN_CURSO = false
 async function espejoICloud(o) {
   if (ESPEJO_EN_CURSO) return 0
@@ -12522,6 +12612,14 @@ function actualizar(n) {
   try { $('titulo').textContent = TITULOS[TAB] || 'Hoy'; } catch (e) {}
   var y = window.scrollY; ponerHora(); todo(); if (TAB === 'descanso') { pintarDescanso(); pintarCrudo(); } window.scrollTo(0, y);
 }
+// v201: lo cambiado en el otro aparato (iPhone o PC) se pone sin recargar; nunca mientras editas ni con algo tuyo sin guardar
+window.cambiosLibre = function () { return !EDIT && !FR && !DESHACER && !COLA.some(function (m) { return /^(corr|edicion|edicionQuitar)$/.test(m.tipo); }); };
+window.ponerCambios = function (c) {
+  CORR = c.corr.slice(); var m = {}; c.ed.forEach(function (e) { m[e.perro + '|' + e.inicio] = e; });
+  D.paseos.forEach(function (x) { var e = m[x.perro + '|' + x.inicio]; if (e) { x.ruta = e.ruta; x.km = e.km; x.velMedia = e.velMedia; if (e.editado) x.editado = 1; else delete x.editado; } });
+  aplicarCorr(); VUELTAS_C = {}; RUTAS_H = null; var y = window.scrollY; todo(); window.scrollTo(0, y);
+  toast('🔄 Puesto al día con tu otro aparato'); return 'ok';
+};
 // Con el panel abierto desde archivo, lo nuevo llega en panel_datos.js y se recarga aquí
 window.recargarDatos = function () {
   var s = document.createElement('script');
@@ -16014,6 +16112,7 @@ async function principal() {
     return
   }
 
+  if (config.runsInWidget && !VIVO_ON) { try { await Promise.race([cambiosAparatos(), esperar(6000)]) } catch (e) {} } // v201
   // Widget: usa lo guardado si es reciente; solo pregunta a Tractive si hace falta y no estamos bloqueados
   // Lee solo el resumen pequeño, y si pregunta a Tractive lo guarda: así no vuelve a preguntar en cada refresco
   if (config.runsInWidget && String(args.widgetParameter || "").toLowerCase().trim() === "tareas") {
@@ -16201,6 +16300,12 @@ async function principal() {
   }
   esperar(12000).then(() => { if (abierto && copiaVieja()) return copiarYa() }).catch(() => {})
   let sincronizando = false, pendiente = false, pendienteTodo = false, ultIntentoSync = Date.now(), recargaPendiente = false, ultPre = 0
+  let ultCamb = 0
+  function cambiosYa() {
+    if (vivo || VIVO_ON) return Promise.resolve(0)
+    ultCamb = Date.now()
+    return cambiosAparatos(async () => !hayPanel || !!(await js("typeof cambiosLibre==='function'&&cambiosLibre()")), async c => { guardado = leerGuardado() || guardado; if (hayPanel) await js("ponerCambios(" + JSON.stringify({ corr: c.corr, ed: c.ed }).replace(/</g, "\\u003c") + ")") }).catch(() => 0)
+  }
   async function sincronizar(forzar, todoHist) {
     if (sincronizando) { if (forzar) pendiente = true; return }
     if (vivo && !forzar) return
@@ -16549,6 +16654,7 @@ async function principal() {
         guardarJSON(F_EDIC, l)
         const g = leerGuardado()
         if (g) { aplicarEdic(g, l); const c = aplicarCorr(g, leerCorr()); guardarJSON(F_ULTIMO, c); guardarResumenWidget(c) }
+        cambiosYa()
         if (m.tipo === "edicionQuitar" && g) {
           // Se vuelve a pintar con el recorrido original
           if (modo === "archivo") { escribirDatosPanel(g); await js("recargarDatos()") } else await js("actualizar(" + JSON.stringify(datosPanel(g)).replace(/</g, "\\u003c") + ")")
@@ -16571,6 +16677,7 @@ async function principal() {
     }
     if (lista) {
       guardarJSON(F_CORR, lista)
+      esperar(300).then(cambiosYa).catch(() => {})
       const g = leerGuardado()
       if (g) { try { cerebro(g.paseos) } catch (e) {} const c = aplicarCorr(g, lista); guardarJSON(F_ULTIMO, c); guardarResumenWidget(c) } // así el widget también cuenta la corrección
       await js("typeof ponerApr==='function'&&ponerApr(" + JSON.stringify(aprPanel()).replace(/</g, "\\u003c") + ")")
@@ -17382,6 +17489,7 @@ async function principal() {
     if (Date.now() - ultEstado > 120000) refrescarEstado()
     if (!vivo && Date.now() - ultDirectoLeido > 60000) { ultDirectoLeido = Date.now(); leerDirectoOtro().then(o => js("typeof ponerDirectoOtro==='function'&&ponerDirectoOtro(" + JSON.stringify(o) + ")")).catch(() => {}) }
     // Con la app abierta, en cuanto acaba la espera de Tractive (o pasan 5 min) vuelve a actualizar sola, sin tocar ↻
+    if (!vivo && !sincronizando && Date.now() - ultCamb > 30000) cambiosYa()
     if (!vivo && !sincronizando && Date.now() - ultIntentoSync > 60000 && !bloqueado() && (!guardado || Date.now() - guardado.generado > (EN_MARCHA ? 2 : AJUSTES.minutosEntreSync) * 60000)) { ultIntentoSync = Date.now(); sincronizar(false) }
     // Directo: posición de cada collar cada 8 s y km/velocidad del recorrido cada 20 s (los dos collares a la vez)
     // Los 3 primeros minutos del directo, el recorrido se recoge cada 12 s (luego cada 20 s): empieza a contar antes
