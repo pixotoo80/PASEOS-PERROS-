@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "197"
+const VERSION_APP = "198"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1941,7 +1941,7 @@ function versionValida(v, inicio, fin) { const suf = sufijoBici(inicio, fin); re
 // Ahora, cuando cambian las reglas (REGLAS_RECIENTES), las últimas SEMANAS_REGLAS semanas se recalculan una vez con los
 // puntos ya guardados en el iPhone (sin pedir nada a Tractive). El historial antiguo no se toca (pantalla en negro).
 // SUBE REGLAS_RECIENTES CADA VEZ QUE CAMBIE CÓMO SE DECIDE PASEO / COCHE / KM.
-const REGLAS_RECIENTES = "197"
+const REGLAS_RECIENTES = "198"
 const SEMANAS_REGLAS = 3
 function semanaReciente(inicio) { return inicio.getTime() >= lunes(new Date()).getTime() - 7 * 86400000 * (SEMANAS_REGLAS - 1) }
 async function semanaAnalizada(tok, perro, inicio) {
@@ -2593,7 +2593,9 @@ function procesarCadena(k, tramos, maxRuta) {
       // v197: el salto con el que empieza o acaba el directo (un extremo justo antes de pulsar) a velocidad de perro (<15 km/h)
       // no es coche: Tractive suele tardar en mandar la 1.ª posición y queda una línea recta larga (Moa 29/12, 1,9 km a 10,9 km/h
       // con 2 posiciones, «Va recto y deprisa» mientras Choco paseaba en el mismo directo). Un coche al bajar va más deprisa.
-      if (manualDir && (manualDir[i] || manualDir[i + 1]) && s.coche && !s.aprendido && !s.zonaNo && s.v < 15 && !(manualBici && (manualBici[i] || manualBici[i + 1]))) { s.coche = false; s.atasco = false; s.pocos = false; tocaBici = true; return }
+      // v198: solo saltos que un perro puede hacer entre dos posiciones (≤2,5 km): sin tope, un coche llegando despacio con pocas
+      // posiciones (hasta 20 min y 5 km por debajo de 15 km/h) contaba como paseo al pulsar el directo al bajar
+      if (manualDir && (manualDir[i] || manualDir[i + 1]) && s.coche && !s.aprendido && !s.zonaNo && s.v < 15 && s.d <= 2.5 && !(manualBici && (manualBici[i] || manualBici[i + 1]))) { s.coche = false; s.atasco = false; s.pocos = false; tocaBici = true; return }
       if (manualBici && manualBici[i] && manualBici[i + 1]) {
         s.biciM = true
         if (s.coche && s.v <= A.velCocheSeguro) { s.coche = false; s.atasco = false; s.pocos = false; s.bici = true; tocaBici = true }
