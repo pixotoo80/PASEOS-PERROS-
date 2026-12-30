@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "204"
+const VERSION_APP = "205"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -11454,7 +11454,7 @@ function ponerFR(a) {
     if (o.tip) { if (ht !== o.ht && (!FR.anda || ya - o.tH > 110 || a >= M.fin)) { o.pin.setTooltipContent(ht); o.ht = ht; o.tH = ya; } } // el texto, unas 9 veces por segundo: el punto sí va en cada imagen
     else { o.tip = true; o.ht = ht; o.tH = ya; o.pin.bindTooltip(ht, { permanent: true, direction: ab ? 'bottom' : 'top', offset: ab ? [0, 13] : [0, -13], className: 'pillP boc ' + (ab ? 'bcAb' : 'bcAr') }); }
   });
-  $('frA').innerHTML = '<b>' + hora(e.t) + '</b><span>hora</span>'; $('frB').innerHTML = '<b>' + fmt(e.km, 2) + '</b><span>km</span>'; $('frC').innerHTML = '<b' + (e.v != null ? ' style="color:' + colorVel(e.v) + '"' : '') + '>' + (e.v == null ? '–' : fmt(e.v < 1 ? 0 : e.v, 1)) + '</b><span>km/h</span>';
+  $('frA').innerHTML = '<b>' + hora(e.t) + '</b><span>hora</span>'; $('frB').innerHTML = '<b>' + fmt(e.km, 2) + '</b><span>km' + (FR.x.estado === 'ok' || FR.x.estado === 'coche' ? '' : ' · ' + (FR.x.estado === 'borrado' ? 'borrado' : 'no cuentan')) + '</span>'; $('frC').innerHTML = '<b' + (e.v != null ? ' style="color:' + colorVel(e.v) + '"' : '') + '>' + (e.v == null ? '–' : fmt(e.v < 1 ? 0 : e.v, 1)) + '</b><span>km/h</span>';
   if (!FR.dedo) $('frR').value = Math.round(a / M.fin * 1000); $('frR').style.setProperty('--f', (a / M.fin * 100).toFixed(1) + '%');
 }
 function andaFR(on) {
