@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "203"
+const VERSION_APP = "204"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -11470,9 +11470,9 @@ function fichaTrayecto(x, quieta) {
   var est = x.estado === 'ok' ? (x.bici ? 'En bici' : 'Paseo') : (x.estado === 'borrado' ? 'Borrado' : (x.estado === 'coche' ? 'En coche' : 'Más de ' + (x.bici ? (D.ajustes.maxKmBici || 40) : D.ajustes.maxKmPorPaseo) + ' km'));
   FR = { x: x, capa: L.layerGroup().addTo(mapa), a: null, anda: false, todas: [pistaDe(x)].concat(y ? [pistaDe(y)] : []).filter(Boolean) };
   var tec = function (a, ic, t, cl) { return '<button data-acc="' + a + '"' + (cl ? ' class="' + cl + '"' : '') + '>' + icoT(ic) + '<span>' + t + '</span></button>'; }, ok = x.estado === 'ok';
-  c.innerHTML = '<div class="frT"><span class="dot" style="background:' + p.color + '"></span><div><b>' + esc(nomC(p)) + (y ? ' <i>con ' + esc(nomC(PERROS[y.perro])) + '</i>' : '') + '</b><em>' + (v.rev ? v.t + ' · ' + esc(parse(x.dia).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })) : esc(mayus(fechaCorta(x.dia)).replace(',', ''))) + ', ' + hora(x.inicio) + '–' + hora(x.fin) + (v.t && !v.rev ? ' · ' + v.t : '') + (ok || x.estado === 'coche' ? '' : ' · ' + est.toLowerCase()) + '</em></div>' +
+  c.innerHTML = '<div class="frT"><span class="dot" style="background:' + p.color + '"></span><div><b>' + esc(nomC(p)) + (y ? ' <i>con ' + esc(nomC(PERROS[y.perro])) + '</i>' : '') + '</b><em>' + (v.rev ? v.t + ' · ' + esc(parse(x.dia).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })) : esc(mayus(fechaCorta(x.dia)).replace(',', ''))) + ', ' + hora(x.inicio) + '–' + hora(x.fin) + (v.t && !v.rev ? ' · ' + v.t : '') + '</em></div>' +
     (x.estado !== 'borrado' ? '<button id="frEd" class="frEd" aria-label="Editar la ruta">' + icoT('lapiz') + 'Editar</button>' : '') + '<button id="frX" aria-label="Cerrar">' + icoT('x') + '</button></div>' +
-    '<div class="frN"><div id="frB"><b>' + fmt(x.km, 2) + '</b><span>km</span></div><div id="frC"><b>' + fmt(x.velMedia) + '</b><span>km/h de media</span></div><div id="frA"><b>' + fmt(x.velMax, 0) + '</b><span>km/h máxima</span></div></div>' +
+    '<div class="frN"><div id="frB"><b>' + fmt(x.km, 2) + '</b><span>km' + (ok || x.estado === 'coche' ? '' : ' · ' + (x.estado === 'borrado' ? 'borrado' : 'no cuentan')) + '</span></div><div id="frC"><b>' + fmt(x.velMedia) + '</b><span>km/h de media</span></div><div id="frA"><b>' + fmt(x.velMax, 0) + '</b><span>km/h máxima</span></div></div>' +
     (rt ? '<div class="frBar">' + rt.map(function (f, k) { return f > 0.01 ? '<i style="flex:' + f.toFixed(3) + ';background:' + RITMOS[k][2] + '"></i>' : ''; }).join('') + '</div>' : '') +
     '<div class="frP"><button id="frPlay" aria-label="Ver el recorrido">' + icoT('play') + '</button><input id="frR" type="range" min="0" max="1000" value="0" aria-label="Momento del recorrido"><button id="frVel" aria-label="Rapidez">' + FR_VEL + '×</button><button id="frMas" aria-label="Opciones">' + icoT('punto') + '</button></div>' +
     '<div class="frQ"><button class="fl" id="frAnt" aria-label="Trayecto anterior"' + (v.ant ? '' : ' disabled') + '>' + icoT('antes') + '</button><button class="q' + (ok ? ' si' : '') + '" id="frOk">🐾 Paseo' + (ok && x.manual ? ' (tú)' : '') + '</button><button class="q' + (x.estado === 'coche' ? ' si' : '') + '" id="frCoche">🚗 En coche' + (x.estado === 'coche' && x.manual ? ' (tú)' : '') + '</button><button class="fl" id="frSig" aria-label="Trayecto siguiente"' + (v.sig ? '' : ' disabled') + '>' + icoT('ficha') + '</button></div>' +
