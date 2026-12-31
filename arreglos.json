@@ -1,4 +1,5 @@
 [
+  {"fecha": "2026-12-31", "v": "206", "que": "Si Tractive pedía volver a entrar justo mientras se actualizaba, ya no sale un error al actualizar"},
   {"fecha": "2026-12-30", "v": "205", "que": "En el mapa de un trayecto, el aviso de que no cuenta (borrado o más km de la cuenta) ya no desaparece al darle al play o mover la barra"},
   {"fecha": "2026-12-30", "v": "204", "que": "En el mapa de un trayecto vuelve a verse cuándo no cuenta (borrado o más km de la cuenta): sale junto a los km en vez de cortarse"},
   {"fecha": "2026-12-30", "v": "203", "que": "En el mapa de un trayecto vuelven a verse cuál es de los del día (1/3), el contador de dudosos y si lo corregiste tú; antes se cortaban"},
@@ -37,6 +38,5 @@
   {"fecha": "2026-12-25", "v": "186", "que": "Si un sitio no se llama como lo llamáis vosotros, cámbialo en «Por la zona», botón «No se llama así», y la voz usará el tuyo"},
   {"fecha": "2026-12-25", "v": "185", "que": "Los avisos de la prensa ya no leen noticias que no van de perros (agresiones «en manada» o batidas para buscar a personas)"},
   {"fecha": "2026-12-25", "v": "184", "que": "En Más vuelve a salir lo nuevo de cada versión, siempre a la vista, con un botón para ver las anteriores"},
-  {"fecha": "2026-12-25", "v": "184", "que": "Un punto en la pestaña Más te avisa cuando hay mejoras que aún no has visto"},
-  {"fecha": "2026-12-25", "v": "183", "que": "En el directo la voz te dice por qué zona vas, al empezar y cuando cambias. Toca el nombre arriba para oírlo cuando quieras"}
+  {"fecha": "2026-12-25", "v": "184", "que": "Un punto en la pestaña Más te avisa cuando hay mejoras que aún no has visto"}
 ]

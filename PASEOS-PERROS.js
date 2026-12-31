@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "205"
+const VERSION_APP = "206"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -145,6 +145,9 @@ async function loginNuevo() {
   Keychain.set(KC + "token", JSON.stringify(t))
   return t
 }
+
+// v206: quitar el token solo si sigue guardado (dos peticiones a la vez podían borrarlo dos veces y fallar «does not exist in the keychain»)
+function borrarToken() { try { if (Keychain.contains(KC + "token")) Keychain.remove(KC + "token") } catch (e) {} }
 
 function cerrarSesion() {
   for (const k of ["email", "clave", "token"]) if (Keychain.contains(KC + k)) Keychain.remove(KC + k)
@@ -3672,7 +3675,7 @@ async function recopilarConReintento(maxSemanas, progreso, forzar) {
       datos = await recopilar(tok, maxSemanas, progreso)
     } catch (e) {
       if (!e.auth) throw e
-      Keychain.remove(KC + "token")
+      borrarToken()
       tok = await login()
       datos = await recopilar(tok, maxSemanas, progreso)
     }
@@ -16926,7 +16929,7 @@ async function principal() {
       await js("cmdRes(" + JSON.stringify([m.id, m.cmd, true, aviso]) + ")")
     } catch (e) {
       if (e.limite) anotarLimite(e)
-      if (e.auth) Keychain.remove(KC + "token")
+      if (e.auth) borrarToken()
       const txt = e.limite ? "Tractive pide esperar un poco" : (/40[04]/.test(e.message) ? "Este collar no admite esa orden" : "No se pudo: " + e.message)
       await js("cmdRes(" + JSON.stringify([m.id, m.cmd, false, txt]) + ")")
     }
@@ -17003,7 +17006,7 @@ async function principal() {
       if (emp.length && !vivo && abierto && hayPanel) await js("typeof ofrecerPaseo==='function'&&ofrecerPaseo(" + JSON.stringify(emp) + "," + (emp.dudoso ? "true" : "false") + ")")
       if (abierto && hayPanel) await js("ponerAhora(" + JSON.stringify({ t: Date.now(), collares, pets: petsHoy() }) + ")")
       if (abierto && hayPanel) await js("ponerTiempo(" + JSON.stringify(leerJSON(F_TIEMPO, null)) + ")")
-    } catch (e) { if (e.limite) anotarLimite(e); if (e.auth) Keychain.remove(KC + "token") }
+    } catch (e) { if (e.limite) anotarLimite(e); if (e.auth) borrarToken() }
     await tuUbicacion(false)
     try { await nombrarSitios() } catch (e) {}
     ultEstado = Date.now(); estadoEnCurso = false
@@ -17031,7 +17034,7 @@ async function principal() {
       }
       if (q && Array.isArray(q.latlong) && abierto) await Promise.race([js("typeof ponerSeguir==='function'&&ponerSeguir(" + JSON.stringify({ id: p.id, lat: q.latlong[0], lon: q.latlong[1], t: q.time, prec: q.pos_uncertainty }) + ")"), esperar(3000)])
       if (!ubicEnCurso) { ubicEnCurso = true; tuUbicacion(true).catch(() => {}).then(() => { ubicEnCurso = false }) }
-    } catch (e) { if (e.limite) { ultSeguir = Date.now() + 25000; if (abierto) await js("typeof seguirAviso==='function'&&seguirAviso('Tractive pide ir más despacio: espero unos segundos')") } if (e.auth) Keychain.remove(KC + "token") }
+    } catch (e) { if (e.limite) { ultSeguir = Date.now() + 25000; if (abierto) await js("typeof seguirAviso==='function'&&seguirAviso('Tractive pide ir más despacio: espero unos segundos')") } if (e.auth) borrarToken() }
     finally { seguirEnCurso = false }
   }
   let enCursoT = 0, tVuelta = 0, genVivo = 0 // v156: desde cuándo hay una recogida a medias · v157: última vuelta del bucle y nº de recogida (la que suelta el vigilante ya no pisa a la nueva)
@@ -17175,7 +17178,7 @@ async function principal() {
       if (!e.limite && !e.auth && Date.now() - SIN_RESP < 60000) diagV.sinRed = diagV.sinRed || Date.now()
       anotarError(e.limite ? "Directo · posiciones (límite de Tractive)" : "Directo · posiciones", e)
       if (e.limite) await limiteVivo(e)
-      if (e.auth) Keychain.remove(KC + "token")
+      if (e.auth) borrarToken()
     } finally { ultRapido = Date.now(); if (G === genVivo) vivoEnCurso = false; try { await mandarDiag() } catch (e) {} }
   }
   async function tickVivo(final) {
@@ -17229,7 +17232,7 @@ async function principal() {
       diagV.err = e.limite ? "Tractive pide ir más despacio" : e.auth ? "Sesión caducada, vuelvo a entrar" : "Recorrido: " + e.message
       anotarError(e.limite ? "Directo · recorrido (límite de Tractive)" : "Directo · recorrido", e)
       if (e.limite) await limiteVivo(e)
-      if (e.auth) Keychain.remove(KC + "token")
+      if (e.auth) borrarToken()
     } finally { ultVivo = Date.now(); if (G === genVivo) vivoEnCurso = false; try { await mandarDiag() } catch (e) {} }
   }
   // Si es de noche (desde 10 min antes de la puesta de sol) y estáis en directo, se encienden las luces de los collares
