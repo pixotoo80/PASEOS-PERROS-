@@ -5,14 +5,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 const yo = new URL(import.meta.url).pathname
-const CASOS = ['normal', 'bloqueado', 'corte', 'dormida', 'cortefinal', 'finrecarga', 'rafaga', 'cupo', 'solovivo', 'aprende', 'aprende2', 'reabrir', 'arranque', 'retomar']
+const CASOS = ['normal', 'bloqueado', 'corte', 'dormida', 'cortefinal', 'finrecarga', 'rafaga', 'cupo', 'solovivo', 'aprende', 'aprende2', 'reabrir', 'arranque', 'retomar', 'luces', 'luzfuera']
 if (!process.env.CASO) {
   const guion = path.resolve(process.argv[2] || path.join(path.dirname(yo), '..', 'PASEOS-PERROS.js')); let mal = 0
   for (const c of CASOS) { let t; try { t = execFileSync(process.execPath, [yo], { env: { ...process.env, CASO: c, GUION: guion }, timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim().split('\n').pop() } catch (e) { t = 'MAL ' + String(e.stdout || '').slice(-300) + String(e.stderr || e.message).slice(0, 500) } if (!/^OK/.test(t)) mal++; console.log(c.padEnd(11) + t) }
   process.exit(mal ? 1 : 0)
 }
 const CASO = process.env.CASO, MIN = 60000
-const RD = Date; let now = new RD(2026, 5, 10, 12, 0, 0).getTime(); const T0 = now
+const RD = Date; let now = new RD(2026, 5, 10, /^luces$/.test(process.env.CASO) ? 23 : 12, 0, 0).getTime(); const T0 = now
 globalThis.Date = class extends RD { constructor(...a) { if (a.length) super(...a); else super(now) } static now() { return now } }
 const q = []; let nq = 0
 const poner = (ms, f) => { const o = { t: now + ms, n: nq++, f }; q.push(o); return o }
@@ -27,7 +27,7 @@ globalThis.Notification = class { async schedule() {} static async allPending() 
 globalThis.config = { runsInApp: true }; globalThis.args = { queryParameters: {} }; globalThis.module = { filename: '/d/x.js' }
 globalThis.Location = { setAccuracyToBest() {}, setAccuracyToTenMeters() {}, setAccuracyToKilometer() {}, current: async () => { throw new Error('x') }, reverseGeocode: async () => [] }
 const nunca = new Promise(() => {}); const ini = T0 + MIN
-let cola = [{ t: ini, m: { tipo: 'vivo', on: true, inicio: CASO === 'retomar' ? ini - 600000 : ini } }], VIVO = 0, km = null, nPos = 0, ult429 = 0
+let cola = [{ t: ini, m: { tipo: 'vivo', on: true, inicio: CASO === 'retomar' ? ini - 600000 : ini } }], LED = { a: 0, b: 0 }, ledS = { a: 0, b: 0 }, ledT = 0, ledN = 0, VIVO = 0, km = null, nPos = 0, ult429 = 0
 const bloq = () => CASO === 'finrecarga' ? now > T0 + 70.05 * MIN && now < T0 + 70.7 * MIN : !/^(normal|rafaga|cupo|solovivo|aprende|aprende2|reabrir|arranque|retomar)$/.test(CASO) && now > T0 + 4 * MIN && now < T0 + 60 * MIN // finrecarga: la pantalla se recarga mientras recoge lo último tras terminar
 const corta = () => (CASO === 'corte' && now > T0 + 5 * MIN && now < T0 + 8 * MIN) || (CASO === 'cortefinal' && now > T0 + 69.5 * MIN && now < T0 + 72 * MIN) || (CASO === 'finrecarga' && now > T0 + 69.9 * MIN && now < T0 + 74 * MIN)
 const pos = t => { const s = Math.floor((t - ini) / 4000) * 4; return { time: Math.floor(ini / 1000) + s, latlong: [10 + s * 1.2 / 111195, 10], pos_uncertainty: 5, sensor_used: 'GPS' } } // recto a 1,2 m/s
@@ -36,6 +36,10 @@ const pos = t => { const s = Math.floor((t - ini) / 4000) * 4; return { time: Ma
 const REAL = /^(rafaga|cupo|solovivo|aprende|aprende2|reabrir|arranque|retomar)$/.test(CASO), vivoDe = {}, guardadas = { a: [], b: [] }, HP = []; let tPos = 0, hist0 = [], ultCorte = 0, cortes = 0, vivoT = 0
 const cortaReal = u => { while (HP.length && HP[0] < now - 60000) HP.shift(); const r = CASO === 'solovivo' ? /live_tracking\/on/.test(u) && now < T0 + 4 * MIN : /cupo|aprende2/.test(CASO) ? HP.length >= +(process.env.CUPO || (CASO === 'cupo' ? 12 : 8)) : HP.some(t => t > now - +(process.env.RAF || (CASO === 'aprende' ? 5200 : 2000))); if (r) { cortes++; ultCorte = now } else HP.push(now); return r }
 let ultC = ini; const collar = () => { for (; ultC <= now; ultC += 4000) for (const id of ['a', 'b']) { const l = guardadas[id], u = l.length ? l[l.length - 1] : null; if ((vivoDe[id] || 0) > ultC || !u || pos(ultC).time - u.time >= 190) l.push(pos(ultC)) } }
+// v208: collar de verdad: la luz se apaga sola a los 2 min. «luzfuera»: sin directo, se enciende en Llamar, app en segundo plano, y se apaga a los 40 min
+const mirarLuz = () => { for (; ledT + 1000 <= now; ledT += 1000) if (ledT > T0 + 3 * MIN && ledT < T0 + (CASO === 'luces' ? 69 : 39) * MIN) for (const k of ['a', 'b']) if (LED[k] > ledT) ledS[k]++ }
+ledT = T0
+if (CASO === 'luzfuera') cola = [['a', 1, true], ['b', 1.1, true], ['a', 40, false], ['b', 40.1, false]].map(([id, m, on]) => ({ t: T0 + m * MIN, m: { tipo: 'cmd', id, cmd: 'led', on } }))
 globalThis.WebView = class {
   loadHTML() { if (bloq()) return nunca; VIVO = 0; return Promise.resolve() } loadFile() { if (bloq()) return nunca; VIVO = 0; return Promise.resolve() } present() { return nunca }
   evaluateJavaScript(c) {
@@ -45,7 +49,7 @@ globalThis.WebView = class {
     else if (/window\.DATOS==='object'/.test(c)) r = 'si'
     else if (/reanudarVivo!=='function'/.test(c)) r = VIVO ? String(VIVO) : 'no'
     else if (/sacarCola\(\)/.test(c)) { const l = cola.filter(x => x.t <= now); cola = cola.filter(x => x.t > now); for (const x of l) VIVO = x.m.on ? x.m.inicio : 0; r = JSON.stringify(l.map(x => x.m)) }
-    else if (/document\.hidden/.test(c)) r = '0'
+    else if (/document\.hidden/.test(c)) r = CASO === 'luzfuera' && now > T0 + 2 * MIN ? '1' : '0'
     else if ((m = c.match(/reanudarVivo\((\d+)/))) { if (!VIVO) cola.push({ t: now, m: { tipo: 'vivo', on: true, inicio: +m[1] } }); VIVO = +m[1] } // como abrirVivo() del panel: pide empezar ese paseo
     if (/^ponerPos\(/.test(c) && !tPos) tPos = now
     if ((m = c.match(/^ponerVivo\((.*)\)$/s))) km = JSON.parse(m[1]).perros.map(x => x.km)
@@ -58,6 +62,7 @@ globalThis.Request = class {
   loadJSON() {
     return new Promise((ok, no) => poner(300, () => {
       if (!/tractive/.test(this.url)) return no(new Error('sin red'))
+      const lz = this.url.match(/tracker\/([ab])\/command\/led_control\/(on|off)/); if (lz) { mirarLuz(); ledN++; LED[lz[1]] = lz[2] === 'on' ? now + 2 * MIN : 0 }
       if (corta()) { ult429 = now; this.response = { statusCode: 429, headers: {} }; return ok({}) }
       if (REAL) {
         if (now >= ini) collar()
@@ -94,7 +99,7 @@ const aire = () => new Promise(r => setImmediate(r))
 for (let i = 0; i < 40; i++) await new Promise(r => setTimeout(r, 25))
 const nota = {}; let dormi = false
 const marca = (k, min) => { if (now >= T0 + min * MIN && !(k in nota)) nota[k] = { nPos, km: km && Math.min(...km) } }
-cola.push({ t: T0 + 70 * MIN, m: { tipo: 'vivo', on: false } })
+if (CASO !== 'luzfuera') cola.push({ t: T0 + 70 * MIN, m: { tipo: 'vivo', on: false } })
 while (now < T0 + 80 * MIN) {
   await aire(); await aire()
   if (!q.length) { now += 100; for (const [k, m] of [['a', 10], ['b', 59], ['c', 61], ['d', 69], ['e', 77]]) marca(k, m); continue } // cola vacía = app parada del todo
@@ -104,6 +109,10 @@ while (now < T0 + 80 * MIN) {
   marca('a', 10); marca('b', 59); marca('c', 61); marca('d', 69); marca('e', 77)
 }
 if (process.env.TABLA) process.stderr.write(F['/d/tractive_km/limites_tractive.json'] + '\n' + F['/d/tractive_km/consultas_historial.json'] + '\n' + F['/d/tractive_km/peticiones.json'] + '\n')
+if (/^luces|^luzfuera/.test(CASO)) {
+  mirarLuz(); const tot = ((CASO === 'luces' ? 69 : 39) - 3) * 60, pc = Math.round(Math.min(ledS.a, ledS.b) / tot * 100), apag = LED.a === 0 && LED.b === 0, ok = pc >= 98 && apag && ledN < 100
+  process.stdout.write((ok ? 'OK ' : 'MAL ') + 'luz encendida el ' + pc + ' % del tiempo en segundo plano · al acabar ' + (apag ? 'apagadas' : 'ENCENDIDAS') + ' · órdenes de luz: ' + ledN + (km ? ' · km ' + Math.min(...km).toFixed(2) : '') + '\n'); process.exit(ok ? 0 : 1)
+}
 const real = m => (m * MIN - MIN) / 1000 * 1.2 / 1000, k = nota.c.km || 0, fin = km ? Math.min(...km) : 0
 const durante = nota.b.nPos - nota.a.nPos, bien = k > real(61) * 0.93 && fin > real(70) * 0.95 && fin < real(70) * 1.02 && (CASO === 'dormida' || durante > 100) && nPos - nota.e.nPos <= 4 // tras terminar (fuera del directo la app solo mira la posición cada 2 min) no se vuelve a preguntar a Tractive (el paseo terminado no revive)
 if (REAL) {

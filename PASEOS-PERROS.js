@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "207"
+const VERSION_APP = "208"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -312,10 +312,11 @@ function contarPeticion(corte) {
   } catch (e) {}
 }
 function petsHoy() { try { const hoy = isoDia(new Date()); const p = PETS && PETS.dia === hoy ? PETS : leerJSON(F_PETS, null); return p && p.dia === hoy ? { n: p.n, cortes: p.cortes, ayer: p.ayer || null, lim: limites(), min: PET_T.filter(t => t > Date.now() - 60000).length } : { n: 0, cortes: 0 } } catch (e) { return null } }
-async function get(ruta, tok, prio) {
+async function get(ruta, tok, prio, sigue) { // v208: sigue() se mira al llegarle el turno: si ya no hace falta (has apagado la luz mientras esperaba), no se manda
   // Solo va por el carril rápido lo que lo pide (directo, botones, login). Antes, con el directo puesto, también se colaba
   // la descarga del historial (todas las «positions») y le quitaba los turnos al directo
-  await turno(prio || /\/command\//.test(ruta), /\/command\/(led|buzzer)/.test(ruta))
+  await turno(prio || /\/command\//.test(ruta), !sigue && /\/command\/(led|buzzer)/.test(ruta))
+  if (sigue && !sigue()) return undefined
   const req = new Request(API + ruta)
   req.headers = { "X-Tractive-Client": CLIENTE, "Authorization": "Bearer " + tok.access_token }
   req.timeoutInterval = 30 // si Tractive no contesta en 30 s, se corta en vez de quedarse colgado
@@ -15555,7 +15556,12 @@ let ACT_P = null
 // v74: estado de las luces de cada collar (Tractive no dice si están encendidas): así el botón sabe si apagar o encender
 const F_LUCES = fm.joinPath(DIR, "luces.json")
 function lucesLeer() { const o = leerJSON(F_LUCES, {}) || {}; for (const k of Object.keys(o)) if (Date.now() - (o[k].t || 0) > 6 * 3600000) delete o[k]; return o }
-function lucesPoner(id, on, manual) { const o = lucesLeer(); o[id] = { on: !!on, t: Date.now(), manual: manual ? 1 : 0 }; guardarJSON(F_LUCES, o) }
+// v208: el collar apaga la luz él solo a los pocos minutos. Se apunta cuándo toca repetir la orden (prox), cuándo se mandó la última (u)
+// y qué apertura de la app la encendió (s): al abrirla horas después no se vuelve a encender nada sin pedirlo.
+const LUZ_CADA = 110000, LUZ_SUELTA = 3600000 // cada cuánto se repite si Tractive no dice cuánto dura, y tope fuera del paseo
+function luzCada(r) { const n = r && (+r.remaining > 0 ? +r.remaining : +r.timeout); return n > 0 ? Math.min(600000, Math.max(60000, n * 800)) : LUZ_CADA }
+function lucesPoner(id, on, manual, r, sinResp) { const o = lucesLeer(), a = Date.now(); o[id] = { on: !!on, t: a, manual: manual ? 1 : 0, s: INSTANCIA, u: a, prox: a + (sinResp ? 15000 : luzCada(r)) }; guardarJSON(F_LUCES, o) }
+function lucesParaPanel() { const o = lucesLeer(); for (const k of Object.keys(o)) if (Date.now() - (o[k].u || o[k].t) > LUZ_SUELTA) o[k].on = false; return o }
 const F_YO = fm.joinPath(DIR, "yo.json") // v70: tu última ubicación (para el tiempo y el radar al abrir)
 let FIRMA_PANEL = ""
 const GH_RAW = "https://raw.githubusercontent.com/pixotoo80/PASEOS-PERROS-/main/"
@@ -16265,7 +16271,7 @@ async function principal() {
     traza("Cargando el panel…")
     modo = await cargarPanel(wv, guardado, libs, BASE)
     hayPanel = true
-    try { const L0 = lucesLeer(); if (Object.keys(L0).length) Timer.schedule(2000, false, () => { js("typeof ponerLuces==='function'&&ponerLuces(" + JSON.stringify(L0) + ")") }) } catch (e) {}
+    try { const L0 = lucesParaPanel(); if (Object.keys(L0).length) Timer.schedule(2000, false, () => { js("typeof ponerLuces==='function'&&ponerLuces(" + JSON.stringify(L0) + ")") }) } catch (e) {}
     try { const y0 = leerJSON(F_YO, null); if (y0 && Date.now() - y0.t < 7 * 86400000) Timer.schedule(2500, false, () => { js("typeof yoGuardado==='function'&&yoGuardado(" + JSON.stringify(y0) + ")") }) } catch (e) {}
     try { FIRMA_PANEL = guardado.paseos.length + "|" + guardado.dias.length + "|" + (guardado.paseos.length ? guardado.paseos[guardado.paseos.length - 1].fin + "|" + guardado.paseos.filter(x => x.estado === "ok").length : "") + "|" + (guardado.salud ? JSON.stringify(guardado.salud).length : 0) + "|" + JSON.stringify(guardado.tendencias || []).length + "|" + (guardado.correcciones || []).length } catch (e) {}
     traza("Panel cargado (" + modo + ")" + (modo === "archivo" ? " · datos " + Math.round(fm.fileSize(F_PDATOS)) + " KB" : ""))
@@ -16906,6 +16912,7 @@ async function principal() {
     const que = m.cmd === "led" ? "la luz" : "el sonido"
     const seguro = async (ruta, tk) => { try { return await get(ruta, tk, true) } catch (e) { if (e.auth || e.limite) throw e; return null } }
     PAUSA_CMD = Date.now() + 20000
+    if (m.cmd === "led") luzOrden[m.id] = (luzOrden[m.id] || 0) + 1 // v208: mientras tu orden está en camino no se repite la anterior
     try {
       const tk = await login()
       let aviso = ""
@@ -16925,8 +16932,11 @@ async function principal() {
       }
       // v74: con prioridad y, si Tractive pide esperar, se reintenta (antes la luz se quedaba encendida si fallaba el «apagar»)
       let r = null
+      const tOrden = Date.now()
       for (let i = 0; i < 3; i++) { try { r = await get("/tracker/" + m.id + "/command/" + ruta + "/" + (m.on ? "on" : "off"), tk, true); break } catch (e) { if (!e.limite || i === 2) throw e; const sg = Math.min(30, Math.max((i + 1) * 8, e.espera || 0)); PAUSA_CMD = Date.now() + sg * 1000 + 15000; await js("toast(" + JSON.stringify("💡 Tractive va con retraso: lo intento otra vez en " + sg + " s, no hace falta volver a pulsar") + ")"); await esperar(sg * 1000) } }
-      if (m.cmd === "led") lucesPoner(m.id, m.on, true)
+      const sinResp = r == null && SIN_RESP >= tOrden
+      if (m.cmd === "led") lucesPoner(m.id, m.on, true, r, sinResp)
+      if (m.cmd === "led" && m.on && sinResp && !aviso) aviso = "Tractive no contesta: vuelvo a mandar la luz de " + nomBonito(nombre) + " en unos segundos"
       const pendiente = r && (r.pending === true || /PENDING/i.test(String(r.state || r.status || "")))
       if (!aviso && pendiente) aviso = (VIVO_ON ? "Orden enviada a " + nomBonito(nombre) + " · tarda unos segundos en llegar al collar" : "Orden enviada · el collar de " + nomBonito(nombre) + " la hará cuando se conecte") // v79
       await js("cmdRes(" + JSON.stringify([m.id, m.cmd, true, aviso]) + ")")
@@ -16935,7 +16945,43 @@ async function principal() {
       if (e.auth) borrarToken()
       const txt = e.limite ? "Tractive pide esperar un poco" : (/40[04]/.test(e.message) ? "Este collar no admite esa orden" : "No se pudo: " + e.message)
       await js("cmdRes(" + JSON.stringify([m.id, m.cmd, false, txt]) + ")")
-    }
+    } finally { if (m.cmd === "led") luzOrden[m.id] = Math.max(0, (luzOrden[m.id] || 1) - 1) }
+  }
+  // v208: «en segundo plano se apagan las luces» (usuario, 31/12). El collar las apaga solo a los pocos minutos y la app
+  // mandaba la orden una única vez. Ahora se repite antes de que se apaguen, desde el motor (no depende de la pantalla):
+  // en el paseo, mientras dure; fuera del paseo, una hora como mucho desde que la encendiste.
+  const luzOrden = {}
+  let luzCurso = 0
+  function luzToca(id) {
+    const x = lucesLeer()[id]
+    if (!x || !x.on || luzOrden[id]) return null
+    if (vivo) return !vivo.terminando && (x.s === INSTANCIA || x.t >= vivo.inicio) ? x : null
+    return !VIVO_ON && x.s === INSTANCIA && Date.now() - x.t < LUZ_SUELTA ? x : null
+  }
+  function lucesActivas() { try { return Object.keys(lucesLeer()).some(id => luzToca(id)) } catch (e) { return false } }
+  async function mantenerLuces() {
+    if (luzCurso && Date.now() - luzCurso < 90000) return
+    if (Date.now() < pausaVivo || (vivo && vivo.tras429)) return // si Tractive está cortando, primero sale del corte el directo
+    const ids = Object.keys(lucesLeer()).filter(id => { const x = luzToca(id); return x && Date.now() >= (x.prox || 0) })
+    if (!ids.length) return
+    const yoT = luzCurso = Date.now()
+    const apunta = (id, c) => { const o = lucesLeer(); if (o[id] && o[id].on) { Object.assign(o[id], c); guardarJSON(F_LUCES, o) } }
+    try {
+      const tk = await login()
+      for (const id of ids) {
+        const t0 = Date.now(); let r
+        try { r = await get("/tracker/" + id + "/command/led_control/on", tk, true, () => !!luzToca(id) && luzCurso === yoT) }
+        catch (e) { if (e.auth || e.limite) throw e; apunta(id, { prox: Date.now() + 30000 }); continue }
+        if (r === undefined) continue
+        if (r == null && SIN_RESP >= t0) apunta(id, { prox: Date.now() + 15000 }) // sin cobertura: otra vez enseguida
+        else apunta(id, { u: Date.now(), prox: Date.now() + luzCada(r) })
+      }
+    } catch (e) {
+      for (const id of ids) apunta(id, { prox: Date.now() + (e.limite ? 45000 : 20000) })
+      if (e.auth) borrarToken()
+      if (e.limite) { if (vivo) await limiteVivo(e); else anotarLimite(e) }
+      else if (!e.auth) traza("Luces: " + e.message)
+    } finally { if (luzCurso === yoT) luzCurso = 0 }
   }
 
   // Tu ubicación del iPhone: SOLO para verte en el mapa respecto a los perros. No entra en ningún dato de los collares.
@@ -17248,9 +17294,10 @@ async function principal() {
     vivo.luz = true
     const tk = await login(), lista = await perrosCache(tk)
     let ok = 0
-    await Promise.all(lista.map(async p => { try { await get("/tracker/" + p.id + "/command/led_control/on", tk, true); ok++; lucesPoner(p.id, true, false) } catch (e) {} }))
+    // v208: si a uno de los dos no le llegó (corte o sin cobertura), queda apuntado y mantenerLuces lo repite (antes se quedaba a oscuras todo el paseo)
+    await Promise.all(lista.map(async p => { const t0 = Date.now(); try { const r = await get("/tracker/" + p.id + "/command/led_control/on", tk, true), mal = r == null && SIN_RESP >= t0; if (!mal) ok++; if (vivo && !vivo.terminando) lucesPoner(p.id, true, false, r, mal) } catch (e) { if (vivo && !vivo.terminando) lucesPoner(p.id, true, false, null, true) } }))
     if (ok) await js("typeof luzAutoOn==='function'&&luzAutoOn()")
-    else vivo.luz = false // si no se pudo, se vuelve a intentar en la siguiente recogida
+    else if (vivo) vivo.luz = false // si no se pudo, se vuelve a intentar en la siguiente recogida
   }
   // v118: «cuando terminó el paseo en directo no habla nadie». Antes la voz final dependía de la pantalla: un «Paseo
   // terminado» al pulsar y, si los datos finales llegaban en menos de 90 s, otro «Resumen» que pisaba al primero.
@@ -17353,7 +17400,7 @@ async function principal() {
             await sincCompartido([{ t: Date.now(), por: u0.yoNombre, txt: u0.yoNombre + " ha terminado el paseo", det: res.join(" · ") || "Paseo terminado" }])
             await js("ponerUsr(" + JSON.stringify(leerUsr()).replace(/</g, "\u003c") + ")")
           }
-        } catch (e) {} { const Lz = lucesLeer(); const enc = lista.filter(p => (Lz[p.id] && Lz[p.id].on) || vivo.luz); for (let i = 0; i < 3 && enc.length; i++) { const res = await Promise.all(enc.map(p => get("/tracker/" + p.id + "/command/led_control/off", tk, true).then(() => { lucesPoner(p.id, false, false); return p.id }).catch(() => null))); for (const id of res) if (id) enc.splice(enc.findIndex(p => p.id === id), 1); if (enc.length) await esperar(10000) } if (enc.length) await js("toast(" + JSON.stringify("💡 No pude apagar la luz de " + enc.map(p => nomBonito(p.nombre)).join(" y ") + ": apágala en Llamar") + ")") } vivo = null; VIVO_ON = false; pausaVivo = 0; fallosVivo = 0; cerrarMarcaVivo(); await vivoComando(tk, lista, false)
+        } catch (e) {} { const Lz = lucesLeer(); const enc = lista.filter(p => (Lz[p.id] && Lz[p.id].on) || vivo.luz); for (const k of Object.keys(Lz)) Lz[k].s = ""; guardarJSON(F_LUCES, Lz) /* v208: al terminar ya no se repite la orden: si no se pudiera apagar, el collar se apaga solo */; for (let i = 0; i < 3 && enc.length; i++) { const res = await Promise.all(enc.map(p => get("/tracker/" + p.id + "/command/led_control/off", tk, true).then(() => { lucesPoner(p.id, false, false); return p.id }).catch(() => null))); for (const id of res) if (id) enc.splice(enc.findIndex(p => p.id === id), 1); if (enc.length) await esperar(10000) } if (enc.length) await js("toast(" + JSON.stringify("💡 No pude apagar la luz de " + enc.map(p => nomBonito(p.nombre)).join(" y ") + ": apágala en Llamar") + ")") } vivo = null; VIVO_ON = false; pausaVivo = 0; fallosVivo = 0; cerrarMarcaVivo(); await vivoComando(tk, lista, false)
         if (recargaPendiente && guardado && abierto && modo === "archivo") { recargaPendiente = false; try { escribirDatosPanel(guardado); await js("recargarDatos()") } catch (e) {} }
         if (abierto) esperar(5000).then(() => { if (abierto && !vivo) sincronizar(true) })
         // v119: los collares a veces suben con retraso posiciones que guardaron sin cobertura: otra recogida a los 10 min
@@ -17433,8 +17480,18 @@ async function principal() {
     else if (Date.now() - ultVivo > 6000) tickVivo().catch(() => {})
     else if (tocaR) rapidoVivo().catch(() => {})
   }
+  let luzUbic = 0, luzAntes = false
+  function lucesCaducadas() { const o = lucesLeer(); for (const k of Object.keys(o)) if (o[k].on && Date.now() - o[k].t >= LUZ_SUELTA) o[k].on = false; return o }
   async function motorDirecto() {
-    while (abierto) { await esperar(1000); if (!abierto) return; try { pasoDirecto() } catch (e) { anotarError("Directo · motor", e) } }
+    while (abierto) { await esperar(1000); if (!abierto) return; try { pasoDirecto() } catch (e) { anotarError("Directo · motor", e) }
+      try { // v208: las luces van aquí para que no dependan de la pantalla
+        mantenerLuces().catch(() => {})
+        const lz = !vivo && lucesActivas()
+        if (lz && tOculta && !ubicEnCurso && Date.now() - luzUbic > 5000) { luzUbic = Date.now(); ubicEnCurso = true; tuUbicacion(false).catch(() => {}).then(() => { ubicEnCurso = false }) } // como en el directo: pedir la ubicación ayuda a que iOS no duerma la app
+        if (luzAntes && !lz && !vivo && abierto && hayPanel) js("typeof ponerLuces==='function'&&ponerLuces(" + JSON.stringify(lucesCaducadas()) + ")")
+        luzAntes = lz
+      } catch (e) {}
+    }
   }
   // v158: que la pantalla y el script estén siempre en el mismo paseo (tras recargarse la pantalla podía quedar uno con directo y el otro sin él)
   let ultEnlace = 0, malEnlace = 0
@@ -17474,7 +17531,7 @@ async function principal() {
       if (oc === "0") tOculta = 0
       else {
         if (!tOculta) tOculta = Date.now()
-        if (Date.now() - tOculta > 60000) { traza("Un minuto en segundo plano: la app se cierra sola"); cierreFondo = true; abierto = false; PANEL_CERRADO = true; break }
+        if (Date.now() - tOculta > 60000 && !lucesActivas()) { /* v208: con una luz encendida la app no se cierra sola */ traza("Un minuto en segundo plano: la app se cierra sola"); cierreFondo = true; abierto = false; PANEL_CERRADO = true; break }
         if (oc === "1") continue // oculta de verdad: no se comprueba la pantalla (si no, se recargaba sin motivo)
       }
     }
