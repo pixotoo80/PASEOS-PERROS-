@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "206"
+const VERSION_APP = "207"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -1989,7 +1989,7 @@ function rangosDirecto() {
   let extra = []
   try { extra = (leerJSON(F_DIRECTOS, []) || []).filter(d => d && d.ini > 0 && d.fin > d.ini).map(d => [d.ini, d.fin]) } catch (e) {}
   return juntarDirectos(u.directos, extra).filter(r => Array.isArray(r) && r[0] > 0)
-    .map(r => [r[0], Math.min(r[1] || ahora, r[0] + maxMs)]).filter(r => r[1] > r[0])
+    .map(r => [r[0], Math.min(r[1] || ahora + 120000, r[0] + maxMs)]).filter(r => r[1] > r[0]) // v207: el directo abierto llega 2 min más allá de ahora: la caché dura 15 s y las últimas posiciones quedaban fuera (un perro corriendo salía «coche» al final y el directo daba 0,00 km)
 }
 function enDirecto(t) { const ms = t * 1000; for (const r of RANGOS_DIR) if (ms >= r[0] && ms <= r[1]) return true; return false }
 let CACHE_DIR = null
@@ -3459,6 +3459,8 @@ async function vivoDatos(tok, lista, inicio, rastro, sinPedir, pausas, hasta) {
     maxO = velSostenida(pasosO) // v125: antes un solo paso de 5 s ya daba la punta
     const hayCoche = todos.some(t => t.estado === "coche")
     if (!hayCoche && kmO > km) { km = kmO; mov = movO }
+    // v207: para el aviso «a cero»: qué decidió el análisis (solo estados, km y motivos; nunca ubicaciones)
+    const resumenTr = todos.map(t => t.estado + " " + (+t.km).toFixed(2) + " km" + (t.motivo ? " (" + t.motivo + ")" : "")).slice(0, 6).join("; ") + " · cuentakm " + kmO.toFixed(2) + " km"
     let velAct = null
     if (pts.length >= 2) {
       const a = pts[pts.length - 2], b = pts[pts.length - 1], dt = b.time - a.time
@@ -3475,6 +3477,7 @@ async function vivoDatos(tok, lista, inicio, rastro, sinPedir, pausas, hasta) {
       velMax: Math.max(ok.reduce((m, t) => Math.max(m, t.velMax), 0), hayCoche ? 0 : maxO), velAct,
       ruta: pts.length ? reducirRuta(pts, 800) : [], ultimo: u ? { lat: u.latlong[0], lon: u.latlong[1], t: u.time, alt: altDe(u) } : null, n: pts.length
     })
+    Object.defineProperty(res[res.length - 1], "tr", { value: resumenTr, enumerable: false }) // fuera de JSON (no va a la pantalla ni a vivo.json)
   }
   return res
 }
@@ -17314,7 +17317,7 @@ async function principal() {
       const r = V.rastro[p.id] || [], sen = {}; for (const q of r) { const k = q.sensor_used || "GPS"; sen[k] = (sen[k] || 0) + 1 }
       const hace = t => t ? Math.round((Date.now() / 1000 - t) / 60) + " min" : "nunca"
       partes.push(nomBonito(p.nombre) + ": " + r.length + " posiciones (" + (Object.keys(sen).map(k => k + " " + sen[k]).join(", ") || "ninguna") + "), última hace " + hace(r.length ? r[r.length - 1].time : 0) +
-        ", collar conectó hace " + hace(h && h.time) + ", modo en vivo " + (LIVE_T[p.id] ? "hace " + Math.round((Date.now() - LIVE_T[p.id]) / 60000) + " min" : "SIN PONER") + ", batería " + (h && h.battery_level != null ? h.battery_level + " %" : "?") + (h && h.power_saving_zone_id ? ", en ahorro" : "") + (d.fallos[p.id] ? ", recorrido sin bajar" : "") + extensionCero(r))
+        ", collar conectó hace " + hace(h && h.time) + ", modo en vivo " + (LIVE_T[p.id] ? "hace " + Math.round((Date.now() - LIVE_T[p.id]) / 60000) + " min" : "SIN PONER") + ", batería " + (h && h.battery_level != null ? h.battery_level + " %" : "?") + (h && h.power_saving_zone_id ? ", en ahorro" : "") + (d.fallos[p.id] ? ", recorrido sin bajar" : "") + extensionCero(r) + (x.tr ? ", análisis: " + x.tr : ""))
     }
     // v196: km de los que sí suman, para saber si el otro avanzaba de verdad (sin ubicaciones)
     const otros = d.filter(x => (x.km || 0) >= 0.05).map(x => { const p = lista.find(q => q.id === x.id); return (p ? nomBonito(p.nombre) : "?") + " " + (+x.km).toFixed(2) + " km" })
@@ -17332,7 +17335,7 @@ async function principal() {
     if (!on) { if (vivo) { vivo.terminando = true; vivo.finT = vivo.finT || Date.now(); FIN_VIVOS.add(vivo.inicio) } cerrarMarcaVivo(); try { marcarDirecto(false) } catch (e) {} borrarCacheAbierta(); quitarAvisos(["guardiaVivo"]).catch(() => {}) } // v121: desde ya no empieza ninguna recogida nueva (las que van a medias se esperan)
     // v130: el rato del directo se cierra ya al tocar «terminar» (antes, solo tras la última recogida: si cerrabas la app justo después, quedaba abierto 6 h y los viajes de después se calculaban con las reglas del directo)
     try {
-      if (on && !vivo) { vivo = vivoNuevo(inicio); vivo.ultPedido = Date.now() - (vivo.reabierto ? 30000 : 15000) /* v169: recién empezado no hay recorrido que bajar: primero la posición de cada uno · v171: al retomar un paseo también; el recorrido de lo andado, medio minuto después */; diagV.pos = {}; diagV.n = {}; diagV.err = ""; diagV.tPos = 0; diagV.tDatos = 0; diagV.sinRed = 0; VIVO_ON = true; ultRapido = 0; ultVivo = Date.now() - 10000 }
+      if (on && !vivo) { vivo = vivoNuevo(inicio); vivo.ultPedido = Date.now() - (vivo.reabierto ? 30000 : 15000) /* v169: recién empezado no hay recorrido que bajar: primero la posición de cada uno · v171: al retomar un paseo también; el recorrido de lo andado, medio minuto después */; diagV.pos = {}; diagV.n = {}; diagV.err = ""; diagV.tPos = 0; diagV.tDatos = 0; diagV.sinRed = 0; VIVO_ON = true; ultRapido = 0; ultVivo = Date.now() - 10000; try { marcarDirecto(true, vivo.inicio) } catch (e) {} } // v207: el rato del directo se apunta ya, antes de hablar con Tractive: si al empezar fallaba la entrada («Sesión caducada»), no se apuntaba nunca y el perro que corría salía «coche» con 0,00 km (Moa, 31/12)
       const tk = await login(), lista = await perrosCache(tk)
       if (on) {
         if (!inicio || Date.now() - inicio < 120000) { try { const u0 = leerUsr(); if (u0.yoNombre) sincCompartido([{ t: Date.now(), por: u0.yoNombre, txt: u0.yoNombre + " ha empezado un paseo con " + lista.map(p => p.nombre.charAt(0) + p.nombre.slice(1).toLowerCase()).join(" y "), det: "Está en directo ahora mismo" }]).catch(() => {}) } catch (e) {} }
