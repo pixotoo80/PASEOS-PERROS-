@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "209"
+const VERSION_APP = "210"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -11453,7 +11453,7 @@ function trasDecirFR(x, v, txt) {
 function salirFR(v) { mapaGrande(false); if (v.rev && REV_TAB && REV_TAB !== TAB) irTab(REV_TAB); REV_L = null; }
 function finFR(v, txt) { // última ruta: se ve que está guardada y se cierra con un botón
   var c = $('fichaR'); if (!c || !FR) return; if (FR.anda) andaFR(false); c.classList.remove('frAbre');
-  var falta = v.rev ? REV_L.filter(function (k) { var y = D.paseos.find(function (z) { return claveT(z) === k; }); return y && !y.manual && y.estado !== 'borrado'; }) : [], n = falta.length;
+  var falta = v.rev && REV_L ? REV_L.filter(function (k) { var y = D.paseos.find(function (z) { return claveT(z) === k; }); return y && !y.manual && y.estado !== 'borrado'; }) : [], n = falta.length;
   Array.prototype.forEach.call(c.querySelectorAll('.frN,.frP,.frQ,#frEd'), function (e) { e.style.display = 'none'; });
   var d = document.createElement('div'); d.className = 'frFin';
   d.innerHTML = '<b>' + (txt ? txt + ' ✓' : n ? 'Era la última' : 'Era la última ✓') + '</b><span>' + (n ? (n === 1 ? 'Te queda 1 ruta' : 'Te quedan ' + n + ' rutas') + ' sin decir.' : v.rev ? 'Repaso terminado, no queda ninguna.' : 'No hay más rutas después de esta.') + '</span><div>' +
@@ -16950,7 +16950,7 @@ async function principal() {
       let aviso = ""
       if (m.on && !VIVO_ON) { // v80: en el directo ya se sabe que los collares están conectados: no se gastan dos preguntas antes de la orden
         // Antes de mandar la orden se mira si el collar puede recibirla: Tractive responde «OK» aunque el collar no se entere
-        const ec = (leerJSON(F_ESTC, {}) || {})[m.id], fresco = ec && ec.h && Date.now() - ec.t < 600000 // v209: con el estado de hace poco no se gastan dos preguntas y la orden sale antes
+        const ec = (leerJSON(F_ESTC, {}) || {})[m.id], fresco = ec && ec.h && Date.now() - ec.t < 600000 && !ec.h.power_saving_zone_id && !(ec.d && ec.d.state && /SHUTDOWN/.test(ec.d.state)) // v209: con el estado de hace poco no se gastan dos preguntas y la orden sale antes. v210: pero si lo guardado dice «en casa (ahorro)» o «apagado» se pregunta de nuevo antes de negarse (al salir de casa a encender la luz, lo guardado era de antes de salir y no se mandaba)
         const d = fresco ? ec.d : await seguro("/tracker/" + m.id, tk)
         const h = fresco ? ec.h : await seguro("/device_hw_report/" + m.id, tk)
         const caps = d && Array.isArray(d.capabilities) ? d.capabilities.map(String) : null

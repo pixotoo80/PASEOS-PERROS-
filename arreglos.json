@@ -1,4 +1,5 @@
 [
+  {"fecha": "2027-01-01", "v": "210", "que": "Al salir de casa y encender la luz del collar, la app ya no se niega diciendo que sigue en casa: lo vuelve a mirar antes"},
   {"fecha": "2027-01-01", "v": "209", "que": "Repasando rutas en el mapa, al decir paseo o coche en la última se ve que queda guardada y sale un botón para cerrar (y te dice si te has saltado alguna)"},
   {"fecha": "2027-01-01", "v": "209", "que": "Ninguna pregunta a Tractive sale a menos de 4 segundos de la anterior ni pasan de 12 por minuto, tampoco al encender la luz o el pitido; y en Más se lee claro cuántas se hicieron y cuántas rechazó"},
   {"fecha": "2026-12-31", "v": "208", "que": "Las luces de los collares ya no se apagan con la app en segundo plano: se mantienen durante todo el paseo o, fuera del paseo, hasta una hora"},
@@ -37,6 +38,5 @@
   {"fecha": "2026-12-25", "v": "188", "que": "Tocar la cruz de arriba no hacía nada porque la barra de la X se quedaba con el toque: ahora se toca la bandera"},
   {"fecha": "2026-12-25", "v": "187", "que": "Mapa nuevo del Instituto Geográfico Nacional en el directo y en las consultas: pistas, senderos, curvas de nivel, bosques, casas y nombres. De noche, el mismo en oscuro"},
   {"fecha": "2026-12-25", "v": "187", "que": "La vista de satélite usa las fotos aéreas del IGN, con más detalle"},
-  {"fecha": "2026-12-25", "v": "187", "que": "El bocadillo de cada perro en el mapa enseña siempre sus km y su velocidad en grande"},
-  {"fecha": "2026-12-25", "v": "186", "que": "El nombre de la zona sale ahora del callejero oficial (Instituto Geográfico Nacional): ya no confunde un lado de la ría con el otro ni te pone en el municipio de al lado"}
+  {"fecha": "2026-12-25", "v": "187", "que": "El bocadillo de cada perro en el mapa enseña siempre sus km y su velocidad en grande"}
 ]
