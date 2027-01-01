@@ -548,6 +548,27 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       nuevaCapa = N0; VIVO = V0; COLA.length = 0; document.getElementById('vivo').classList.remove('on'); D.paseos = D.paseos.filter(x => !x.vivo); if (g0) localStorage.setItem('capaMapa4', g0); else localStorage.removeItem('capaMapa4'); irTab('hoy'); return f.join(', ') || 'ok'
     })
     if (capOk !== 'ok') mal('cambiar el mapa: ' + capOk); else bien('el mapa se cambia antes y durante el paseo, y se recuerda (v189)')
+    // v211: «me falta el principio»: los km del cuentakilómetros, por el camino de otros paseos, a los dos perros
+    const atOk = await p.evaluate(async () => {
+      const f = [], esp = ms => new Promise(r => setTimeout(r, ms)), a = D.perros[0].id, b = D.perros[1].id, dia = iso(HOY), t0 = Date.now() / 1000 - 90000, P0 = D.paseos, C0 = COLA.slice()
+      const g = (i, lo) => [+(43.5 + i * 0.0002).toFixed(6), lo || -3.3] // ~22 m por punto hacia el norte
+      const rec = (i, j, lo) => { const r = []; for (let k = i; i < j ? k <= j : k >= j; k += i < j ? 1 : -1) r.push(g(k, lo)); return r }
+      const T = (o) => Object.assign({ perro: a, dia, inicio: t0, fin: t0 + 1200, km: 2, velMedia: 8, velMax: 15, mov: 900, estado: 'ok' }, o)
+      const x = T({ ruta: rec(100, 190) }), y = T({ perro: b, inicio: t0 + 40, km: 1.9, ruta: rec(101, 190) }), v1 = T({ inicio: t0 - 864e3, fin: t0 - 863e3, ruta: rec(20, 190) }), v2 = T({ perro: b, inicio: t0 - 1728e3, fin: t0 - 1727e3, ruta: rec(10, 180) })
+      const inv = T({ inicio: t0 - 2592e3, fin: t0 - 2591e3, ruta: rec(190, 30) }), cruza = T({ inicio: t0 - 3e6, fin: t0 - 2.99e6, ruta: Array.from({ length: 60 }, (_, k) => [43.52, -3.31 + k * 0.0004]) })
+      D.paseos = [x, y, v1, v2, inv, cruza]; COLA.length = 0; irTab('rutas'); mapaGrande(true); await esp(200); editarTrayecto(x, false); document.getElementById('edAtras').click()
+      let L = kmDe(EDIT.cam.l); if (Math.abs(L - 1) > 0.02) f.push('1 km dibuja ' + L.toFixed(3)); if (EDIT.cam.l[EDIT.cam.l.length - 1][0] > 43.512) f.push('no va hacia atrás'); if (EDIT.cam.n < 2) f.push('no junta los paseos iguales: ' + EDIT.cam.n)
+      const n = document.getElementById('atN'); n.value = '1,3'; n.oninput(); await esp(600); if (Math.abs(kmDe(EDIT.cam.l) - 1.3) > 0.02) f.push('1,3 km dibuja ' + kmDe(EDIT.cam.l).toFixed(3)); if (document.getElementById('edKmN').textContent !== '3,30 km') f.push('total: ' + document.getElementById('edKmN').textContent)
+      window.ALTO_AT = document.getElementById('editForm').offsetHeight; { const q = document.getElementById('atSi').getBoundingClientRect(), w = document.getElementById('editForm').getBoundingClientRect(); if (q.bottom > w.bottom + 1 || q.height < 30) f.push('Guardar no se ve entero') } document.getElementById('atSi').click()
+      const e = COLA.filter(m => m.tipo === 'edicion').map(m => m.ed); if (e.length !== 2) f.push('no se guarda a los dos: ' + e.length); else { if (Math.abs(e.find(z => z.perro === a).km - 3.3) > 0.005 || Math.abs(e.find(z => z.perro === b).km - 3.2) > 0.005) f.push('km guardados ' + e.map(z => z.km)); if (e.some(z => z.mas !== 1.3)) f.push('sin «mas»'); if (e.some(z => z.ruta[0][0] > 43.51)) f.push('la ruta no empieza antes') }
+      if (Math.abs(x.velMedia - 8) > 0.05) f.push('cambia la velocidad media: ' + x.velMedia); if (EDIT) f.push('no sale del editor')
+      // sin camino conocido: a toques y solo los km; y el trayecto de justo antes
+      const z = T({ km: 1, ruta: rec(100, 145, -4.4) }), pre = T({ inicio: t0 - 400, fin: t0 - 60, km: 0.9, estado: 'coche', ruta: rec(60, 99, -4.4) }); D.paseos = [z, pre, v1]; COLA.length = 0; editarTrayecto(z, false); document.getElementById('edAtras').click()
+      if (EDIT.cam.l.length > 1) f.push('inventa un camino'); if (!/Toca el mapa/.test(document.getElementById('atTxt').textContent)) f.push('no pide tocar'); if (!document.getElementById('atEra')) f.push('no avisa del trayecto de antes'); if (document.getElementById('atOtro')) f.push('ofrece un perro que no iba')
+      edTocaAtras({ lat: 43.515, lng: -4.4 }); edTocaAtras({ lat: 43.51, lng: -4.4 }); if (Math.abs(EDIT.atKm - 1.11) > 0.02) f.push('toques: ' + EDIT.atKm); document.getElementById('atBorra').click(); if (EDIT.toca.length !== 1) f.push('no quita el toque'); document.getElementById('atNo').click(); if (!document.getElementById('edSi')) f.push('Volver no vuelve'); if (Math.abs(kmEdit() - 1) > 0.001) f.push('Volver deja km'); document.getElementById('edAtras').click(); document.getElementById('atEra').click(); if (pre.estado !== 'ok' && !CORR.some(c => c.inicio === pre.inicio && c.estado === 'ok')) f.push('no cuenta el de antes'); if (EDIT) f.push('sigue el editor')
+      CORR = CORR.filter(c => c.inicio !== pre.inicio); cerrarFichaR(); mapaGrande(false); D.paseos = P0; COLA.length = 0; C0.forEach(m => COLA.push(m)); DESHACER = null; irTab('hoy'); return f.join(', ') || 'ok ' + window.ALTO_AT
+    })
+    if (!/^ok/.test(atOk)) mal('falta el principio: ' + atOk); else bien('«me falta el principio»: km exactos, por el camino de otros paseos y a los dos (v211) · alto ' + atOk.slice(3) + ' px')
     // v190: ficha baja del recorrido y play
     const frOk = await p.evaluate(async () => {
       const f = [], esp = ms => new Promise(r => setTimeout(r, ms)), a = D.perros[0].id, b = D.perros[1].id, dia = iso(HOY), t0 = Date.now() / 1000 - 90000, r = [], vr = []
