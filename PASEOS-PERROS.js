@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "211"
+const VERSION_APP = "212"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -5595,6 +5595,7 @@ body.t-astur:not(.tab-hoy){--astAlto:calc(var(--alto) + 58px)}
 .frP{display:flex;align-items:center;gap:11px}.frP button{flex:none;border:0;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;width:44px;height:44px;background:var(--card2);color:var(--txt);font-family:var(--tit);font-size:15px;font-weight:700}.frP .i{width:21px;height:21px}#frPlay{width:50px;height:50px;background:var(--acc);color:var(--accTxt)}#frPlay .i{width:25px;height:25px}#frMas.on{background:var(--txt);color:var(--bg)}.frP button:active{transform:scale(.94)}
 #frR{flex:1;min-width:0;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none}#frR::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--acc) var(--f,0%),var(--card2) var(--f,0%))}#frR::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:#fff;box-shadow:0 2px 7px rgba(0,0,0,.45)}
 .frQ{display:flex;gap:8px;align-items:center;margin-top:8px}.frQ button{border:0;border-radius:18px;min-height:42px;padding:4px 6px;background:var(--card2);color:var(--txt);font-family:inherit;font-size:13.5px;font-weight:700}.frQ .fl{flex:none;width:44px;display:flex;align-items:center;justify-content:center}.frQ .fl .i{width:20px;height:20px}.frQ .q{flex:1;min-width:0}.frQ button:disabled{opacity:.3}.frQ .si{box-shadow:inset 0 0 0 2px var(--acc)}.frT .frEd{width:auto;padding:0 11px;border-radius:999px;gap:5px;font-family:inherit;font-size:13px;font-weight:700}.frT .frEd .i{width:16px;height:16px}.hExt{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 9px rgba(0,0,0,.55);color:#fff;font-size:11px;font-weight:800;position:relative;touch-action:none}.hExt b{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);background:rgba(16,24,32,.88);color:#fff;border-radius:999px;padding:3px 9px;font-size:11.5px;white-space:nowrap}.hExt.fin b{bottom:auto;top:38px}
+.edDos{display:flex;gap:8px;margin:8px 0}.edDos .edPrin{flex:1;margin:0;min-height:50px;padding:6px 8px;font-size:14px;line-height:1.2;border-radius:22px}.elT{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px}.elT>div{flex:1}.elT b{display:block;font-size:17px}.elT span{display:block;font-size:13px;color:var(--sub);margin-top:2px}.elT button{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--card2);color:var(--txt);display:flex;align-items:center;justify-content:center}.elT .i{width:18px;height:18px}.elF{display:flex;gap:7px;align-items:stretch;margin-bottom:7px}.elF>span{flex:none;width:52px;font-size:15px;font-weight:700;align-self:center;line-height:1.15}.elF>span i{display:block;font-style:normal;font-size:11px;font-weight:600;color:var(--sub)}.elF button{flex:1;min-width:0;min-height:46px;border:1px solid var(--line2);border-radius:23px;background:rgba(255,255,255,.05);color:var(--txt);font:inherit;font-size:13px;padding:4px 6px;white-space:nowrap}.elF button .dot{margin-right:5px}.elige summary{font-size:14px;font-weight:600;color:var(--sub);padding:8px 2px}
 #editForm.atras{max-height:60vh!important}
 .edMas{background:var(--acc)!important;color:var(--accTxt)!important}.atKm>span{display:block;font-size:14px;font-weight:600}.atKm>div{display:flex;gap:8px;align-items:center;margin:7px 0 9px}.atKm button{flex:none;width:48px;height:48px;border:0;border-radius:50%;background:var(--bg);color:var(--txt);font-size:24px;font-weight:700}.lugForm .atKm input{flex:1;min-width:0;margin:0;height:48px;text-align:center;font-size:22px;font-weight:800}#atTxt{line-height:1.4;margin-bottom:8px}.atPrev{font-size:13px;line-height:1.4;margin-bottom:8px;padding:9px 12px;border-radius:16px;background:rgba(255,194,26,.16)}.atPrev button{border:0;border-radius:14px;padding:6px 11px;margin-top:5px;background:var(--acc);color:var(--accTxt);font:inherit;font-weight:700}.atOtro{display:block;width:100%;min-height:42px;margin-bottom:8px;border:1px solid var(--line2);border-radius:21px;background:none;color:var(--txt);font:inherit;font-size:14px;font-weight:600}.atOtro.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .frFin{padding:10px 2px 2px;text-align:center}.frFin b{display:block;font-family:var(--tit);font-size:20px}.frFin span{display:block;font-size:14px;color:var(--sub);margin:3px 0 12px}.frFin div{display:flex;gap:10px}.frFin button{flex:1;min-height:48px;border:0;border-radius:24px;background:var(--card2);color:var(--txt);font-family:inherit;font-size:15px;font-weight:700}.frFin .pr{background:var(--acc);color:var(--accTxt)}
@@ -7480,7 +7481,7 @@ function nuevaCapa(n) {
 function mapaGrande(on) {
   if (!mapa) return;
   if (on && (TAB !== 'rutas' || RT.modo !== 'rec')) irRecorridos(); // el mapa vive en la pestaña Rutas
-  if (!on) cerrarFichaR();
+  if (!on) { cerrarFichaR(); if (ELIGE) { ELIGE = false; $('editForm').innerHTML = ''; } }
   var ya = document.body.classList.contains('mapaGrande');
   if (ya === on) return;
   document.body.classList.toggle('mapaGrande', on);
@@ -7750,7 +7751,7 @@ function pintarMapa(r, ok) {
     $('mapaHint').innerHTML = '🔥 Donde más tiempo han pasado: <span class="calLey"><i style="background:rgb(43,131,186)"></i>poco<i style="background:rgb(230,245,152)"></i><i style="background:rgb(253,174,97)"></i><i style="background:rgb(215,25,28)"></i>mucho</span>' +
       (top.length ? '<br>' + top.map(function (z, i) { var si = sitioDe([z.la, z.lo]); return '<b>' + (i + 1) + 'º</b> ' + (si ? esc(si.nombre) : 'zona ' + (i + 1)) + ' (' + dur(z.t) + ')'; }).join(' · ') : '') + '<br>Toca 🔥 para volver.';
     pintarLugares(); pintarMarcadores(); ULT_MARCO = lim;
-    setTimeout(function () { if (!FR) encuadrar(lim, [26, 26], 16); }, 80);
+    setTimeout(function () { if (!FR && !EDIT && !ELIGE) encuadrar(lim, [26, 26], 16); }, 80);
     return;
   }
   // Cuando van juntos, las rutas se pisan: primero todos los bordes blancos y luego las líneas,
@@ -7776,7 +7777,7 @@ function pintarMapa(r, ok) {
     $('mapaHint').innerHTML = '⚡ Ritmo: ' + RITMOS.map(function (r) { return '<span class="calLey"><i style="background:' + r[2] + '"></i>' + r[1] + '</span>'; }).join(' ') +
       (conV.length < ok.length ? '<br>En gris, paseos antiguos sin datos de velocidad.' : '') + '<br>Toca ⚡ para volver.';
     pintarLugares(); pintarMarcadores(); ULT_MARCO = lim;
-    setTimeout(function () { if (!FR) encuadrar(lim, [26, 26], 16); }, 80);
+    setTimeout(function () { if (!FR && !EDIT && !ELIGE) encuadrar(lim, [26, 26], 16); }, 80);
     return;
   }
   if (dia || ok.length <= 60) ok.forEach(function (x) { L.polyline(x.ruta, { color: '#fff', weight: dia ? 11 : 8, opacity: 0.85, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(capaRutas); });
@@ -7788,8 +7789,8 @@ function pintarMapa(r, ok) {
   ok.forEach(function (x) {
     var c = PERROS[x.perro].color;
     if (ok.length <= 60) {
-      L.circleMarker(x.ruta[0], { radius: dia ? 6 : 4, color: '#fff', weight: 2, fillColor: '#2BB673', fillOpacity: 1 }).bindTooltip('Salida ' + hora(x.inicio)).addTo(capaRutas);
-      if (dia) L.circleMarker(x.ruta[x.ruta.length - 1], { radius: 5, color: c, weight: 3, fillColor: '#fff', fillOpacity: 1 }).bindTooltip('Llegada ' + hora(x.fin)).addTo(capaRutas);
+      L.circleMarker(x.ruta[0], { radius: dia ? 8 : 4, color: '#fff', weight: 2, fillColor: '#2BB673', fillOpacity: 1 }).bindTooltip('Salida ' + hora(x.inicio)).on('click', function () { if (dia) seleccionar(x); }).addTo(capaRutas);
+      if (dia) L.circleMarker(x.ruta[x.ruta.length - 1], { radius: 5, color: c, weight: 3, fillColor: '#fff', fillOpacity: 1 }).bindTooltip('Llegada ' + hora(x.fin)).on('click', function () { seleccionar(x); }).addTo(capaRutas);
     }
     for (var i = 0; i < x.ruta.length; i += 10) lim.push(x.ruta[i]);
     lim.push(x.ruta[x.ruta.length - 1]);
@@ -7813,7 +7814,7 @@ function pintarMapa(r, ok) {
   }
   if (!marco.length && dia && S.off === 0) marco = posAhora();
   ULT_MARCO = marco;
-  setTimeout(function () { if (!FR) encuadrar(marco, [26, 26], 16); }, 80);
+  setTimeout(function () { if (!FR && !EDIT && !ELIGE) encuadrar(marco, [26, 26], 16); }, 80);
 }
 
 // Ritmos para colorear la ruta: [hasta km/h, nombre, color]
@@ -11392,6 +11393,7 @@ function pintarLugCard() {
 }
 
 function seleccionar(x) {
+  if (ELIGE) { var eR = D.paseos.find(function (z) { return claveT(z) === claveT(x); }) || x; editarTrayecto(eR); return; } // v212: con la lista «¿Qué trayecto?» abierta, tocar el mapa elige
   if (TAB !== 'paseos') { S.tipo = 'dia'; S.off = Math.max(0, Math.round((HOY - parse(x.dia)) / 86400000)); irTab('paseos', true); }
   if (EDIT) return; // mientras editas, tocar otras rutas no hace nada
   document.querySelectorAll('.p').forEach(function (e) { e.classList.toggle('sel', e.__p === x); });
@@ -11603,7 +11605,8 @@ function tiradorEd(cual, linea, borde, puntos) {
     var n = estirarFin(ini, m.getLatLng(), cur); if (n) { cur = n.s; E.pts = fin ? n.pts : n.pts.slice().reverse(); }
     m.setLatLng(fin ? E.pts[E.pts.length - 1] : E.pts[0]); linea.setLatLngs(E.pts); borde.setLatLngs(E.pts); kmVivoEd();
   });
-  m.on('dragend', function () { E.sel = -1; pintarEdicion(); pintarFormEdit(); });
+  m.on('dragend', function () { E.soltado = Date.now(); E.sel = -1; pintarEdicion(); pintarFormEdit(); });
+  if (!fin) m.on('click', function () { if (!E.soltado || Date.now() - E.soltado > 400) edAbreAtras(); }); // v212: tocar «Salida» sin arrastrar
 }
 // Tirar de la línea: con eventos de puntero en el propio mapa (el lienzo de Leaflet no avisa al arrastrar con el dedo)
 function tirarLinea() {
@@ -11632,14 +11635,15 @@ function encuadrarEd() {
   if (mapa._animatingZoom) { if (!E.esp) { E.esp = true; mapa.once('zoomend', function () { E.esp = false; setTimeout(encuadrarEd, 0); }); } return; }
   mapa.invalidateSize(); mapa.fitBounds(E.pts, g ? { paddingTopLeft: [46, Math.round((z.bottom || 60) + 50)], paddingBottomRight: [78, Math.round(Math.max(40, window.innerHeight - f.top + 62))], maxZoom: 18 } : { padding: [40, 40], maxZoom: 18 });
 }
+var ELIGE = false; // lista «¿Qué trayecto quieres editar?» abierta
 function editarTrayecto(x, vuelve) {
-  if (!mapa || !x.ruta || x.ruta.length < 2) return;
+  if (!mapa || !x.ruta || x.ruta.length < 2) return; ELIGE = false; cerrarFichaR(); if (EDIT) salirEdicion();
   var tol = 4, pts = simplificar(x.ruta, tol);
   while (pts.length > 60 && tol < 200) { tol *= 1.5; pts = simplificar(x.ruta, tol); }
   capaSel.clearLayers();
   EDIT = { x: x, pts: pts, base: Math.max(0.001, kmDe(pts)), sel: -1, a: -1, b: -1, modo: null, hist: [], salto: 0, vuelve: !!vuelve, capa: L.layerGroup().addTo(mapa) };
   tirarLinea(); if (mapa.hasLayer(capaRutas)) mapa.removeLayer(capaRutas); // solo la que se edita
-  pintarEdicion(); pintarFormEdit();
+  pintarEdicion(); pintarFormEdit(); $('editForm').scrollTop = 0;
   if (document.body.classList.contains('mapaGrande')) encuadrarEd();
   else mapaGrande(true);
 }
@@ -11651,11 +11655,16 @@ $('edDiaBtn').onclick = function () {
   if (l.length === 1) { editarTrayecto(l[0]); return; }
   var f = $('editForm');
   if (!document.body.classList.contains('mapaGrande')) mapaGrande(true);
-  f.innerHTML = '<div class="lugForm"><b>✏️ ¿Qué trayecto quieres editar?</b><div class="dim" style="margin:4px 0 8px">También puedes tocar cualquier línea del mapa.</div>' +
-    l.map(function (x, i) { var p = PERROS[x.perro]; return '<button class="edElegir" data-ei="' + i + '"><span class="dot" style="background:' + p.color + '"></span><b>' + esc(nomC(p)) + '</b> ' + hora(x.inicio) + '–' + hora(x.fin) + ' · ' + fmt(x.km, 2) + ' km' + (x.estado !== 'ok' ? ' · <em>en coche</em>' : '') + '</button>'; }).join('') +
-    '<div class="bb"><button class="no1" id="edElNo">Cancelar</button></div></div>';
-  Array.prototype.forEach.call(f.querySelectorAll('[data-ei]'), function (b) { b.onclick = function () { var x = l[+b.getAttribute('data-ei')]; f.innerHTML = ''; editarTrayecto(x); }; });
-  $('edElNo').onclick = function () { f.innerHTML = ''; };
+  // v212: una fila por salida con los dos perros juntos (antes una por perro y la que buscabas quedaba al fondo); lo de coche, plegado
+  var grupos = []; l.forEach(function (x, i) { var g = grupos.find(function (z) { return z.coche === (x.estado !== 'ok') && !z.l.some(function (q) { return l[q].perro === x.perro; }) && Math.abs(z.t - x.inicio) < 420; }); if (!g) grupos.push(g = { t: x.inicio, fin: x.fin, coche: x.estado !== 'ok', l: [] }); g.l.push(i); g.fin = Math.max(g.fin, x.fin); g.t = Math.min(g.t, x.inicio); });
+  var fila = function (g) { return '<div class="elF"><span>' + hora(g.t) + '<i>a ' + hora(g.fin) + '</i></span>' + g.l.sort(function (a, b) { return l[a].perro === D.perros[0].id ? -1 : l[b].perro === D.perros[0].id ? 1 : 0; }).map(function (i) { var x = l[i], p = PERROS[x.perro]; return '<button data-ei="' + i + '"><span class="dot" style="background:' + p.color + '"></span><b>' + esc(nomC(p)) + '</b> ' + fmt(x.km, 2) + ' km</button>'; }).join('') + '</div>'; };
+  var co = grupos.filter(function (g) { return g.coche; }), pa = grupos.filter(function (g) { return !g.coche; });
+  ELIGE = true;
+  f.innerHTML = '<div class="lugForm elige"><div class="elT"><div><b>¿Qué paseo editas?</b><span>Tócalo aquí, o su línea o su salida en el mapa</span></div><button id="edElNo" aria-label="Cancelar">' + icoT('x') + '</button></div>' + pa.map(fila).join('') +
+    (co.length ? '<details' + (pa.length ? '' : ' open') + '><summary>En coche (' + co.reduce(function (n, g) { return n + g.l.length; }, 0) + ')</summary>' + co.map(fila).join('') + '</details>' : '') + '</div>';
+  f.scrollTop = 0;
+  Array.prototype.forEach.call(f.querySelectorAll('[data-ei]'), function (b) { b.onclick = function () { var x = l[+b.getAttribute('data-ei')], k = claveT(x); editarTrayecto(D.paseos.find(function (z) { return claveT(z) === k; }) || x); }; });
+  $('edElNo').onclick = function () { ELIGE = false; f.innerHTML = ''; };
 };
 // v82: editor más cómodo. «Quitar un trozo»: tocas en la línea dónde empieza y dónde acaba lo que sobra (coche, salto del GPS),
 // se ve en rojo con sus km y se quita con un botón. Hay «Deshacer» para cada cambio y la app sugiere el trozo más raro.
@@ -11735,7 +11744,8 @@ function edDibujaAtras() {
   L.circleMarker(E.pts[0], { radius: 7, color: '#fff', weight: 2, fillColor: '#2BB673', fillOpacity: 1, interactive: false }).addTo(E.capaAt);
   if (E.cam.l.length > 1) {
     L.polyline(E.cam.l, { color: '#fff', weight: 11, opacity: 0.9, interactive: false }).addTo(E.capaAt); L.polyline(E.cam.l, { color: '#FFC21A', weight: 6, opacity: 1, dashArray: '10 8', interactive: false }).addTo(E.capaAt);
-    L.marker(E.cam.l[E.cam.l.length - 1], { interactive: false, zIndexOffset: 2000, icon: L.divIcon({ className: '', html: '<div class="hExt" style="background:#FFC21A"><b>Salida nueva</b></div>', iconSize: [40, 40], iconAnchor: [20, 20] }) }).addTo(E.capaAt);
+    var mN = L.marker(E.cam.l[E.cam.l.length - 1], { draggable: true, zIndexOffset: 2000, icon: L.divIcon({ className: '', html: '<div class="hExt" style="background:#FFC21A"><b>Salida nueva</b></div>', iconSize: [40, 40], iconAnchor: [20, 20] }) }).addTo(E.capaAt);
+    mN.on('dragend', function () { var q = mN.getLatLng(); if (E.toca.length) E.toca.pop(); edTocaAtras(q); });
   }
 }
 function encuadrarAtras() { var E = EDIT; if (!E || !E.cam) return; var p = E.pts, l = E.cam.l; E.pts = l.slice().reverse().concat(p); try { encuadrarEd(); } finally { E.pts = p; } }
@@ -11840,7 +11850,7 @@ function pintarFormEdit() {
   var E = EDIT, p = PERROS[E.x.perro], h = '';
   var cab = '<div class="lugForm"><b>✏️ ' + esc(nomC(p)) + ' · ' + hora(E.x.inicio) + '–' + hora(E.x.fin) + '</b>' +
     '<div class="edKm"><span id="edKmN">' + fmt(kmEdit(), 2) + ' km</span><small>antes ' + fmt(E.x.km, 2) + ' km</small></div>';
-  var deshacer = E.hist && E.hist.length ? '<button id="edDeshacer">↶ Deshacer</button>' : '';
+  var deshacer = E.hist && E.hist.length ? '<button id="edDeshacer" class="no1">↶ Deshacer</button>' : '';
   if (E.modo === 'atras') h = edFormAtras(deshacer);
   else if (E.modo === 'trozo') {
     if (E.a < 0) h = '<div class="edTrozo">Toca en la línea <b>dónde empieza</b> lo que sobra (por ejemplo, donde subisteis al coche). Puedes ampliar el mapa con dos dedos.</div>';
@@ -11850,10 +11860,9 @@ function pintarFormEdit() {
     h += '<div class="bb"><button class="no1" id="edTrozoNo">Volver</button>' + deshacer + '</div></div>';
   } else {
     var sos = edSospechoso();
-    h = '<button class="edPrin" id="edTrozo">✂ Quitar un trozo (coche, salto del GPS…)</button>' +
-      '<button class="edPrin edMas" id="edAtras">➕ Me falta el principio</button>' +
+    h = '<div class="edDos"><button class="edPrin edMas" id="edAtras">➕ Me falta el principio</button><button class="edPrin" id="edTrozo">✂ Quitar un trozo</button></div>' +
       (sos ? '<div class="edBtns"><button id="edSos">🔎 Marcar el trozo raro (' + fmt(sos.km, 1) + ' km)</button></div>' : '') +
-      '<div class="dim" style="margin:4px 0 8px;line-height:1.45">Arrastra <b>Salida</b> o <b>Llegada</b>: por la línea, acorta; hacia fuera, alarga. También puedes tirar de cualquier parte de la línea.</div>' +
+      '<div class="dim" style="margin:4px 0 8px;line-height:1.45">En el mapa, arrastra <b>Salida</b> o <b>Llegada</b> para acortar o alargar.</div>' +
       (E.sel >= 0 ? '<div class="edBtns"><button id="edQuitar">Quitar punto</button><button id="edAntes">✂ Quitar lo de antes</button><button id="edDespues">✂ Quitar lo de después</button></div>' : '') +
       '<div class="bb"><button class="no1" id="edNo">Cancelar</button>' + deshacer + '<button class="ok1" id="edSi">Guardar</button></div></div>';
   }

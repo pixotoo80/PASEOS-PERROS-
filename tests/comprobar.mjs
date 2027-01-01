@@ -182,6 +182,32 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
     await ctx.route(/^https?:/, r => r.abort()) // sin internet: los mapas y el tiempo no se piden
     await p.goto('file://' + path.join(TMP, 'panel.html')); await p.waitForTimeout(2000)
     await p.evaluate(() => { const g = document.getElementById('guia'); if (g) g.classList.remove('on') })
+    // v212: editar con el dedo en el mapa de verdad: la lista, la salida verde, arrastrar, una actualización en medio y «falta el principio»
+    if (/leaflet|1\.9\.4/.test(libs['lib_leaflet.js']) && !/version='prueba'/.test(libs['lib_leaflet.js'])) {
+ const p = await ctx.newPage(); p.on('pageerror', x => errs.push(x.message)); await p.goto('file://' + path.join(TMP, 'panel.html')); await p.waitForTimeout(1500); await p.evaluate(() => { const g = document.getElementById('guia'); if (g) g.classList.remove('on') })
+ const R = [], cdp = await ctx.newCDPSession(p), W = ms => p.waitForTimeout(ms)
+ const tira = async (a, b2, n = 12) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a[0], y: a[1] }] }); await W(60); for (let i = 1; i <= n; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a[0] + (b2[0] - a[0]) * i / n, y: a[1] + (b2[1] - a[1]) * i / n }] }); await W(25) } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await W(400) }
+ const S0 = async () => R.push(await p.evaluate(() => ({ e: !!EDIT, modo: EDIT && EDIT.modo, km: EDIT && +(kmEdit()).toFixed(2), ini: EDIT && EDIT.x.inicio, fr: !!FR })))
+ await p.evaluate(() => { const a = D.perros[0].id, b = D.perros[1].id, dia = iso(HOY), d0 = HOY.getTime() / 1000, t = h => d0 + h * 3600
+  const R = (la, n, dx) => Array.from({ length: n }, (_, i) => [+(la + i * 0.0003).toFixed(6), +(-6.9 + (dx || 0) + Math.sin(i / 6) * 0.0006).toFixed(6)])
+  const T = (perro, h, m, km, ruta, e) => ({ perro, dia, inicio: t(h), fin: t(h) + m * 60, km, velMedia: 10, velMax: 20, mov: m * 50, estado: e || 'ok', ruta })
+  D.paseos = D.paseos.filter(x => x.dia !== dia).concat([T(a, 8.75, 13, 2.2, R(43.50, 60)), T(b, 8.75, 20, 2.1, R(43.5002, 60)), T(a, 9, 8, 2.2, R(43.52, 50)), T(a, 9.1, 6, 1.55, R(43.535, 40)), T(a, 9.2, 16, 8.3, R(43.55, 90), 'coche'), T(b, 9.2, 16, 8.4, R(43.55, 90), 'coche'), T(a, 9.65, 30, 0.25, R(43.548, 9)), T(b, 9.65, 25, 0.19, R(43.548, 8))]); irTab('rutas'); S.tipo = 'dia'; S.off = 0; todo(); mapaGrande(true) })
+ await W(900); await p.evaluate(() => document.getElementById('edDiaBtn').click()); await W(700); await S0('1 lista'); const pt = async f => p.evaluate(f)
+
+ const pos = (x, k) => p.evaluate(([h, k]) => { const y = D.paseos.find(z => z.dia === iso(HOY) && z.estado === 'ok' && Math.abs(z.inicio - HOY.getTime() / 1000 - h * 3600) < 5 && z.perro === D.perros[0].id), q = mapa.latLngToContainerPoint(y.ruta[k]), r = mapa.getContainer().getBoundingClientRect(); return [q.x + r.left, q.y + r.top] }, [x, k])
+ const centra = (h, k) => p.evaluate(([h, k]) => { const y = D.paseos.find(z => z.dia === iso(HOY) && Math.abs(z.inicio - HOY.getTime() / 1000 - h * 3600) < 5); mapa.setView(y.ruta[k], 15, { animate: false }); mapa.panBy([0, 150], { animate: false }) }, [h, k])
+ const abre = () => p.evaluate(() => { if (EDIT) salirEdicion(); cerrarFichaR(); document.getElementById('edDiaBtn').click() })
+ await centra(8.75, 0); await W(300); let q = await pos(8.75, 0); await p.touchscreen.tap(...q); await W(1000); await S0('2 lista abierta, toco la salida verde ' + q.map(Math.round))
+ const hx = () => pt(() => { const r = [...document.querySelectorAll('.hExt')][0].getBoundingClientRect(); return [r.left + 20, r.top + 20] })
+ let h = await hx(); await tira(h, [h[0] + 45, h[1] - 8]); await S0('3 arrastro Salida hacia fuera'); await p.evaluate(() => actualizar(JSON.parse(JSON.stringify(D)))); await W(600); h = await hx(); await tira(h, [h[0] - 30, h[1] - 20]); await S0('4 actualización y arrastro otra vez')
+ h = await hx(); await p.touchscreen.tap(...h); await W(900); await S0('5 toco Salida sin arrastrar'); h = await hx(); await tira(h, [h[0] + 30, h[1] - 30]); await S0('6 arrastro Salida nueva'); await p.evaluate(() => document.getElementById('atSi').click()); await W(500); await S0('7 guardo'); const gu = await pt(() => COLA.filter(m => m.tipo === 'edicion').map(m => [m.ed.perro, m.ed.km, m.ed.mas]).join(' | '))
+ await abre(); await W(200); await centra(9, 25); await W(300); await p.touchscreen.tap(...(await pos(9, 25))); await W(900); await S0('8 lista abierta, toco la línea'); await p.evaluate(() => salirEdicion()); await W(200)
+ await centra(9, 25); await W(200); await p.touchscreen.tap(...(await pos(9, 20))); await W(900); await S0('9 sin lista, toco la línea: ficha')
+
+      const q1 = (n, c) => { if (!c) mal('editar con el dedo: ' + n + ' ' + JSON.stringify(R)) }, n0 = fallos.length
+      q1('tocar la salida con la lista abierta no edita', R[1].e && !R[1].fr); q1('arrastrar la salida no alarga', R[2].km > R[1].km + 0.2); q1('tras una actualización no se puede arrastrar', R[3].e && R[3].km !== R[2].km); q1('tocar Salida no abre «falta el principio»', R[4].modo === 'atras'); q1('no se guarda a los dos: ' + gu, !R[6].e && gu.split('|').length === 2); q1('tocar la línea con la lista abierta no edita', R[7].e && !R[7].fr); q1('sin lista, tocar la línea no abre la ficha', R[8].fr && !R[8].e)
+      if (fallos.length === n0) bien('editar con el dedo en el mapa: lista, salida, arrastrar y guardar (v212)'); await p.close()
+    }
     const ancho = () => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     const tabs = await p.evaluate(() => [...document.querySelectorAll('.tabbar button[data-tab]')].filter(b => b.offsetParent).map(b => b.getAttribute('data-tab')))
     if (tabs.length > 5) mal('hay ' + tabs.length + ' pestañas abajo (como mucho 5)'); else bien(tabs.length + ' pestañas abajo')
