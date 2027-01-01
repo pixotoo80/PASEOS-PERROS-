@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 const yo = new URL(import.meta.url).pathname
-const CASOS = ['normal', 'bloqueado', 'corte', 'dormida', 'cortefinal', 'finrecarga', 'rafaga', 'cupo', 'solovivo', 'aprende', 'aprende2', 'reabrir', 'arranque', 'retomar', 'luces', 'luzfuera']
+const CASOS = ['normal', 'bloqueado', 'corte', 'dormida', 'cortefinal', 'finrecarga', 'rafaga', 'cupo', 'solovivo', 'aprende', 'aprende2', 'reabrir', 'arranque', 'retomar', 'luces', 'luzfuera', 'botones']
 if (!process.env.CASO) {
   const guion = path.resolve(process.argv[2] || path.join(path.dirname(yo), '..', 'PASEOS-PERROS.js')); let mal = 0
   for (const c of CASOS) { let t; try { t = execFileSync(process.execPath, [yo], { env: { ...process.env, CASO: c, GUION: guion }, timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim().split('\n').pop() } catch (e) { t = 'MAL ' + String(e.stdout || '').slice(-300) + String(e.stderr || e.message).slice(0, 500) } if (!/^OK/.test(t)) mal++; console.log(c.padEnd(11) + t) }
@@ -56,10 +56,13 @@ globalThis.WebView = class {
     return Promise.resolve(r)
   }
 }
+// v209: «botones»: paseo en directo pulsando luz y pitido de los dos sin parar. Ninguna pregunta a menos de 4 s de la anterior ni más de 12 en un minuto
+const HT = []; if (CASO === 'botones') for (let m = 3; m < 65; m += 2) for (const id of ['a', 'b']) for (const cmd of ['led', 'buzzer']) cola.push({ t: T0 + m * MIN, m: { tipo: 'cmd', id, cmd, on: m % 4 === 3 } })
 globalThis.Request = class {
-  constructor(u) { this.url = u }
+  constructor(u) { this.url = u; }
   async loadString() { throw new Error('sin red') } async load() { throw new Error('sin red') }
   loadJSON() {
+    if (/tractive/.test(this.url)) HT.push(now)
     return new Promise((ok, no) => poner(300, () => {
       if (!/tractive/.test(this.url)) return no(new Error('sin red'))
       const lz = this.url.match(/tracker\/([ab])\/command\/led_control\/(on|off)/); if (lz) { mirarLuz(); ledN++; LED[lz[1]] = lz[2] === 'on' ? now + 2 * MIN : 0 }
@@ -109,12 +112,14 @@ while (now < T0 + 80 * MIN) {
   marca('a', 10); marca('b', 59); marca('c', 61); marca('d', 69); marca('e', 77)
 }
 if (process.env.TABLA) process.stderr.write(F['/d/tractive_km/limites_tractive.json'] + '\n' + F['/d/tractive_km/consultas_historial.json'] + '\n' + F['/d/tractive_km/peticiones.json'] + '\n')
+const sepMin = Math.min(...HT.slice(1).map((t, i) => t - HT[i])), porMin = Math.max(...HT.map((t, i) => HT.slice(i).filter(x => x < t + MIN).length))
+if (CASO === 'botones' || sepMin < 3950 || porMin > 12) { const kmf = km ? Math.min(...km) : 0, ok = sepMin >= 3950 && porMin <= 12 && (CASO !== 'botones' || (ledN >= 60 && kmf > 4.7)); if (!ok || CASO === 'botones') { process.stdout.write((ok ? 'OK ' : 'MAL ') + 'separación mínima real ' + (sepMin / 1000).toFixed(1) + ' s · máximo en un minuto ' + porMin + ' · órdenes de luz ' + ledN + ' · km ' + kmf.toFixed(2) + ' · preguntas ' + HT.length + '\n'); process.exit(ok ? 0 : 1) } }
 if (/^luces|^luzfuera/.test(CASO)) {
   mirarLuz(); const tot = ((CASO === 'luces' ? 69 : 39) - 3) * 60, pc = Math.round(Math.min(ledS.a, ledS.b) / tot * 100), apag = LED.a === 0 && LED.b === 0, ok = pc >= 98 && apag && ledN < 100
   process.stdout.write((ok ? 'OK ' : 'MAL ') + 'luz encendida el ' + pc + ' % del tiempo en segundo plano · al acabar ' + (apag ? 'apagadas' : 'ENCENDIDAS') + ' · órdenes de luz: ' + ledN + (km ? ' · km ' + Math.min(...km).toFixed(2) : '') + '\n'); process.exit(ok ? 0 : 1)
 }
 const real = m => (m * MIN - MIN) / 1000 * 1.2 / 1000, k = nota.c.km || 0, fin = km ? Math.min(...km) : 0
-const durante = nota.b.nPos - nota.a.nPos, bien = k > real(61) * 0.93 && fin > real(70) * 0.95 && fin < real(70) * 1.02 && (CASO === 'dormida' || durante > 100) && nPos - nota.e.nPos <= 4 // tras terminar (fuera del directo la app solo mira la posición cada 2 min) no se vuelve a preguntar a Tractive (el paseo terminado no revive)
+const durante = nota.b.nPos - nota.a.nPos, bien = k > real(61) * 0.93 && fin > real(70) * 0.95 && fin < real(70) * 1.02 && (CASO === 'dormida' || durante > 75) && nPos - nota.e.nPos <= 4 // tras terminar (fuera del directo la app solo mira la posición cada 2 min) no se vuelve a preguntar a Tractive (el paseo terminado no revive)
 if (REAL) {
   const seg = vivoT ? Math.round((vivoT - ini) / 1000) : -1, n10 = guardadas.a.filter(x => x.time * 1000 < ini + 60 * MIN).length, L = JSON.parse(F['/d/tractive_km/limites_tractive.json'] || '{}'), apr = /aprende/.test(CASO), bienR = seg >= 0 && seg <= (CASO === 'solovivo' || apr ? 330 : 60) && (!apr || cortes <= 15) && (CASO !== 'reabrir' || cortes === 0) && (!/arranque|retomar/.test(CASO) || tPos - ini < 25000) && k > real(61) * 0.93 && fin > real(70) * 0.95 && n10 > (CASO === 'solovivo' || apr ? 750 : 820) && nota.a.km > real(10) * 0.75
   if (process.env.TABLA) process.stderr.write(hist0.join('\n') + '\n')

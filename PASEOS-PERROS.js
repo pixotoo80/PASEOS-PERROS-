@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "208"
+const VERSION_APP = "209"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -180,12 +180,12 @@ let PAUSA_CMD = 0 // v80: al pulsar luz o sonido, el directo deja de preguntar u
 // v166: UNA SOLA FILA. Tractive corta si le llegan dos preguntas pegadas (los dos collares a la vez): uno de los dos salía siempre cortado,
 // el modo en vivo no se encendía y el paseo se quedaba a 0,00. Ahora nunca van dos juntas: al menos 2,5 s entre una y otra
 // (más si Tractive no aguanta eso: ver limites()) y en el directo como mucho 12 por minuto. Luz y sonido se cuelan los primeros.
-const SEPARA_MS = 2500, TOPE_DIRECTO = 12
+const SEPARA_MS = 4000, TOPE_DIRECTO = 12 // v209: 4 s medidos con el iPhone (1709 preguntas a esa separación, ningún rechazo; a 3,5 s ya hubo uno)
 // v166 (idea de David): Tractive no publica su límite, así que la app lo APRENDE. Guarda dos cosas en limites_tractive.json:
 // la separación entre preguntas (sep) y cuántas por minuto (tope). En cada corte mira qué lo ha causado: si iban pegadas, separa más
 // (medio segundo; un segundo si corta varias veces seguidas); si iban separadas pero eran muchas en el último minuto, baja el tope.
 // Tras 100 seguidas sin cortes afina hacia el valor que falló, por mitades, hasta quedarse a 0,5 s o a 1 pregunta: ese es el límite.
-// Un corte sin explicación (p. ej. lo gastó la app de Tractive) no enseña nada. Nunca baja de 2,5 s ni sube de 24 por minuto.
+// Un corte sin explicación (p. ej. lo gastó la app de Tractive) no enseña nada. Nunca baja de 4 s ni pasa de 12 por minuto (v209).
 const F_LIMITES = () => fm.joinPath(DIR, "limites_tractive.json"), PET_T = []
 let LIM_C = null
 function limites() {
@@ -237,41 +237,50 @@ function aprenderLimite(corte) {
   guardarJSON(F_LIMITES(), L)
   traza("Límite de Tractive: corte con " + k + " en el último minuto y " + (dt / 1000).toFixed(1) + " s desde la anterior → cada " + (L.sep / 1000).toFixed(1) + " s, " + L.tope + " por minuto")
 }
-let proxPet = 0, ultPet = 0, cortePet = 0
+let ultPet = 0, cortePet = 0
 // v168: la hora de las últimas consultas se guarda: al cerrar y abrir la app se sigue respetando la separación y un corte recién abierta también enseña
 const F_PETT = () => fm.joinPath(DIR, "consultas_ultimas.json")
 let petLeidas = false
-function leerPetT() { if (petLeidas) return; petLeidas = true; try { const a = (leerJSON(F_PETT(), []) || []).filter(t => typeof t === "number" && t <= Date.now() && t > Date.now() - 62000); if (a.length && !PET_T.length) { PET_T.push(...a); ultPet = a[a.length - 1]; proxPet = Math.max(proxPet, ultPet + limites().sep) } } catch (e) {} }
+function leerPetT() { if (petLeidas) return; petLeidas = true; try { const a = (leerJSON(F_PETT(), []) || []).filter(t => typeof t === "number" && t <= Date.now() && t > Date.now() - 62000); if (a.length && !PET_T.length) { PET_T.push(...a); ultPet = a[a.length - 1] } } catch (e) {} }
 function apuntarPet(t) { PET_T.push(t); guardarJSON(F_PETT(), PET_T.slice(-30)) }
+// v209: UNA SOLA PUERTA PARA TODO. La luz y el pitido salían 1 s después de la pregunta anterior y se podía pasar de 12 por minuto.
+// Ahora nadie se salta la separación ni el tope: los botones solo pasan delante en la fila (2), luego el directo (1) y al final la
+// actualización de fondo (0), que deja sitio libre para que un paseo arranque sin esperar. La hora se apunta al salir, no antes.
+const FILA_PET = []
+let nFila = 0
+function topePet() { return Math.min(TOPE_DIRECTO, limites().tope) }
+function juntarPetT() { // si otra apertura de la app o el widget ha preguntado hace nada, también cuenta
+  try { const a = (leerJSON(F_PETT(), []) || []).filter(t => typeof t === "number" && t <= Date.now() && t > Date.now() - 62000 && !PET_T.includes(t)); if (a.length) { PET_T.push(...a); PET_T.sort((x, y) => x - y); ultPet = Math.max(ultPet, PET_T[PET_T.length - 1]) } } catch (e) {}
+}
+function faltaPet(fondo) { // ms que faltan para poder preguntar (0 = ya)
+  const ah = Date.now(), T = PET_T.filter(t => t > ah - 61000), cabe = fondo ? Math.max(3, topePet() - 4) : topePet()
+  return Math.max(0, ultPet + limites().sep - ah, cortePet - ah, T.length >= cabe ? T[T.length - cabe] + 61000 - ah : 0)
+}
 async function hueco(ya, fondo) {
   leerPetT()
-  // v169: la actualización de fondo no reserva sitio en la fila: espera a que esté libre y, si empieza un paseo, se aparta al momento.
-  // Además deja siempre 5 consultas libres del tope por minuto, para que el paseo arranque sin esperar.
-  if (fondo) for (;;) {
-    if (CANCELADO) throw new Error("cancelado")
-    pausaSiDirecto()
-    const L = limites(), m = Date.now() - 60000; while (PET_T.length && PET_T[0] < m) PET_T.shift()
-    if (Date.now() >= Math.max(proxPet, cortePet) && !(L.topeMalo && PET_T.length >= Math.max(3, L.tope - 5))) { proxPet = Date.now() + L.sep; ultPet = Date.now(); apuntarPet(ultPet); return }
-    await esperar(500)
-  }
-  if (ya) { const t = Math.max(Date.now(), ultPet + 1000); ultPet = t; apuntarPet(t); proxPet = Math.max(proxPet, t + limites().sep); if (t > Date.now()) await esperar(t - Date.now()); return }
-  for (;;) {
-    const L = limites(), m = Date.now() - 60000; while (PET_T.length && PET_T[0] < m) PET_T.shift()
-    if (L.topeMalo && PET_T.length >= L.tope) { await esperar(Math.min(5000, PET_T[0] - m + 50)); if (CANCELADO) throw new Error("cancelado"); continue } // ya se sabe cuántas por minuto aguanta: no se pasa de ahí
-    const sep = L.sep, t = Math.max(Date.now(), proxPet, cortePet)
-    proxPet = t + sep
-    if (t > Date.now()) await esperar(t - Date.now())
-    if (CANCELADO) throw new Error("cancelado")
-    if (Date.now() >= cortePet) break // si mientras esperaba ha habido un corte, vuelve a la fila
-  }
-  ultPet = Date.now(); apuntarPet(ultPet)
+  const yo = { p: ya ? 2 : fondo ? 0 : 1, n: nFila++ }
+  FILA_PET.push(yo)
+  try {
+    for (;;) {
+      if (CANCELADO) throw new Error("cancelado")
+      if (fondo) pausaSiDirecto()
+      const falta = faltaPet(fondo), primero = !FILA_PET.some(o => o !== yo && (o.p > yo.p || (o.p === yo.p && o.n < yo.n)))
+      if (primero && !falta) {
+        juntarPetT()
+        if (faltaPet(fondo)) continue
+        ultPet = Date.now(); while (PET_T.length && PET_T[0] < ultPet - 62000) PET_T.shift()
+        apuntarPet(ultPet); return
+      }
+      await esperar(Math.min(500, Math.max(50, primero ? falta : 200)))
+    }
+  } finally { FILA_PET.splice(FILA_PET.indexOf(yo), 1) }
 }
 async function turno(prio, ya) {
   if (CANCELADO) throw new Error("cancelado")
   if (!prio) pausaSiDirecto()
   // Dos carriles con su propio límite por minuto: el directo y los botones (luz, sonido…) no esperan a que
   // termine la actualización de fondo (antes contaban juntos y al empezar el paseo había que esperar casi un minuto)
-  const H = prio ? HIST_PRIO : HIST_PET, lim = prio ? Math.min(limites().tope, VIVO_ON ? TOPE_DIRECTO : 20) : (VIVO_ON ? 4 : limites().tope)
+  const H = prio ? HIST_PRIO : HIST_PET, lim = prio ? topePet() : (VIVO_ON ? 4 : topePet())
   for (let k = 0; k < 60 && !ya; k++) {
     const ahora = Date.now()
     while (H.length && H[0] < ahora - 60000) H.shift()
@@ -308,7 +317,7 @@ function contarPeticion(corte) {
     const hoy = isoDia(new Date())
     if (!PETS || PETS.dia !== hoy) { PETS = leerJSON(F_PETS, null); if (!PETS || PETS.dia !== hoy) { guardarDiaConsultas(PETS); PETS = { dia: hoy, n: 0, cortes: 0, ayer: PETS && PETS.dia ? { n: PETS.n, cortes: PETS.cortes } : null } } }
     PETS.n++; if (corte) PETS.cortes++
-    if (corte || PETS.n % 10 === 0) guardarJSON(F_PETS, PETS)
+    guardarJSON(F_PETS, PETS) // v209: siempre (antes cada 10: el total del día salía redondeado)
   } catch (e) {}
 }
 function petsHoy() { try { const hoy = isoDia(new Date()); const p = PETS && PETS.dia === hoy ? PETS : leerJSON(F_PETS, null); return p && p.dia === hoy ? { n: p.n, cortes: p.cortes, ayer: p.ayer || null, lim: limites(), min: PET_T.filter(t => t > Date.now() - 60000).length } : { n: 0, cortes: 0 } } catch (e) { return null } }
@@ -5586,6 +5595,7 @@ body.t-astur:not(.tab-hoy){--astAlto:calc(var(--alto) + 58px)}
 .frP{display:flex;align-items:center;gap:11px}.frP button{flex:none;border:0;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;width:44px;height:44px;background:var(--card2);color:var(--txt);font-family:var(--tit);font-size:15px;font-weight:700}.frP .i{width:21px;height:21px}#frPlay{width:50px;height:50px;background:var(--acc);color:var(--accTxt)}#frPlay .i{width:25px;height:25px}#frMas.on{background:var(--txt);color:var(--bg)}.frP button:active{transform:scale(.94)}
 #frR{flex:1;min-width:0;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none}#frR::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--acc) var(--f,0%),var(--card2) var(--f,0%))}#frR::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:#fff;box-shadow:0 2px 7px rgba(0,0,0,.45)}
 .frQ{display:flex;gap:8px;align-items:center;margin-top:8px}.frQ button{border:0;border-radius:18px;min-height:42px;padding:4px 6px;background:var(--card2);color:var(--txt);font-family:inherit;font-size:13.5px;font-weight:700}.frQ .fl{flex:none;width:44px;display:flex;align-items:center;justify-content:center}.frQ .fl .i{width:20px;height:20px}.frQ .q{flex:1;min-width:0}.frQ button:disabled{opacity:.3}.frQ .si{box-shadow:inset 0 0 0 2px var(--acc)}.frT .frEd{width:auto;padding:0 11px;border-radius:999px;gap:5px;font-family:inherit;font-size:13px;font-weight:700}.frT .frEd .i{width:16px;height:16px}.hExt{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 9px rgba(0,0,0,.55);color:#fff;font-size:11px;font-weight:800;position:relative;touch-action:none}.hExt b{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);background:rgba(16,24,32,.88);color:#fff;border-radius:999px;padding:3px 9px;font-size:11.5px;white-space:nowrap}.hExt.fin b{bottom:auto;top:38px}
+.frFin{padding:10px 2px 2px;text-align:center}.frFin b{display:block;font-family:var(--tit);font-size:20px}.frFin span{display:block;font-size:14px;color:var(--sub);margin:3px 0 12px}.frFin div{display:flex;gap:10px}.frFin button{flex:1;min-height:48px;border:0;border-radius:24px;background:var(--card2);color:var(--txt);font-family:inherit;font-size:15px;font-weight:700}.frFin .pr{background:var(--acc);color:var(--accTxt)}
 .frO,.frI{display:none}#fichaR.frAbre .frO{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}#fichaR.frAbre .frI{display:block;font-size:13px;line-height:1.5;color:var(--sub);margin-top:12px}
 .frO button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:66px;border:0;border-radius:20px;padding:6px 2px;background:var(--card2);color:var(--txt);font-size:11.5px;font-weight:600;line-height:1.15}.frO .i{width:23px;height:23px;color:var(--acc)}.frO .popDel{color:#FF8A7A}.frO .popDel .i{color:inherit}.frO .popDel.seguro{background:#FF5B4D;color:#fff}
 .frI .popQ{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:8px}.frI .popQ button{border:0;border-radius:999px;min-height:38px;padding:0 15px;background:var(--card2);color:var(--txt);font-weight:600}.frI .popQ button.on{background:var(--acc);color:var(--accTxt)}
@@ -6818,7 +6828,8 @@ function textoCopia() {
   var dias = (Date.now() - t) / 86400000;
   return { txt: '💾 Copia en iCloud: <b>' + haceTxt(t / 1000) + '</b> ' + (dias > 3 ? '⚠️' : '✅') + (dias > 3 ? ' · hace días que no se copia: abre Más › Ajustes › Copia de seguridad y toca «Probar»' : '') + (K.faltan ? ' · historial antiguo: quedan ' + K.faltan + ' archivos, va solo' : ''), vieja: dias > 3, dias: dias, t: t };
 }
-function pintarCopiaLin() { try { var e = $('copiaLin'); if (!e) return; var P = PETS_V && (!AHORA || !AHORA.pets || PETS_V.t > (AHORA.t || 0)) ? PETS_V.p : AHORA && AHORA.pets; e.innerHTML = textoCopia().txt + (P ? '<br>📡 Preguntas a Tractive hoy: <b>' + P.n + '</b> · ' + (P.cortes ? '⚠️ <b>' + P.cortes + (P.cortes === 1 ? ' corte' : ' cortes') + '</b> por pedir demasiado' : 'sin cortes ✅') + (P.ayer ? ' · ayer ' + P.ayer.n + (P.ayer.cortes ? ' (' + P.ayer.cortes + ' cortes)' : '') : '') + (P.lim ? '<br>🧠 Límite aprendido: una pregunta cada <b>' + fmt(P.lim.sep / 1000, 1) + ' s</b>, como mucho <b>' + Math.min(12, P.lim.tope) + ' por minuto</b> en el paseo' : '') : ''); } catch (e) {} }
+function txtRech(n) { return n ? '⚠️ <b>' + n + (n === 1 ? ' rechazada' : ' rechazadas') + '</b>' : '<b>ninguna rechazada</b> ✅'; }
+function pintarCopiaLin() { try { var e = $('copiaLin'); if (!e) return; var P = PETS_V && (!AHORA || !AHORA.pets || PETS_V.t > (AHORA.t || 0)) ? PETS_V.p : AHORA && AHORA.pets; e.innerHTML = textoCopia().txt + (P ? '<br>📡 <b>Hoy</b>: ' + P.n + ' preguntas a Tractive · ' + txtRech(P.cortes) + (P.ayer ? '<br>📡 <b>Ayer</b>: ' + P.ayer.n + ' preguntas · ' + txtRech(P.ayer.cortes) : '') + (P.lim ? '<br>⏱ Ritmo: una cada <b>' + fmt(P.lim.sep / 1000, 1) + ' s</b> como poco y <b>' + Math.min(12, P.lim.tope) + ' por minuto</b> como mucho, en toda la app' : '') : ''); } catch (e) {} }
 function batBajas() { return ((AHORA && AHORA.collares) || []).filter(function (x) { return PERROS[x.id] && x.bateria != null && x.bateria <= 35 && !x.cargando; }).map(function (x) { return nomC(PERROS[x.id]) + ' al ' + x.bateria + ' %'; }); }
 function kmEstimado(l) { return l.reduce(function (s, x) { var seg = x.n > 1 ? (x.fin - x.inicio) / x.n : 999; return s + x.km / factorEst(seg); }, 0); }
 function pintarPerrosDia(r) {
@@ -11174,8 +11185,8 @@ window.vivoDiag = function (g) {
   // v167: cuántas preguntas van y a qué ritmo, también durante el paseo (en Más se quedaba parado hasta terminar)
   if (g.pets && g.pets.lim) {
     var P = g.pets, L = P.lim;
-    lin.push('📡 Consultas a Tractive hoy: ' + P.n + ' · ' + (P.cortes ? P.cortes + (P.cortes === 1 ? ' corte' : ' cortes') : 'sin cortes') + ' · en el último minuto: ' + (P.min || 0));
-    lin.push('🧠 Una cada ' + fmt(L.sep / 1000, 1) + ' s como poco, ' + Math.min(12, L.tope) + ' por minuto como mucho · ' + L.bien + ' seguidas sin cortes');
+    lin.push('📡 Consultas a Tractive hoy: ' + P.n + ' · ' + (P.cortes ? P.cortes + (P.cortes === 1 ? ' rechazada' : ' rechazadas') : 'ninguna rechazada') + ' · en el último minuto: ' + (P.min || 0));
+    lin.push('🧠 Una cada ' + fmt(L.sep / 1000, 1) + ' s como poco, ' + Math.min(12, L.tope) + ' por minuto como mucho · ' + L.bien + ' seguidas sin ningún rechazo');
     PETS_V = { t: ahora, p: P };
     if (TAB === 'collares') pintarCopiaLin();
   }
@@ -11417,7 +11428,7 @@ function parejaDe(x) { // el otro perro, si iba a la vez al menos la mitad del r
 }
 // v199 (petición del usuario): decir paseo / coche viendo el mapa y pasar al trayecto anterior o siguiente sin salir de él, también de otro día.
 // REV_L: si vienes de «Revisar trayectos dudosos», esa lista tal como estaba (por clave: al corregir o actualizar cambian los objetos)
-var REV_L = null;
+var REV_L = null, REV_TAB = null;
 function claveT(x) { return x.perro + '|' + x.inicio; }
 function conRuta(x) { return !!(x.ruta && x.ruta.length > 1); }
 function vecinosFR(x) {
@@ -11427,10 +11438,31 @@ function vecinosFR(x) {
   i = l.indexOf(x); var dd = l.filter(function (y) { return y.dia === x.dia; });
   return { ant: i > 0 ? claveT(l[i - 1]) : null, sig: i >= 0 && i < l.length - 1 ? claveT(l[i + 1]) : null, t: i >= 0 && dd.length > 1 ? (dd.indexOf(x) + 1) + '/' + dd.length : '' };
 }
-function irFR(k) { var y = k && D.paseos.find(function (z) { return claveT(z) === k; }); if (y) fichaTrayecto(y); }
+function irFR(k) { var y = k && D.paseos.find(function (z) { return claveT(z) === k; }); if (y) fichaTrayecto(y); return !!y; }
 function decirFR(x, estado, v) { // repasando dudosos pasa solo al siguiente; si no, se queda en el mismo
-  var igual = x.estado === estado, k = claveT(x); cerrarFichaR(); marcar(x, estado); if (igual) toast('✓ Confirmado · la app lo recordará');
-  if (document.body.classList.contains('mapaGrande')) irFR(v.rev && v.sig ? v.sig : k);
+  var igual = x.estado === estado; cerrarFichaR(); marcar(x, estado); if (igual) toast('✓ Confirmado · la app lo recordará');
+  trasDecirFR(x, v, estado === 'coche' ? '🚗 Guardada como coche' : '🐾 Guardada como paseo');
+}
+// v209 (petición del usuario): en la última ruta parecía que no se guardaba (se quedaba igual, con la flecha apagada) y no había cómo terminar
+function trasDecirFR(x, v, txt) {
+  if (!document.body.classList.contains('mapaGrande')) return;
+  if (v.rev && v.sig && irFR(v.sig)) return;
+  if (!irFR(claveT(x))) fichaTrayecto(x);
+  if (!v.sig) finFR(v, txt);
+}
+function salirFR(v) { mapaGrande(false); if (v.rev && REV_TAB && REV_TAB !== TAB) irTab(REV_TAB); REV_L = null; }
+function finFR(v, txt) { // última ruta: se ve que está guardada y se cierra con un botón
+  var c = $('fichaR'); if (!c || !FR) return; if (FR.anda) andaFR(false); c.classList.remove('frAbre');
+  var falta = v.rev ? REV_L.filter(function (k) { var y = D.paseos.find(function (z) { return claveT(z) === k; }); return y && !y.manual && y.estado !== 'borrado'; }) : [], n = falta.length;
+  Array.prototype.forEach.call(c.querySelectorAll('.frN,.frP,.frQ,#frEd'), function (e) { e.style.display = 'none'; });
+  var d = document.createElement('div'); d.className = 'frFin';
+  d.innerHTML = '<b>' + (txt ? txt + ' ✓' : n ? 'Era la última' : 'Era la última ✓') + '</b><span>' + (n ? (n === 1 ? 'Te queda 1 ruta' : 'Te quedan ' + n + ' rutas') + ' sin decir.' : v.rev ? 'Repaso terminado, no queda ninguna.' : 'No hay más rutas después de esta.') + '</span><div>' +
+    (n ? '<button id="frFalta">Ver ' + (n === 1 ? 'la que falta' : 'las que faltan') + '</button>' : '<button id="frVolver">Seguir viéndola</button>') + '<button id="frCierra" class="pr">Cerrar</button></div>';
+  c.appendChild(d);
+  $('frCierra').onclick = function () { salirFR(v); };
+  if ($('frFalta')) $('frFalta').onclick = function () { irFR(falta[0]); };
+  if ($('frVolver')) $('frVolver').onclick = function () { var k = claveT(FR.x), x = FR.x; if (!irFR(k)) fichaTrayecto(x); };
+  encuadrarFR();
 }
 function cerrarFichaR() {
   if (!FR) return; cancelAnimationFrame(FR.raf); if (FR.capa && mapa) mapa.removeLayer(FR.capa); FR = null; document.body.classList.remove('conFR', 'verCapas'); var c = $('fichaR'); if (c) { c.className = ''; c.innerHTML = ''; }
@@ -11482,7 +11514,7 @@ function fichaTrayecto(x, quieta) {
     '<div class="frN"><div id="frB"><b>' + fmt(x.km, 2) + '</b><span>km' + (ok || x.estado === 'coche' ? '' : ' · ' + (x.estado === 'borrado' ? 'borrado' : 'no cuentan')) + '</span></div><div id="frC"><b>' + fmt(x.velMedia) + '</b><span>km/h de media</span></div><div id="frA"><b>' + fmt(x.velMax, 0) + '</b><span>km/h máxima</span></div></div>' +
     (rt ? '<div class="frBar">' + rt.map(function (f, k) { return f > 0.01 ? '<i style="flex:' + f.toFixed(3) + ';background:' + RITMOS[k][2] + '"></i>' : ''; }).join('') + '</div>' : '') +
     '<div class="frP"><button id="frPlay" aria-label="Ver el recorrido">' + icoT('play') + '</button><input id="frR" type="range" min="0" max="1000" value="0" aria-label="Momento del recorrido"><button id="frVel" aria-label="Rapidez">' + FR_VEL + '×</button><button id="frMas" aria-label="Opciones">' + icoT('punto') + '</button></div>' +
-    '<div class="frQ"><button class="fl" id="frAnt" aria-label="Trayecto anterior"' + (v.ant ? '' : ' disabled') + '>' + icoT('antes') + '</button><button class="q' + (ok ? ' si' : '') + '" id="frOk">🐾 Paseo' + (ok && x.manual ? ' (tú)' : '') + '</button><button class="q' + (x.estado === 'coche' ? ' si' : '') + '" id="frCoche">🚗 En coche' + (x.estado === 'coche' && x.manual ? ' (tú)' : '') + '</button><button class="fl" id="frSig" aria-label="Trayecto siguiente"' + (v.sig ? '' : ' disabled') + '>' + icoT('ficha') + '</button></div>' +
+    '<div class="frQ"><button class="fl" id="frAnt" aria-label="Trayecto anterior"' + (v.ant ? '' : ' disabled') + '>' + icoT('antes') + '</button><button class="q' + (ok ? ' si' : '') + '" id="frOk">🐾 Paseo' + (ok && x.manual ? ' (tú)' : '') + '</button><button class="q' + (x.estado === 'coche' ? ' si' : '') + '" id="frCoche">🚗 En coche' + (x.estado === 'coche' && x.manual ? ' (tú)' : '') + '</button><button class="fl" id="frSig" aria-label="' + (v.sig ? 'Trayecto siguiente' : 'Terminar') + '">' + (v.sig ? icoT('ficha') : '✓') + '</button></div>' +
     '<div class="frO">' + (x.manual ? tec('deshacer', 'atras', 'Deshacer') : ok ? tec('coche', 'coche', 'Fue en coche') : tec('ok', 'paseos', 'Fue un paseo')) + (x.estado !== 'borrado' ? tec('editar', 'lapiz', 'Editar') : '') + tec('foto', 'camara', 'Foto') + (ok ? tec('compartir', 'subir', 'Compartir') + tec('favorita', 'estrella', 'Favorita') + tec('gpx', 'ruta', 'GPX') : '') + (ok && paseosDiaGpx(x).length > 1 ? tec('gpxDia', 'cal', 'GPX del día') : '') + (x.editado ? tec('original', 'vuelve', 'Original') : '') + (x.estado !== 'borrado' ? tec('borrar', 'papelera', 'Borrar', 'popDel') : '') + '</div>' +
     '<div class="frI"><div>' + esc(mayus(fechaLarga(x.dia))) + (x.manual ? ', corregido por ti' : x.editado ? ', retocado por ti' : '') + '</div>' + (ok && rt ? '<div>' + rt.map(function (f, k) { return f >= 0.08 ? Math.round(f * 100) + ' % ' + RITMOS[k][1] : ''; }).filter(Boolean).join(', ') + '</div>' : '') +
     (ok && x.par && x.par.length ? '<div>' + x.par.length + (x.par.length === 1 ? ' parada' : ' paradas') + ', ' + dur(x.par.reduce(function (a, q) { return a + q[2]; }, 0)) + '</div>' : '') +
@@ -11500,7 +11532,7 @@ function fichaTrayecto(x, quieta) {
   $('frVel').onclick = function () { FR_VEL = FR_VEL === 1 ? 2 : FR_VEL === 2 ? 4 : 1; this.textContent = FR_VEL + '×'; };
   $('frMas').onclick = function () { var on = c.classList.toggle('frAbre'); this.classList.toggle('on', on); setTimeout(encuadrarFR, 30); };
   $('frX').onclick = function () { cerrarFichaR(); if (ULT_MARCO && ULT_MARCO.length) encuadrar(ULT_MARCO, [70, 40], 17); };
-  $('frAnt').onclick = function () { irFR(v.ant); }; $('frSig').onclick = function () { irFR(v.sig); };
+  $('frAnt').onclick = function () { irFR(v.ant); }; $('frSig').onclick = function () { if (v.sig) irFR(v.sig); else finFR(v, ''); };
   if ($('frEd')) $('frEd').onclick = function () { cerrarFichaR(); editarTrayecto(x, true); };
   $('frOk').onclick = function () { decirFR(x, 'ok', v); }; $('frCoche').onclick = function () { decirFR(x, 'coche', v); };
   var A = {
@@ -11514,7 +11546,7 @@ function fichaTrayecto(x, quieta) {
     b.onclick = function () {
       var a = b.getAttribute('data-acc'); if (A[a]) { A[a](); return; }
       if (a.indexOf('quien:') === 0) { cerrarFichaR(); asignarPaseador(x, a.slice(6)); return; }
-      if (a === 'borrar') { if (!b.classList.contains('seguro')) { b.classList.add('seguro'); b.querySelector('span').textContent = '¿Seguro?'; return; } cerrarFichaR(); marcar(x, 'borrado'); return; } // segundo toque para no borrar sin querer
+      if (a === 'borrar') { if (!b.classList.contains('seguro')) { b.classList.add('seguro'); b.querySelector('span').textContent = '¿Seguro?'; return; } cerrarFichaR(); marcar(x, 'borrado'); if (v.rev) trasDecirFR(x, v, '🗑 Ruta borrada'); return; } // segundo toque para no borrar sin querer
       cerrarFichaR(); marcar(x, a === 'deshacer' ? null : a);
     };
   });
@@ -11777,7 +11809,7 @@ function filaPaseo(x, cont) {
     '<div class="d">Media ' + fmt(x.velMedia) + ' · máx ' + fmt(x.velMax, 0) + ' km/h' + (x.sube != null ? ' · ⛰ ↑' + x.sube + ' ↓' + x.baja + ' m' : '') + '</div>' +
     (x.estado !== 'ok' && x.motivo && !x.manual ? '<div class="d porque">Por qué: ' + esc(x.motivo.replace(/^Cerebro: /, '')) + '</div>' : '') + btn + '</div>' +
     '<div class="k">' + fmt(x.km, 2) + '<small>km</small></div>';
-  e.onclick = function () { REV_L = cont.id === 'rev' ? dudosos().filter(conRuta).map(claveT) : null; seleccionar(x); };
+  e.onclick = function () { REV_L = cont.id === 'rev' ? dudosos().filter(conRuta).map(claveT) : null; REV_TAB = REV_L ? TAB : null; seleccionar(x); };
   e.querySelector('.fix').onclick = function (ev) {
     ev.stopPropagation();
     marcar(x, x.manual ? null : (x.estado === 'ok' ? 'coche' : 'ok'));
@@ -16918,8 +16950,9 @@ async function principal() {
       let aviso = ""
       if (m.on && !VIVO_ON) { // v80: en el directo ya se sabe que los collares están conectados: no se gastan dos preguntas antes de la orden
         // Antes de mandar la orden se mira si el collar puede recibirla: Tractive responde «OK» aunque el collar no se entere
-        const d = await seguro("/tracker/" + m.id, tk)
-        const h = await seguro("/device_hw_report/" + m.id, tk)
+        const ec = (leerJSON(F_ESTC, {}) || {})[m.id], fresco = ec && ec.h && Date.now() - ec.t < 600000 // v209: con el estado de hace poco no se gastan dos preguntas y la orden sale antes
+        const d = fresco ? ec.d : await seguro("/tracker/" + m.id, tk)
+        const h = fresco ? ec.h : await seguro("/device_hw_report/" + m.id, tk)
         const caps = d && Array.isArray(d.capabilities) ? d.capabilities.map(String) : null
         const re = m.cmd === "led" ? /LED|LIGHT/i : /BUZZ|SOUND/i
         let no = ""
