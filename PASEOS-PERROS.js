@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "212"
+const VERSION_APP = "213"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -16080,11 +16080,19 @@ function resumenDiasGH() {
     for (const f of l) maxDia[f.dia] = Math.max(maxDia[f.dia] || 0, f.ok)
     // v97: cada trayecto de hoy, sin ubicaciones (hora, minutos, km, posiciones, si iba en directo), para comparar a los dos perros paseo a paseo
     const hoyD = isoDia(new Date()), hh = t => { const d = new Date(t * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") }
-    const tray = (g.paseos || []).filter(x => x.dia === hoyD).sort((a, b) => a.inicio - b.inicio)
     let det = ""
     try { RANGOS_DIR = rangosDirCache() } catch (e) {}
-    if (tray.length) det = "\n\n### Trayectos de hoy\n\n| Perro | Inicio–fin | Min | Min en marcha | km | Estado | km sin contar | Posiciones | Seg. entre posiciones | Directo | Motivo |\n|---|---|---|---|---|---|---|---|---|---|---|\n" +
-      tray.map(x => { const dur = Math.max(0, x.fin - x.inicio); return "| " + (nom[x.perro] || x.perro) + " | " + hh(x.inicio) + "–" + hh(x.fin) + " | " + Math.round(dur / 60) + " | " + Math.round((x.mov || 0) / 60) + " | " + (+x.km || 0).toFixed(2) + " | " + x.estado + (x.manual ? " (a mano)" : "") + " | " + (x.kmNo || 0) + " | " + (x.n || 0) + " | " + (x.n > 1 ? Math.round(dur / x.n) : "") + " | " + (enDirecto(x.inicio) || enDirecto(x.fin) ? "sí" : "no") + " | " + errLimpio(x.motivo || "").replace(/\|/g, "/") + " |" }).join("\n")
+    // v213: si ayer salió en rojo («no cuadran»), van también sus trayectos: el resumen suele salir por la mañana con los datos
+    // de la noche anterior y sin «Trayectos de hoy» no había forma de ver qué trozo cambió (incidencia 104). La columna Estado
+    // dice además lo que decidió el análisis por velocidades cuando otra regla (aprendido, cerebro, tú) lo cambió.
+    const tablaTray = (dd, tit) => {
+      const tray = (g.paseos || []).filter(x => x.dia === dd).sort((a, b) => a.inicio - b.inicio)
+      if (!tray.length) return ""
+      return "\n\n### " + tit + "\n\n| Perro | Inicio–fin | Min | Min en marcha | km | Estado | km sin contar | Posiciones | Seg. entre posiciones | Directo | Motivo |\n|---|---|---|---|---|---|---|---|---|---|---|\n" +
+        tray.map(x => { const dur = Math.max(0, x.fin - x.inicio); return "| " + (nom[x.perro] || x.perro) + " | " + hh(x.inicio) + "–" + hh(x.fin) + " | " + Math.round(dur / 60) + " | " + Math.round((x.mov || 0) / 60) + " | " + (+x.km || 0).toFixed(2) + " | " + x.estado + (x.manual ? " (a mano)" : "") + (x.estadoA && x.estadoA !== x.estado ? " (análisis: " + x.estadoA + ")" : "") + " | " + (x.kmNo || 0) + " | " + (x.n || 0) + " | " + (x.n > 1 ? Math.round(dur / x.n) : "") + " | " + (enDirecto(x.inicio) || enDirecto(x.fin) ? "sí" : "no") + " | " + errLimpio(x.motivo || "").replace(/\|/g, "/") + " |" }).join("\n")
+    }
+    try { const ayD = isoDia(new Date(Date.now() - 86400000)); if (fiabDiaS(g, ayD).c === "r") det += tablaTray(ayD, "Trayectos de ayer (" + ayD + ", en rojo)") } catch (e) {}
+    det += tablaTray(hoyD, "Trayectos de hoy")
     // v112: exactitud de los últimos 7 días (mismas reglas que la tarjeta «¿Cuadran los km?»), sin ubicaciones
     try {
       const col = { v: "🟢", a: "🟡", r: "🔴" }, fil = []
