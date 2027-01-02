@@ -11,7 +11,7 @@
 
 // ------------------------- VERSIÓN -------------------------
 // Sale en Más (abajo del todo), en el informe de errores y en el registro de arranque
-const VERSION_APP = "213"
+const VERSION_APP = "214"
 
 // ------------------------- AJUSTES -------------------------
 const AJUSTES = {
@@ -8159,7 +8159,7 @@ function abrirRutas() {
     L.control.attribution({ prefix: false, position: 'topright' }).addTo(RT.mapa);
     nuevaCapa(capaGuardada()).addTo(RT.mapa);
     RT.capa = L.layerGroup().addTo(RT.mapa);
-    RT.mapa.setView([43.46, -3.81], 13); lobosEn(RT.mapa); propiasEn(RT.mapa);
+    vistaInicio(RT.mapa, 13); lobosEn(RT.mapa); propiasEn(RT.mapa);
     RT.mapa.on('click', function (ev) {
       if (!RT.caja && !RT.buscando && !DIBUJO && !EDZ && acercarAZona(RT.mapa, ev.latlng)) return;
       if (RT.caja) {
@@ -9428,6 +9428,38 @@ function pintarOlfateo(r) {
 }
 // ---------- Pestaña Directo: mapa grande, cómo están antes de salir y marcas del camino ----------
 var capaPrev = null, capaMarcas = null, DIR_ENC = false, DIR_T = 0, WAKE = null;
+// v214: dónde se abre un mapa mientras no llega tu posición. Antes, un punto fijo en Santander.
+// Tú (ahora o lo último guardado, si es de hoy) → lo más reciente que se sepa de ti o de los perros → el final del último paseo → null
+function sitioInicio() {
+  var l = [], q = null, n = Date.now();
+  if (YO) l.push({ lat: YO.lat, lon: YO.lon, t: YO.t || n });
+  if (typeof TY !== 'undefined' && TY && TY.guardado) l.push({ lat: TY.guardado.lat, lon: TY.guardado.lon, t: TY.guardado.t || 0 });
+  l.sort(function (a, b) { return b.t - a.t; });
+  if (l.length && n - l[0].t < 12 * 3600000) return l[0];
+  ((AHORA && AHORA.collares) || []).forEach(function (x) { if (x && x.pos) l.push({ lat: x.pos.lat, lon: x.pos.lon, t: x.pos.t * 1000 }); });
+  l.sort(function (a, b) { return b.t - a.t; });
+  if (l.length) return l[0];
+  ((D && D.paseos) || []).forEach(function (x) { if (x.ruta && x.ruta.length && (!q || x.fin > q.fin)) q = x; });
+  if (q) { var u = q.ruta[q.ruta.length - 1]; return { lat: u[0], lon: u[1], t: q.fin * 1000 }; }
+  return null;
+}
+function vistaInicio(m, z) { var s = sitioInicio(); if (s) m.setView([s.lat, s.lon], z, { animate: false }); else m.setView([43.2, -5.3], 7, { animate: false }); } // sin ningún dato: el norte entero, no una ciudad
+// Antes de salir: el mapa va a donde estás TÚ (con los perros que tengas cerca). Hasta que llega tu posición de ahora, a lo último que se sabe,
+// y en cuanto llega se recoloca una vez. Si mueves el mapa o tocas a un perro, ya no se mueve solo (DIR_ENC = true)
+var DIR_PROV = '';
+function encuadrarInicio() {
+  if (!mapaV || VIVO || TAB !== 'directo' || DIR_ENC) return;
+  if (mapaV._animatingZoom) { setTimeout(encuadrarInicio, 300); return; } // a mitad de un zoom, Leaflet no hace caso a setView
+  if (YO && Date.now() - (YO.t || 0) < 60000 && (YO.prec == null || YO.prec <= 500)) {
+    DIR_ENC = true; var yo = [YO.lat, YO.lon], pts = [yo];
+    ((AHORA && AHORA.collares) || []).forEach(function (x) { if (x.pos && distM(yo, [x.pos.lat, x.pos.lon]) < 1500) pts.push([x.pos.lat, x.pos.lon]); });
+    mapaV.stop();
+    if (pts.length > 1) mapaV.fitBounds(pts, { padding: [70, 70], maxZoom: 17, animate: false }); else mapaV.setView(centroVisible(yo, 16), 16, { animate: false });
+    return;
+  }
+  var s = sitioInicio(), k = s ? s.lat.toFixed(4) + ',' + s.lon.toFixed(4) : '';
+  if (s && k !== DIR_PROV) { DIR_PROV = k; mapaV.stop(); mapaV.setView(centroVisible([s.lat, s.lon], 15), 15, { animate: false }); }
+}
 function asegurarMapaV() {
   if (mapaV || typeof L === 'undefined') return;
   mapaV = L.map('mapaVivo', { zoomControl: false, attributionControl: false });
@@ -9435,8 +9467,8 @@ function asegurarMapaV() {
   CAPA_V = capaGuardada(); nuevaCapa(CAPA_V).addTo(mapaV);
   capaV = L.layerGroup().addTo(mapaV);
   L.control.scale({ imperial: false, position: 'topleft' }).addTo(mapaV);
-  mapaV.on('dragstart', function () { seguirV = false; $('vCentrar').style.display = ''; });
-  mapaV.setView([43.46, -3.81], 14); lobosEn(mapaV); propiasEn(mapaV);
+  mapaV.on('dragstart', function () { seguirV = false; DIR_ENC = true; $('vCentrar').style.display = ''; });
+  vistaInicio(mapaV, 15); lobosEn(mapaV); propiasEn(mapaV);
 }
 function pedirPantalla() {
   try { if (navigator.wakeLock && !WAKE) navigator.wakeLock.request('screen').then(function (w) { WAKE = w; w.addEventListener('release', function () { WAKE = null; }); }).catch(function () {}); } catch (e) {}
@@ -9535,21 +9567,21 @@ function velAntes(p, pos) {
 function pintarDirInicio() {
   if (TAB !== 'directo' || VIVO) return;
   asegurarMapaV(); vigilarYo(); pintarMarcas();
-  var c = $('dirInicio'), col = (AHORA && AHORA.collares) || [], pts = [];
+  var c = $('dirInicio'), col = (AHORA && AHORA.collares) || [];
   var deP = function (id) { return col.filter(function (q) { return q.id === id; })[0] || {}; };
   if (mapaV) {
     if (!capaPrev) capaPrev = L.layerGroup().addTo(mapaV);
     capaPrev.clearLayers(); if (capaV) capaV.clearLayers();
     D.perros.forEach(function (p) {
-      var x = deP(p.id); if (!x.pos) return; pts.push([x.pos.lat, x.pos.lon]);
+      var x = deP(p.id); if (!x.pos) return;
       var vt = velAntes(p, x.pos), lado = ladoEtiqueta(p.id, x.pos.lat, x.pos.lon, function (id) { return deP(id).pos; });
       L.circleMarker([x.pos.lat, x.pos.lon], { radius: 11, color: '#fff', weight: 3, fillColor: p.color, fillOpacity: 1 })
         .bindTooltip(htmlPill(p, vt, vt && /km\/h/.test(vt), 'hoy ' + fmt(kmDia(p.id, iso(HOY))) + ' km'), { permanent: true, direction: lado.direction, offset: lado.offset, className: 'pillP' }).addTo(capaPrev);
     });
-    if (YO) { pts.push([YO.lat, YO.lon]); L.circleMarker([YO.lat, YO.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#3B9BFF', fillOpacity: 1 }).bindTooltip('Tú').addTo(capaPrev); }
-    if (OTRO && OTRO.yo) { L.circleMarker([OTRO.yo.lat, OTRO.yo.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#FF5A5A', fillOpacity: 1 }).bindTooltip(esc(OTRO.por || 'Familia'), { permanent: true, direction: 'bottom', offset: [0, 10], className: 'pillP' }).addTo(capaPrev); pts.push([OTRO.yo.lat, OTRO.yo.lon]); }
+    if (YO) { L.circleMarker([YO.lat, YO.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#3B9BFF', fillOpacity: 1 }).bindTooltip('Tú').addTo(capaPrev); }
+    if (OTRO && OTRO.yo) { L.circleMarker([OTRO.yo.lat, OTRO.yo.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#FF5A5A', fillOpacity: 1 }).bindTooltip(esc(OTRO.por || 'Familia'), { permanent: true, direction: 'bottom', offset: [0, 10], className: 'pillP' }).addTo(capaPrev); }
     pintarOtroAviso();
-    setTimeout(function () { mapaV.invalidateSize(); if (pts.length && !DIR_ENC) { DIR_ENC = true; if (pts.length > 1) mapaV.fitBounds(pts, { padding: [70, 70], maxZoom: 17 }); else mapaV.setView(pts[0], 16); } }, 80);
+    setTimeout(function () { mapaV.invalidateSize(); encuadrarInicio(); }, 80);
   }
   var filas = D.perros.map(function (p) {
     var x = deP(p.id), dist = x.pos && YO ? distM([YO.lat, YO.lon], [x.pos.lat, x.pos.lon]) : null, hace = x.pos ? Math.round((Date.now() / 1000 - x.pos.t) / 60) : null, partes = [];
@@ -9567,6 +9599,7 @@ function pintarDirInicio() {
   if (pone) info.push('🌙 ' + pone.slice(11, 16));
   info.push('Hoy ' + D.perros.map(function (p) { return nomC(p) + ' ' + fmt(kmDia(p.id, iso(HOY))) + ' km'; }).join(', '));
   var avisos = [];
+  if (yoErr && (!YO || Date.now() - (YO.t || 0) > 60000)) avisos.push('📍 ' + yoErr);
   col.forEach(function (x) { var p = PERROS[x.id]; if (p && x.bateria != null && x.bateria <= 35 && !x.cargando) avisos.push('🔋 ' + nomC(p) + ' tiene poca batería (' + x.bateria + ' %): con poca batería manda menos posiciones y cuenta menos km'); }); // v119: antes solo con 20 % o menos
   var umbral = (((D.usr || {}).avisos || {}).umbralCalor) || 27; if (sens != null && sens >= umbral) avisos.push('🌡️ Hace calor: lleva agua y busca sombra');
   if (asfaltoCaliente()) avisos.push('🔥 El asfalto puede quemarles las almohadillas: mejor por sombra o tierra');
@@ -10698,7 +10731,7 @@ function pintarMapaVivo() {
       else if (c.circ && mapaV.hasLayer(c.circ)) capaV.removeLayer(c.circ);
       if (!c.hilo) c.hilo = L.polyline([], { color: p.color, weight: 1.5, opacity: .7, dashArray: '3 6', interactive: false }).addTo(capaV);
       c.hilo.setLatLngs(YO ? [[YO.lat, YO.lon], [u.lat, u.lon]] : []);
-      if (!viejo && !centro) centro = [u.lat, u.lon];
+      if (!viejo) { VIVO.huboSenal = true; if (!centro) centro = [u.lat, u.lon]; }
     }
   });
   if (YO) {
@@ -10707,6 +10740,8 @@ function pintarMapaVivo() {
     if (!centro && !centroViejo) centro = [YO.lat, YO.lon];
   }
   // Si ningún collar manda ahora, el mapa va a su última posición conocida
+  // v214: pero al empezar, si aún no ha mandado ninguno, va a donde estás tú (lo último del collar puede ser de otro sitio)
+  if (!centro && !VIVO.huboSenal && YO && Date.now() - (YO.t || 0) < 120000) centro = [YO.lat, YO.lon];
   if (!centro) centro = centroViejo;
   // v174: si has tocado a un perro, el mapa le sigue a él (aunque el otro vaya contigo)
   var elV = VIVO.sigue && VIVO.ult[VIVO.sigue]; if (elV) centro = [elV.lat, elV.lon];
@@ -10928,7 +10963,7 @@ function ponerYoDesde(d) {
     if (!an) { VIVO.yoAnc = { lat: d.lat, lon: d.lon }; VIVO.yoIni = { p: [d.lat, d.lon], t: d.t }; }
     else { var dm = distM([an.lat, an.lon], [d.lat, d.lon]); if (dm >= Math.max(8, (d.prec || 0) * 0.5) && dm < 500) { VIVO.yoKm = (VIVO.yoKm || 0) + dm / 1000; VIVO.yoTrazo.push([d.lat, d.lon]); VIVO.yoAnc = { lat: d.lat, lon: d.lon }; } }
   }
-  if (TAB === 'directo' && !VIVO && Date.now() - (DIR_T || 0) > 8000) { DIR_T = Date.now(); setTimeout(pintarDirInicio, 0); }
+  if (TAB === 'directo' && !VIVO && (!DIR_ENC || Date.now() - (DIR_T || 0) > 8000)) { DIR_T = Date.now(); setTimeout(pintarDirInicio, 0); }
   pintarMarcadores(); if (AHORA) pintarAhora(); if (VIVO) pintarVivo();
   try { zonaPaso(); peligroPaso(); if (TAB === 'hoy' && Date.now() - (PZ_T || 0) > 30000) { PZ_T = Date.now(); pintarPorZona(); } } catch (e) {}
 }
@@ -10951,7 +10986,7 @@ function vigilarYo() {
   if (Date.now() - YO_PEDIDO < 20000) return;
   YO_PEDIDO = Date.now(); COLA.push({ tipo: 'yo' });
 }
-window.yoError = function (t) { if (!YO || Date.now() - (YO.t || 0) > 60000) { yoErr = t; if (VIVO) pintarMapaVivo(); } };
+window.yoError = function (t) { if (!YO || Date.now() - (YO.t || 0) > 60000) { yoErr = t; if (VIVO) pintarMapaVivo(); else if (TAB === 'directo') setTimeout(pintarDirInicio, 0); } };
 function abrirVivo(inicio) {
   if (capaPrev) capaPrev.clearLayers();
   pedirPantalla();
@@ -10961,15 +10996,9 @@ function abrirVivo(inicio) {
   ultimaConocida();
   $('vivo').classList.add('on');
   $('vSub').textContent = 'Activando el seguimiento en vivo de los collares…';
-  if (!mapaV && typeof L !== 'undefined') {
-    mapaV = L.map('mapaVivo', { zoomControl: false, attributionControl: false });
-    L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(mapaV);
-    CAPA_V = capaGuardada(); nuevaCapa(CAPA_V).addTo(mapaV);
-    capaV = L.layerGroup().addTo(mapaV);
-    mapaV.on('dragstart', function () { seguirV = false; $('vCentrar').style.display = ''; });
-  }
+  asegurarMapaV();
   seguirV = true; vigilarYo();
-  if (mapaV) { var c = YO ? [[YO.lat, YO.lon]] : posAhora(); mapaV.setView(c.length ? c[0] : [43.46, -3.81], 16); lobosEn(mapaV); propiasEn(mapaV); capaV.clearLayers(); VL = null; setTimeout(function () { mapaV.invalidateSize(); pintarMapaVivo(); }, 250); }
+  if (mapaV) { vistaInicio(mapaV, 17); lobosEn(mapaV); propiasEn(mapaV); capaV.clearLayers(); VL = null; setTimeout(function () { mapaV.invalidateSize(); pintarMapaVivo(); }, 250); }
   pintarVivo(); reloj(); pintarGps(); pintarBrujula(); pintarMarcas(); marcarTabVivo();
   if (!inicio || typeof inicio !== 'number') hablar('Empezamos el paseo con ' + nombresJuntos(D.perros.map(nomC)) + '. ¡Vamos!');
   if (!inicio || typeof inicio !== 'number') setTimeout(avisoCaza, 6000);
@@ -11287,7 +11316,7 @@ $('vComp').onclick = function () {
   toast('Preparando la imagen…');
 };
 $('vPausa').onclick = alternarPausa;
-$('vStop').onclick = function () { if (VIVO && VIVO.activo) terminarVivo(); else { $('vivo').classList.remove('on'); VIVO = null; DIR_ENC = false; marcarTabVivo(); pintarDirInicio(); } };
+$('vStop').onclick = function () { if (VIVO && VIVO.activo) terminarVivo(); else { $('vivo').classList.remove('on'); VIVO = null; DIR_ENC = false; DIR_PROV = ''; marcarTabVivo(); pintarDirInicio(); } };
 
 // ---------- lugares de paseo ----------
 function pintarLugares() {
@@ -12832,7 +12861,7 @@ function abrirMapaDia() {
     L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(MD.mapa);
     MD.capa = capaGuardada(); MD.tiles = nuevaCapa(MD.capa).addTo(MD.mapa);
     MD.capaR = L.layerGroup().addTo(MD.mapa);
-    MD.mapa.setView([43.46, -3.81], 13); lobosEn(MD.mapa); propiasEn(MD.mapa);
+    vistaInicio(MD.mapa, 13); lobosEn(MD.mapa); propiasEn(MD.mapa);
   }
   pintarCalMD(); pintarDiaMD(true);
   setTimeout(function () { if (MD.mapa) { MD.mapa.invalidateSize(); encuadrarMD(); } }, 80);
@@ -12980,7 +13009,7 @@ function aproxPerros() {
   try { var l = (AHORA && AHORA.collares) || [], q = l.filter(function (x) { return x && x.pos; })[0]; if (q) return { lat: q.pos.lat, lon: q.pos.lon, tipo: 'perros' }; } catch (e) {}
   return null;
 }
-window.yoGuardado = function (y) { if (y && y.lat != null) { TY.guardado = { lat: y.lat, lon: y.lon, t: y.t, tipo: 'guardada' }; if (TAB === 'tiempo') abrirTiempoYo(); } return 'ok'; };
+window.yoGuardado = function (y) { if (y && y.lat != null) { TY.guardado = { lat: y.lat, lon: y.lon, t: y.t, tipo: 'guardada' }; if (TAB === 'tiempo') abrirTiempoYo(); if (TAB === 'directo') encuadrarInicio(); } return 'ok'; };
 window.tyError = function (t) { TY.err = t; if (TAB === 'tiempo' && !YO) abrirTiempoYo(); return 'ok'; };
 function cargarTiempoYo() {
   var dest = TY.sitio || YO || TY.guardado || aproxPerros(); if (!dest) return;
@@ -13069,7 +13098,7 @@ function iniciarRadar() {
     TY.mapa = L.map('tyRadar', { zoomControl: false, attributionControl: false, maxZoom: 10, minZoom: 4 });
     L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(TY.mapa);
     nuevaCapa('oscuro').addTo(TY.mapa);
-    var c0 = YO || TY.sitio || TY.guardado || aproxPerros(); TY.mapa.setView(c0 ? [c0.lat, c0.lon] : [43.46, -3.81], 8);
+    if (!YO && TY.sitio) TY.mapa.setView([TY.sitio.lat, TY.sitio.lon], 8); else vistaInicio(TY.mapa, 8);
     TY.mapa.attributionControl = true;
     $('tyPlay').onclick = function () { if (TY.play) pararRadar(); else animarRadar(); };
     $('tyCentrar').onclick = function () { var c = TY.sitio || YO || TY.guardado || aproxPerros(); if (c) TY.mapa.setView([c.lat, c.lon], 8); };
@@ -13571,7 +13600,7 @@ function irTab(t, mantener) {
   if (t === 'mapa') abrirMapaDia(); else document.body.classList.remove('mdFull');
   if (t === 'tiempo') setTimeout(abrirTiempoYo, 60);
   if (t === 'llamar') { pintarLuz(); COLA.push({ tipo: 'ahora' }); }
-  if (t === 'directo') { COLA.push({ tipo: 'ahora' }); if (!VIVO) { COLA.push({ tipo: 'vivoPre' }); DIR_ENC = false; pintarDirInicio(); } else setTimeout(function () { if (mapaV) mapaV.invalidateSize(); }, 60); }
+  if (t === 'directo') { COLA.push({ tipo: 'ahora' }); if (!VIVO) { COLA.push({ tipo: 'vivoPre' }); DIR_ENC = false; DIR_PROV = ''; pintarDirInicio(); } else setTimeout(function () { if (mapaV) mapaV.invalidateSize(); }, 60); }
   marcarTabVivo();
   if (t === 'paseos' && mapa) setTimeout(function () { mapa.invalidateSize(); }, 60);
   window.scrollTo(0, 0);
@@ -16440,7 +16469,7 @@ async function principal() {
     modo = await cargarPanel(wv, guardado, libs, BASE)
     hayPanel = true
     try { const L0 = lucesParaPanel(); if (Object.keys(L0).length) Timer.schedule(2000, false, () => { js("typeof ponerLuces==='function'&&ponerLuces(" + JSON.stringify(L0) + ")") }) } catch (e) {}
-    try { const y0 = leerJSON(F_YO, null); if (y0 && Date.now() - y0.t < 7 * 86400000) Timer.schedule(2500, false, () => { js("typeof yoGuardado==='function'&&yoGuardado(" + JSON.stringify(y0) + ")") }) } catch (e) {}
+    try { const y0 = leerJSON(F_YO, null); if (y0 && Date.now() - y0.t < 7 * 86400000) for (const ms of [200, 2500]) Timer.schedule(ms, false, () => { js("typeof yoGuardado==='function'&&yoGuardado(" + JSON.stringify(y0) + ")") }) } catch (e) {}
     try { FIRMA_PANEL = guardado.paseos.length + "|" + guardado.dias.length + "|" + (guardado.paseos.length ? guardado.paseos[guardado.paseos.length - 1].fin + "|" + guardado.paseos.filter(x => x.estado === "ok").length : "") + "|" + (guardado.salud ? JSON.stringify(guardado.salud).length : 0) + "|" + JSON.stringify(guardado.tendencias || []).length + "|" + (guardado.correcciones || []).length } catch (e) {}
     traza("Panel cargado (" + modo + ")" + (modo === "archivo" ? " · datos " + Math.round(fm.fileSize(F_PDATOS)) + " KB" : ""))
     if (VISUAL_SEGURO) await js("(function(){var s=document.createElement('style');s.textContent='*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important;transition:none!important;filter:none!important}';document.head.appendChild(s);setTimeout(function(){try{toast('🛟 Abierta en modo seguro: sin efectos y con los últimos 90 días')}catch(e){}},800)})()")
@@ -16601,7 +16630,7 @@ async function principal() {
       else if (m.tipo === "refrescar") { refrescar = true; ultEstado = 0; borrarCacheAbierta() }
       else if (m.tipo === "lugares") lugares = m.lista
       else if (m.tipo === "ahora") { ultEstado = 0; if (bloqueado() || vivo) tuUbicacion(false).catch(() => {}) }
-      else if (m.tipo === "yo") tuUbicacion(true).catch(() => {}) // v196: el panel pide tu posición al momento (GPS nativo; desde v195 ya no usa el del navegador)
+      else if (m.tipo === "yo") tuUbicacion(true, true).then(ok => ok ? null : yoAprox()).catch(() => {}) // v196: el panel pide tu posición al momento (GPS nativo; desde v195 ya no usa el del navegador)
       else if (m.tipo === "yoRapido") {
         // v70: para el tiempo y el radar basta saber la zona: ubicación rápida (wifi/antena), aunque estés bajo techo
         try {
@@ -17168,7 +17197,20 @@ async function principal() {
     tLobos = Date.now()
     if (await bajarLobos(ultYo) && abierto && hayPanel) await jsT("typeof ponerLobos==='function'&&ponerLobos(" + JSON.stringify(lobosGuardados()).replace(/\u2028|\u2029/g, " ") + ")")
   }
-  async function tuUbicacion(precisa) {
+  // v214: bajo techo el GPS fino puede no contestar en 8 s y el mapa se quedaba sin saber dónde estás: entonces, ubicación rápida (wifi/antena)
+  async function yoAprox() {
+    try {
+      if (vivo) return
+      Location.setAccuracyToHundredMeters()
+      const l = await Promise.race([Location.current(), esperar(10000).then(() => { throw new Error("tiempo") })])
+      if (vivo || !l) return
+      ultYo = { lat: +l.latitude.toFixed(5), lon: +l.longitude.toFixed(5), t: Date.now() }; try { guardarJSON(F_YO, ultYo) } catch (e) {}
+      if (abierto && hayPanel) await jsT("ponerYo(" + JSON.stringify({ lat: l.latitude, lon: l.longitude, prec: l.horizontalAccuracy, t: Date.now() }) + ")")
+    } catch (e) { if (abierto && hayPanel) await jsT("yoError(" + JSON.stringify(YO_ERR) + ")") }
+  }
+  const YO_ERR = "No puedo ver dónde estás. Ajustes › Privacidad › Localización › Scriptable: «Al usar la app» y «Ubicación exacta»."
+  async function tuUbicacion(precisa, callado) { // callado: quien llama prueba otra cosa si falla
+    let dada = false
     if (abierto && hayPanel) traerLobos().catch(() => {})
     try {
       if (precisa) Location.setAccuracyToBest(); else Location.setAccuracyToTenMeters()
@@ -17182,13 +17224,15 @@ async function principal() {
         if (abierto && hayPanel) await jsT("typeof vivoRespaldo==='function'&&vivoRespaldo(" + JSON.stringify({ km: +R.km.toFixed(2), corta: pausaVivo > Date.now() || !!vivo.tras429 }) + ")")
       }
       if (abierto && hayPanel && l) await jsT("ponerYo(" + JSON.stringify({ lat: l.latitude, lon: l.longitude, prec: l.horizontalAccuracy, t: Date.now() }) + ")")
+      dada = !!l
       // v53: nombre del sitio donde estás (para la pestaña Tiempo); se busca como mucho cada 10 min o si te has movido
       if (l && abierto && hayPanel && (!lugarYo || Date.now() - lugarYo.t > 600000 || distanciaKm([lugarYo.lat, lugarYo.lon], [l.latitude, l.longitude]) > 2 || (vivo && Date.now() - lugarYo.t > 40000 && distanciaKm([lugarYo.lat, lugarYo.lon], [l.latitude, l.longitude]) > 0.15))) { // v183: en el directo, cada 150 m y 40 s como mucho, para decir la zona
         try { const q = await nombreDe(l.latitude, l.longitude); if (q) { lugarYo = { lat: l.latitude, lon: l.longitude, t: Date.now(), n: [q.pob || q.muni, q.prov].filter(Boolean).join(", "), reg: q.prov, z: { lat: l.latitude, lon: l.longitude, aoi: q.aoi, sub: q.pob, loc: q.muni } } } } catch (e) {}
       }
       if (lugarYo && abierto && hayPanel) await jsT("typeof ponerYoLugar==='function'&&ponerYoLugar(" + JSON.stringify(lugarYo.n) + ")")
       if (lugarYo && lugarYo.z && abierto && hayPanel) { await jsT("typeof zonaVivo==='function'&&zonaVivo(" + JSON.stringify(lugarYo.z) + ")"); if (!pelPaso || Date.now() - pelPaso.t > 3600000 || distanciaKm([pelPaso.lat, pelPaso.lon], [lugarYo.lat, lugarYo.lon]) > 3) mirarPeligros(false).catch(() => {}) }
-    } catch (e) { if (abierto && hayPanel) await jsT("yoError(" + JSON.stringify("No puedo ver dónde estás. Ajustes › Privacidad › Localización › Scriptable: «Al usar la app» y «Ubicación exacta».") + ")") }
+    } catch (e) { if (!dada && !callado && abierto && hayPanel) await jsT("yoError(" + JSON.stringify(YO_ERR) + ")") }
+    return dada
   }
 
   // Estado de los collares y ubicación actual (cada 2 min con el panel abierto)

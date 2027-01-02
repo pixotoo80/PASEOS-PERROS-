@@ -376,6 +376,23 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       centroVisible = cv; COLA.length = 0; document.getElementById('vivo').classList.remove('on'); VIVO = V0; for (const k in KFV) delete KFV[k]; irTab('hoy'); return r
     })
     if (verOk !== 'ok') mal('tocar a un perro en el directo: ' + verOk); else bien('tocar a un perro lleva el mapa a él y le sigue')
+    // v214: el directo se abre donde estás tú, nunca en un sitio fijo
+    const iniOk = await p.evaluate(async () => {
+      const V0 = VIVO, A0 = AHORA, Y0 = YO, G0 = TY.guardado, P0 = D.paseos, f = [], es = m => new Promise(o => setTimeout(o, m)), lejos = (la, lo) => distM([mapaV.getCenter().lat, mapaV.getCenter().lng], [la, lo]); let r
+      try {
+        irTab('hoy'); VIVO = null; AHORA = null; YO = null; TY.guardado = null; D.paseos = []; if (sitioInicio()) f.push('inventa sitio')
+        D.paseos = P0; yoGuardado({ lat: 41, lon: -4, t: Date.now() - 3600000 }); irTab('directo'); await es(150); if (lejos(41, -4) > 1500) f.push('no va a lo último guardado')
+        AHORA = { collares: [{ id: D.perros[0].id, pos: { lat: 42, lon: -5, t: Date.now() / 1000 } }] }; pintarDirInicio(); await es(150); if (lejos(41, -4) > 1500) f.push('se va al perro')
+        ponerYo({ lat: 41.5, lon: -4.5, prec: 10, t: Date.now() }); await es(150); if (lejos(41.5, -4.5) > 1500) f.push('no va a ti al llegar tu posición')
+        mapaV.setView([41.6, -4.6], 15, { animate: false }); ponerYo({ lat: 41.5001, lon: -4.5, prec: 10, t: Date.now() + 1 }); await es(150); if (lejos(41.6, -4.6) > 50) f.push('se mueve solo después')
+        irTab('hoy'); YO = null; irTab('directo'); await es(150); mapaV.fire('dragstart'); mapaV.setView([41.6, -4.6], 15, { animate: false }); ponerYo({ lat: 41.5, lon: -4.5, prec: 10, t: Date.now() }); await es(150); if (lejos(41.6, -4.6) > 50) f.push('pisa lo que has movido tú')
+        AHORA.collares[0].pos.t -= 7200; ponerYo({ lat: 41.5, lon: -4.5, prec: 10, t: Date.now() }); abrirVivo(Date.now()); await es(400); if (lejos(41.5, -4.5) > 1500) f.push('al empezar no va a ti')
+        ponerPos([{ id: D.perros[0].id, lat: 41.51, lon: -4.5, t: Date.now() / 1000, prec: 5 }]); await es(1200); if (lejos(41.51, -4.5) > 600) f.push('en marcha no sigue al perro')
+        r = f.join(', ') || 'ok'
+      } catch (e) { r = e.message }
+      COLA.length = 0; document.getElementById('vivo').classList.remove('on'); clearInterval(tReloj); VIVO = V0; AHORA = A0; YO = Y0; TY.guardado = G0; D.paseos = P0; for (const k in KFV) delete KFV[k]; irTab('hoy'); return r
+    })
+    if (iniOk !== 'ok') mal('dónde se abre el directo: ' + iniOk); else bien('el directo se abre donde estás tú (v214)')
     // v170: quietos (con el baile del GPS y ±1 m declarado) no hay velocidad; andando y dando vueltas cerca, sí
     const velOk = await p.evaluate(() => {
       const V0 = VIVO, id = D.perros[0].id; let sem = 7; const az = () => (sem = sem * 16807 % 2147483647) / 2147483647, g = () => Math.sqrt(-2 * Math.log(az())) * Math.cos(6.2832 * az())
@@ -521,7 +538,7 @@ for (const k of ["Keychain","Device","Request","Notification","Alert","WebView",
       const f = [], L0 = LOBOS, l = [[43.1, -5.1, '2025-03-02', 'cámara trampa', 'Pico', 1], [43.1, -5.1, '2024-03-02', 'visto', 'Pico', 1], [43.4, -5.4, '2019', 'huellas', '', 0]], g = juntarLobos(l, q => ({ x: q[1] * 1000, y: q[0] * 1000 }), 36)
       if (g.length !== 2 || g[0].l.length !== 2 || g[0].l[0][2] !== '2025-03-02') f.push('juntar'); if (juntarLobos(l, () => ({ x: 0, y: 0 }), 36).length !== 1) f.push('juntar de lejos')
       const h = htmlLobo(g[0].l); if (!/Lobo en Pico/.test(h) || !/marzo de 2025, cámara trampa/.test(h) || !/marzo de 2024, visto/.test(h) || !/aproximado/.test(h)) f.push('texto: ' + h)
-      let n = 0; const M0 = L.marker; L.marker = function () { n++; return M0.apply(L, arguments) }; ponerLobos(l); const con = n; n = 0; verLobos(false); const sin = n; verLobos(true); L.marker = M0
+      MAPAS_L.forEach(m => m.setView([43.1, -5.1], 10, { animate: false })); let n = 0; const M0 = L.marker; L.marker = function () { n++; return M0.apply(L, arguments) }; ponerLobos(l); const con = n; n = 0; verLobos(false); const sin = n; verLobos(true); L.marker = M0
       if (!MAPAS_L.length || con < 1) f.push('no se pintan (' + MAPAS_L.length + ')'); if (sin) f.push('no se ocultan'); if (!document.getElementById('zLobo')) f.push('sin tecla'); localStorage.removeItem('verLobos'); LOBOS = L0; MAPAS_L.forEach(pintarLobos)
       if (!ICO_MARCA.lobo || !document.querySelector('[data-mk="lobo"]')) f.push('marca propia'); return f.join(', ') || 'ok'
     })

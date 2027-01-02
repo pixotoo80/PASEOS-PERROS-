@@ -1,4 +1,5 @@
 [
+  {"fecha": "2027-01-02", "v": "214", "que": "El directo se abre donde estás tú, no en Santander; mientras llega tu posición enseña la última que se sabe, y bajo techo también la encuentra"},
   {"fecha": "2027-01-02", "v": "213", "que": "Cuando un día los km de los dos no cuadran, el informe diario manda también los trayectos de ese día para poder ver qué pasó"},
   {"fecha": "2027-01-01", "v": "212", "que": "Editar un paseo desde el mapa: tocas su salida verde o su línea y se abre; la salida se arrastra, la lista junta a los dos perros y el mapa ya no se mueve solo mientras editas"},
   {"fecha": "2027-01-01", "v": "211", "que": "Si se te olvidó encender el directo: en Editar, «Me falta el principio» suma los km que digas y alarga la ruta hacia atrás por el camino de otros paseos, también al otro perro"},
@@ -37,6 +38,5 @@
   {"fecha": "2026-12-26", "v": "189", "que": "Tecla del mapa en el directo, junto a la bici: foto aérea, topográfico, calles o noche, también antes de empezar el paseo"},
   {"fecha": "2026-12-26", "v": "189", "que": "La ficha «Listos para salir» se encoge tocando su asa, para ver más mapa"},
   {"fecha": "2026-12-25", "v": "188", "que": "La bandera de Asturias ondea en el paisaje de Hoy según el viento que haga. Tócala: se iza a pantalla completa y la app dice «¡Puxa Asturies!»"},
-  {"fecha": "2026-12-25", "v": "188", "que": "Colores «Asturias» para vestir toda la app de azul y amarillo, desde la propia bandera o en Más, Aspecto"},
-  {"fecha": "2026-12-25", "v": "188", "que": "Tocar la cruz de arriba no hacía nada porque la barra de la X se quedaba con el toque: ahora se toca la bandera"}
+  {"fecha": "2026-12-25", "v": "188", "que": "Colores «Asturias» para vestir toda la app de azul y amarillo, desde la propia bandera o en Más, Aspecto"}
 ]
